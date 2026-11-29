@@ -2,12 +2,35 @@ id: pm-memory-github-f33c4a70a040-100
 title: "Unmet spec criteria: full-history privacy audit receipt"
 description: "GH issue #100: https://github.com/unbraind/pm-memory/issues/100 · author @unbraind · created 2026-11-24T19:11:47Z · updated 2026-11-24T19:11:47Z"
 type: Issue
-status: open
+status: in_progress
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#100","github_author:unbraind"
 created_at: "2026-11-24T19:11:47Z"
-updated_at: "2026-11-26T12:42:24.884Z"
+updated_at: "2026-11-29T09:34:07.578Z"
+assignee: codex-agent
+claim_principal: codex-agent
 author: pm-github
+comments[8]{created_at,author,text}:
+  "2026-11-29T08:16:56.197Z",codex-agent,"Reproduced on e466e0f: the package exports no history audit, registers no privacy-audit command and contains no reviewed whole-history receipt. The baseline identity check inspects added patch lines. Plan: audit the committed HEAD tree and unique raw Git objects reachable from captured ref tips, keep only category counts and a sanitized disposition, and record the public heads/tags snapshot in both formats."
+  "2026-11-29T08:25:50.756Z",codex-agent,"GitHub also advertised 95 public pull refs. The final evidence uses a local mirror of all advertised refs, in addition to the captured HEAD. Ref names and matches stay out of both receipt formats. Incomplete history produces a sanitized refusal. Public identities and synthetic strings can yield review-required findings."
+  "2026-11-29T08:29:54.758Z",codex-agent,The separate manual triage of aggregate detector signals is tracked by pm-memory-h3i0. No credential validity or clean-history conclusion is inferred from the automated receipt.
+  "2026-11-29T08:30:57.966Z",codex-agent,"Behavioral reverts in a disposable copy with tests retained: changing only the reported revision, dropping non-HEAD roots, dropping raw commit/tag content, omitting historical category accumulation, omitting tracked blob checks, emitting raw ref names, forcing a clean disposition, accepting shallow history, and returning a partial CLI payload each caused its targeted behavioral assertion to fail (9/9). Commands used node --test --test-concurrency=1 --test-name-pattern=<case> test/privacy-audit.test.ts. Each changed source was restored after its case."
+  "2026-11-29T08:33:14.761Z",codex-agent,"Recorded public mirror e466e0fb826a5e94f4b2366cc0f9b4695dd05059. All 118 advertised refs (15 heads, 8 tags, 95 pull refs) matched the mirror ref digest; 103 unique tips, 488 commits, 2236 trees and 2425 blobs. Git independently confirmed connectivity, the object inventory and all 337 committed paths. Tracked credential/email signals: 20/15 files. Historical credential/email signals: 109/555 objects. No other category or ref had signals. Disposition: review_required; private follow-up triage is tracked in pm-memory-h3i0."
+  "2026-11-29T08:39:18.227Z",codex-agent,"Three additional one-file reverts were rejected by the recorded JSON/TOON test: changing the JSON disposition, changing the TOON disposition, and removing the JSON documentation link. The normal receipt and links were restored. Built the mutated CLI returning only a clean disposition into an actual npm pack: the npm/npx and Bun/bunx install tests both failed the comparison with the installed SDK at the intended assertion. The fixed PM-linked regression command passed all 8 tests with no skips."
+  "2026-11-29T08:58:16.344Z",codex-agent,"A disposable build of the reviewed base reproduced the native CLI failure (exit 2, invalid_command_usage: memory accepted no privacy-audit operand), and the package-root SDK export was undefined. On the implementation, the actual CLI audited the full 118-ref mirror twice. Its JSON and decoded TOON each matched the recorded SDK receipt, including all 103 distinct tips."
+  "2026-11-29T09:34:07.576Z",codex-agent,"Packed npm/npx and Bun/bunx install acceptance passed 2/2. Both loaded the installed SDK and compared its sanitized result to their installed native CLI in JSON and TOON. Four files exceeded the quick file watchdog during the initial shared-host pass. Independent node --test --test-concurrency=1 runs passed unchanged: test/install.acceptance.ts 2/2, test/import-state.test.ts 35/35 (50 property sequences), test/portable.test.ts 22/22, and test/reference-suffix-consumer.acceptance.ts 1/1. No assertion, source threshold, or CI setting changed."
+files[5]{path,scope}:
+  index.ts,project
+  src/commands.ts,project
+  src/privacy-audit.ts,project
+  test/install.acceptance.ts,project
+  test/privacy-audit.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=1 test/privacy-audit.test.ts,project,codex-agent,"2026-11-29T08:25:37.182Z",local_mutation,feat/full-history-privacy-audit-receipt
+docs[3]{path,scope}:
+  docs/privacy-audit.json,project
+  docs/privacy-audit.toon,project
+  README.md,project
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-11-24T19:11:47Z"
