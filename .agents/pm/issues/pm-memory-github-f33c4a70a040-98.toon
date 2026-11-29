@@ -6,17 +6,18 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#98","github_author:unbraind"
 created_at: "2026-11-24T07:49:11Z"
-updated_at: "2026-11-28T11:53:09.525Z"
+updated_at: "2026-11-29T12:02:01.766Z"
 closed_at: "2026-11-27T15:50:31Z"
 completed_at: "2026-11-27T15:50:31Z"
 author: pm-github
+release: v2026.11.28
 close_reason: "Closed on GitHub as completed on 2026-11-27T15:50:31Z; closing PR https://github.com/unbraind/pm-memory/pull/96 (\"Adopt pm-cli 2026.11.27: align SDK guards and restore reference transfers\")"
 github_close_reason: "Closed on GitHub as completed on 2026-11-27T15:50:31Z; closing PR https://github.com/unbraind/pm-memory/pull/96 (\"Adopt pm-cli 2026.11.27: align SDK guards and restore reference transfers\")"
 github_closed_at: "2026-11-27T15:50:31Z"
 github_created_at: "2026-11-24T07:49:11Z"
 github_link_only: false
 github_number: 98
-github_release: ""
+github_release: v2026.11.28
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-11-27T15:50:31Z"
