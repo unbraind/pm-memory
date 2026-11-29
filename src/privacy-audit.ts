@@ -67,15 +67,30 @@ function records(data: Buffer, delimiter: number): Buffer[] {
   return parts;
 }
 
+/** Refuse shallow or truncated traversal without exposing the missing parent. */
+function refuseShallowHistory(): never {
+  throw new MemoryError('privacy', 'Shallow Git history cannot be audited',
+    'Use a full local clone and retry without concurrent shallow fetches');
+}
+
+/** Confirm every raw parent is present in the exact inventory being scanned. */
+function verifyParents(commit: Buffer, reachable: ReadonlySet<string>): void {
+  const [header] = commit.toString('ascii').split('\n\n', 1);
+  for (const [, parent] of header.matchAll(/^parent (.+)$/gm)) {
+    if (!reachable.has(parent)) refuseShallowHistory();
+  }
+}
+
 /** Audit committed files and raw history from immutable captured tips, without reading the working tree. */
 export function auditPrivacyHistory(repository: string): PrivacyAuditReceipt {
   const root = text(repository);
   // Explicit selection also supports linked worktrees and prevents Git from discovering a parent.
   const gitDir = existsSync(join(root, '.git')) ? '.git' : '.';
   const read = (args: string[], input?: string) => git(root, ['--git-dir', gitDir, ...args], input);
-  if (read(['rev-parse', '--is-shallow-repository']).toString().trim() === 'true') {
-    throw new MemoryError('privacy', 'Shallow Git history cannot be audited', 'Use a full local clone');
-  }
+  const assertNotShallow = () => {
+    if (read(['rev-parse', '--is-shallow-repository']).toString().trim() === 'true') refuseShallowHistory();
+  };
+  assertNotShallow();
   const revision = read(['rev-parse', '--verify', 'HEAD^{commit}']).toString().trim();
   const refs = read(['for-each-ref', '--sort=refname', '--format=%(objectname) %(refname)']);
   const roots = new Set([revision]);
@@ -94,14 +109,17 @@ export function auditPrivacyHistory(repository: string): PrivacyAuditReceipt {
   const objects = { scope: 'unique reachable objects' as const, commit: 0, tree: 0, blob: 0, tag: 0 };
   const historyChecks = emptyCounts();
   const blobChecks = new Map<string, Set<keyof Counts>>();
-  const ids = read(['rev-list', '--objects', '--no-object-names', '--stdin'], tips.join('\n') + '\n');
-  const inventory = read(['cat-file', '--batch-check=%(objecttype) %(objectname)'], ids.toString('ascii'));
+  const ids = read(['rev-list', '--objects', '--no-object-names', '--stdin'], tips.join('\n') + '\n').toString('ascii');
+  const reachable = new Set(ids.trimEnd().split('\n'));
+  const inventory = read(['cat-file', '--batch-check=%(objecttype) %(objectname)'], ids);
   for (const row of records(inventory, 10)) {
     const [type, id] = row.toString('ascii').split(' ') as ['commit' | 'tree' | 'blob' | 'tag', string];
     // Git validates each object on read. A tree's mode and binary IDs are structural.
     // Ask Git for the unquoted name bytes, including symlink and gitlink names.
     const categories = new Set<keyof Counts>();
     const units = type === 'tree' ? records(read(['ls-tree', '--name-only', '-z', id]), 0) : [read(['cat-file', type, id])];
+    // A shallow file can be created and removed between the two state checks.
+    if (type === 'commit') verifyParents(units[0], reachable);
     for (const unit of units) for (const category of signals(unit)) categories.add(category);
     objects[type]++;
     count(categories, historyChecks);
@@ -119,6 +137,7 @@ export function auditPrivacyHistory(repository: string): PrivacyAuditReceipt {
     }
     count(categories, tracked.checks);
   }
+  assertNotShallow();
   const review = [tracked.checks, historyChecks, refChecks].some(checks => Object.values(checks).some(n => n > 0));
   return { schema: 'pm-memory/privacy-audit/v1', revision,
     refs: { scope: 'HEAD and all local refs', count: refRows.length, ...namespaces, tips, sha256: createHash('sha256').update(refs).digest('hex') },

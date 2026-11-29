@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import childProcess, { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
+import { syncBuiltinESMExports } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -27,6 +28,7 @@ function fixture(t: TestContext) {
 
 test('clean receipt binds committed HEAD, exact ref inventory and distinct reachable objects', t => {
   const { git, root, file } = fixture(t);
+  git('commit', '--amend', '-qm', 'Initial revision', '-m', 'parent ' + 'a'.repeat(40));
   file('guide', 'private-' + 'email@example.invalid');
   file('untracked', 'ghp_' + 'Z'.repeat(38));
   git('add', 'guide');
@@ -165,6 +167,63 @@ test('incomplete, shallow, nested non-Git and corrupt sources refuse before issu
   const blob = git('rev-parse', 'HEAD:guide');
   rmSync(join(root, '.git', 'objects', blob.slice(0, 2), blob.slice(2)));
   assert.throws(() => auditPrivacyHistory(root), /could not be read completely/);
+});
+
+test('a shallow boundary introduced during audit reads cannot produce a receipt', async t => {
+  for (const timing of ['HEAD traversal', 'side-ref ancestor traversal', 'after tracked-file reads']) {
+    await t.test(timing, t => {
+      const { git, root } = fixture(t);
+      git('switch', '-qc', 'side');
+      git('commit', '--allow-empty', '-qm', 'Former contact audit-fixture@example.invalid');
+      const secondParent = git('rev-parse', 'HEAD');
+      git('switch', '-q', 'primary');
+      git('commit', '--allow-empty', '-qm', 'First parent');
+      git('update-ref', 'refs/archive/first-parent', git('rev-parse', 'HEAD'));
+      git('merge', '--no-ff', '-qm', 'Merge side history', 'side');
+      const boundary = git('rev-parse', 'HEAD');
+      git('branch', '-D', 'side');
+      if (timing === 'side-ref ancestor traversal') {
+        git('commit', '--allow-empty', '-qm', 'Archive tip');
+        git('update-ref', 'refs/archive/merge', git('rev-parse', 'HEAD'));
+        git('reset', '--hard', 'refs/archive/first-parent');
+      }
+      assert.equal(auditPrivacyHistory(root).history_checks.email, 1);
+      const shallowFile = join(root, '.git', 'shallow');
+      const late = timing === 'after tracked-file reads';
+      let boundaryWritten = false;
+      const original = childProcess.spawnSync;
+      // Schedule a real Git metadata change at the subprocess boundary, with no timing sleeps.
+      const hook = t.mock.method(childProcess, 'spawnSync', ((...args: Parameters<typeof original>) => {
+        const matches = args[0] === 'git' && args[1]?.includes(late ? '--full-tree' : 'rev-list');
+        if (matches && !late) writeFileSync(shallowFile, boundary + '\n', { flag: 'wx' });
+        try {
+          const result = original(...args);
+          if (matches) {
+            assert.equal(result.status, 0);
+            if (late) writeFileSync(shallowFile, boundary + '\n', { flag: 'wx' });
+            else assert.ok(!result.stdout.toString().includes(secondParent), 'Git omitted the raw second parent');
+            boundaryWritten = true;
+          }
+          return result;
+        } finally {
+          // A check after traversal alone would see a complete clone again.
+          if (matches && !late) rmSync(shallowFile);
+        }
+      }) as typeof original);
+      syncBuiltinESMExports();
+      try {
+        assert.throws(() => {
+          const receipt = auditPrivacyHistory(root);
+          assert.fail(`Audit issued a ${receipt.disposition} receipt`);
+        }, /Shallow Git history cannot be audited/);
+        assert.ok(boundaryWritten);
+        assert.equal(git('rev-parse', '--is-shallow-repository'), String(late));
+      } finally {
+        hook.mock.restore();
+        syncBuiltinESMExports();
+      }
+    });
+  }
 });
 
 test('recorded JSON and TOON receipts agree with the published scope, counts and disposition', () => {

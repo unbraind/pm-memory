@@ -719,7 +719,7 @@ Behavioral reverts of only the extractor, import parser and recall function each
 
 ### Full-history privacy audit
 
-Run `pm memory privacy-audit .` for TOON or add `--json`. Pass the root of a local Git repository or a bare clone. SDK consumers can call `auditPrivacyHistory(repository)` from `pm-memory` for the same typed receipt. A completed audit exits successfully in either disposition. Check `disposition` before treating the result as clean. Missing objects, shallow history, unreadable repositories and Git output exceeding the 64 MiB per-command limit fail the audit.
+Run `pm memory privacy-audit .` for TOON or add `--json`. Pass the root of a local Git repository or a bare clone. SDK consumers can call `auditPrivacyHistory(repository)` from `pm-memory` for the same typed receipt. A completed audit exits successfully in either disposition. Check `disposition` before treating the result as clean. Missing objects, shallow history, unreadable repositories and Git output exceeding the 64 MiB per-command limit fail the audit. The audit verifies each raw commit parent against the scanned inventory so a temporary shallow boundary cannot silently omit ancestors.
 
 ```ts
 import { auditPrivacyHistory } from 'pm-memory';
