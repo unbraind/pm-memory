@@ -10,6 +10,9 @@ export { recallTaskFederated } from './src/task-federation.ts';
 export type { FederatedTaskRecallOptions, FederatedTaskRecallPacket, FederatedTaskRecallRow, TaskRecallSource, TaskRecallSourceReceipt } from './src/task-federation.ts';
 /** Import and export portable harness files through native Knowledge items. */
 export { importDir, exportDir } from './src/transfer.ts';
+/** Audit a local repository and return a content-free, revision-bound privacy receipt. */
+export { auditPrivacyHistory } from './src/privacy-audit.ts';
+export type { PrivacyAuditReceipt } from './src/privacy-audit.ts';
 /** Check concrete memory claims against local and optional network evidence. */
 export { verify } from './src/verify.ts';
 /** Preview or explicitly apply non-destructive memory consolidation. */

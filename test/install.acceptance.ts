@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { decode } from '@toon-format/toon';
 
 /** Install the actual packed distribution in independent package-manager consumers. */
 for (const manager of ['npm', 'bun']) test(`packed ${manager} consumer installs, discovers and executes the memory command`, t => {
@@ -15,6 +16,21 @@ for (const manager of ['npm', 'bun']) test(`packed ${manager} consumer installs,
     const prefix = manager === 'npm' ? ['--no-install', 'pm'] : ['--bun', '--no-install', 'pm'];
     execute(consumer, [...prefix, 'init', '--prefix', 'memory-consumer', '--defaults', '--agent-guidance', 'skip'], executable, hostEnv);
     execute(consumer, [...prefix, 'package', 'install', join(scratch, packed[0].filename)], executable, hostEnv);
+    const auditedRepo = join(consumer, 'audit-source');
+    mkdirSync(auditedRepo);
+    execute(auditedRepo, ['init', '-q'], 'git', hostEnv);
+    const privateNote = ['private-fixture', 'example.invalid'].join('@');
+    execute(auditedRepo, ['-c', 'user.name=Fixture', '-c', 'user.email=fixture', 'commit', '--allow-empty', '-qm', privateNote], 'git', hostEnv);
+    const sdkAudit = execute(consumer, ['--input-type=module', '-e', "import { auditPrivacyHistory } from 'pm-memory'; console.log(JSON.stringify(auditPrivacyHistory('audit-source')))"], manager === 'npm' ? process.execPath : 'bun', hostEnv);
+    const expectedAudit = JSON.parse(sdkAudit);
+    assert.equal(expectedAudit.history_checks.email, 1);
+    assert.equal(expectedAudit.disposition, 'review_required');
+    assert.ok(!sdkAudit.includes(privateNote));
+    for (const json of [false, true]) {
+      const wire = execute(consumer, [...prefix, 'memory', 'privacy-audit', 'audit-source', ...(json ? ['--json'] : [])], executable, hostEnv);
+      assert.ok(!wire.includes(privateNote));
+      assert.deepEqual(json ? JSON.parse(wire) : JSON.parse(JSON.stringify(decode(wire))), expectedAudit);
+    }
     const help = execute(consumer, [...prefix, 'memory', '--help'], executable, hostEnv);
     for (const command of ['remember', 'recall', 'get', 'index', 'import', 'export', 'verify', 'consolidate', 'observe', 'utility']) assert.ok(help.includes(command));
     const description = execute(consumer, [...prefix, 'package', 'describe', 'pm-memory', '--json'], executable, hostEnv);

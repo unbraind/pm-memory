@@ -1,0 +1,15 @@
+id: pm-memory-h3i0
+title: Triage historical privacy audit signals
+description: Review the credential-shaped and identity signals counted in the full-history receipt for issue #100. Record an aggregate disposition by category and revision. Keep matched values and private identifiers out of the public tracker.
+type: Task
+status: open
+priority: 2
+tags[2]: audit,privacy
+created_at: "2026-11-29T08:28:04.341Z"
+updated_at: "2026-11-29T08:56:03.863Z"
+author: codex-agent
+acceptance_criteria: Record aggregate dispositions for the signaled categories against the reviewed revision without publishing matched material.
+docs[2]{path,scope}:
+  docs/privacy-audit.json,project
+  docs/privacy-audit.toon,project
+body: ""
