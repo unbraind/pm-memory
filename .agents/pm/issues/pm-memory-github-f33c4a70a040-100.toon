@@ -2,15 +2,13 @@ id: pm-memory-github-f33c4a70a040-100
 title: "Unmet spec criteria: full-history privacy audit receipt"
 description: "GH issue #100: https://github.com/unbraind/pm-memory/issues/100 · author @unbraind · created 2026-11-24T19:11:47Z · updated 2026-11-24T19:11:47Z"
 type: Issue
-status: in_progress
+status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#100","github_author:unbraind"
 created_at: "2026-11-24T19:11:47Z"
-updated_at: "2026-11-29T09:34:07.578Z"
-assignee: codex-agent
-claim_principal: codex-agent
+updated_at: "2026-11-29T10:42:29.827Z"
 author: pm-github
-comments[8]{created_at,author,text}:
+comments[10]{created_at,author,text}:
   "2026-11-29T08:16:56.197Z",codex-agent,"Reproduced on e466e0f: the package exports no history audit, registers no privacy-audit command and contains no reviewed whole-history receipt. The baseline identity check inspects added patch lines. Plan: audit the committed HEAD tree and unique raw Git objects reachable from captured ref tips, keep only category counts and a sanitized disposition, and record the public heads/tags snapshot in both formats."
   "2026-11-29T08:25:50.756Z",codex-agent,"GitHub also advertised 95 public pull refs. The final evidence uses a local mirror of all advertised refs, in addition to the captured HEAD. Ref names and matches stay out of both receipt formats. Incomplete history produces a sanitized refusal. Public identities and synthetic strings can yield review-required findings."
   "2026-11-29T08:29:54.758Z",codex-agent,The separate manual triage of aggregate detector signals is tracked by pm-memory-h3i0. No credential validity or clean-history conclusion is inferred from the automated receipt.
@@ -19,6 +17,8 @@ comments[8]{created_at,author,text}:
   "2026-11-29T08:39:18.227Z",codex-agent,"Three additional one-file reverts were rejected by the recorded JSON/TOON test: changing the JSON disposition, changing the TOON disposition, and removing the JSON documentation link. The normal receipt and links were restored. Built the mutated CLI returning only a clean disposition into an actual npm pack: the npm/npx and Bun/bunx install tests both failed the comparison with the installed SDK at the intended assertion. The fixed PM-linked regression command passed all 8 tests with no skips."
   "2026-11-29T08:58:16.344Z",codex-agent,"A disposable build of the reviewed base reproduced the native CLI failure (exit 2, invalid_command_usage: memory accepted no privacy-audit operand), and the package-root SDK export was undefined. On the implementation, the actual CLI audited the full 118-ref mirror twice. Its JSON and decoded TOON each matched the recorded SDK receipt, including all 103 distinct tips."
   "2026-11-29T09:34:07.576Z",codex-agent,"Packed npm/npx and Bun/bunx install acceptance passed 2/2. Both loaded the installed SDK and compared its sanitized result to their installed native CLI in JSON and TOON. Four files exceeded the quick file watchdog during the initial shared-host pass. Independent node --test --test-concurrency=1 runs passed unchanged: test/install.acceptance.ts 2/2, test/import-state.test.ts 35/35 (50 property sequences), test/portable.test.ts 22/22, and test/reference-suffix-consumer.acceptance.ts 1/1. No assertion, source threshold, or CI setting changed."
+  "2026-11-29T10:41:38.539Z",codex-agent,"Local gates on the implementation: 904/904 distinct targeted tests across 86 files, including all direct references to the changed root export, dispatcher, documentation, fixtures and receipt, plus privacy checks. No failures, skips, cancellations or todos in the reconciled passing inventory. Commands used PM_TEST_DEPTH=quick node --test --test-concurrency=1 with the selected test files, including isolated reruns of the four deadline-limited files. npm run typecheck, npm run lint and npm run identity:check passed (zero identity violations). npm run docstring documented 250 declarations across 48 files. npm run duplication reported zero duplicate lines across 184 sources. The actual npm and Bun package consumers passed 2/2. History signals remain for separate triage on pm-memory-h3i0. Releasing the claim for orchestrator verification."
+  "2026-11-29T10:42:29.826Z",codex-agent,"The claim is released and the item is open. After fetching all release tags, npm run changelog:full reproduced the tracked changelog and npm run changelog:check passed. The pre-push history check compares existing records to the exact main prefix."
 files[5]{path,scope}:
   index.ts,project
   src/commands.ts,project
