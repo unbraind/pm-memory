@@ -134,7 +134,9 @@ closes those handles before visiting descendants, so their number does not grow
 with directory depth. On systems without descriptor paths, directory imports
 verify the observed ancestor identities and change stamps around enumeration and
 before reading each validated file handle. Both modes recheck the selected tree
-before writing and restore policy manifests and bodies together. If a source
+before writing and restore policy manifests and bodies together. Portable name
+validation applies to imported regular files, including their relative parent
+segments. An empty directory contributes no import path. If a source
 changes, retry against a stable copy. Filesystem diagnostics retain the system
 error code without the source operand.
 

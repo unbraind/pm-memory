@@ -2,11 +2,23 @@ import assert from 'node:assert/strict';
 import fs, { mkdir, rename, symlink, truncate, writeFile, type FileHandle } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { basename, dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { inspect } from 'node:util';
 import { get, importDir, MemoryError, remember } from '../index.ts';
 import { exportedPolicy, snapshot, tracker } from './helpers.ts';
+
+const directoryModes = ['native', 'portable'] as const;
+const directoryDescriptor = /^\/proc\/self\/fd\/[0-9]+$/;
+
+/** Select the lookup contract for this test and force the portable mode when requested. */
+async function usesDirectoryDescriptors(t: TestContext, mode: typeof directoryModes[number]): Promise<boolean> {
+  if (mode === 'portable') {
+    withoutDirectoryDescriptors(t);
+    return false;
+  }
+  return process.platform === 'linux' && (await fs.stat('/proc/self/fd').catch(() => undefined))?.isDirectory() === true;
+}
 
 /** Observe real file handles for one selected fixture without replacing the SDK. */
 async function observeOpen(t: TestContext, source: string, observe: (file: FileHandle, flags: Parameters<typeof fs.open>[1]) => void): Promise<void> {
@@ -99,18 +111,23 @@ for (const changed of ['file', 'directory', 'parent'] as const) test(`import ref
       return read(bytes, offset, length, position);
     });
   });
-  let observations = 0;
+  let observedOriginal = false;
+  let observedSubstitution = false;
   const hook = t.mock.method(fs, method, async (...args: Parameters<typeof lookup>) => {
     if (await sameEntryPath(args[0], selected)) {
-      observations++;
-      if (replaced) return Promise.resolve(substitute);
+      if (replaced) {
+        observedSubstitution = true;
+        return Promise.resolve(substitute);
+      }
+      observedOriginal = true;
     }
     return Reflect.apply(lookup, fs, args);
   });
   syncBuiltinESMExports();
   try {
     await assert.rejects(importDir(root, { ...target.options, from: 'agents-md' }), refusal('path', source));
-    assert.equal(observations, 2);
+    assert.ok(observedOriginal, 'The original identity was observed');
+    assert.ok(observedSubstitution, 'The replaced identity was revalidated after the read');
     assert.deepEqual(await snapshot(target.workspace), before);
   } finally { hook.mock.restore(); syncBuiltinESMExports(); }
 });
@@ -253,7 +270,8 @@ test('import preserves kernel semantics for dot segments and trailing separators
   assert.equal((await run(relative(process.cwd(), file))).unchanged, 1);
 });
 
-test('every directory enumeration and descendant open uses the live parent descriptor', async t => {
+for (const mode of directoryModes) test(`directory replacement refuses before opening a leaf in ${mode} mode`, async t => {
+  const anchored = await usesDirectoryDescriptors(t, mode);
   const target = await tracker(t);
   const root = join(target.root, 'sources');
   const nested = join(root, 'nested');
@@ -264,41 +282,46 @@ test('every directory enumeration and descendant open uses the live parent descr
   const nestedIdentity = await fs.stat(nested, { bigint: true });
   const readdir = fs.readdir;
   const open = fs.open;
-  const anchorPattern = /^\/proc\/self\/fd\/[0-9]+$/;
   const visited: string[] = [];
   const leafLookups: string[] = [];
+  const enumeratedPaths: string[] = [];
+  let replaced = false;
   const lstat = fs.lstat;
   const listed = t.mock.method(fs, 'lstat', (async (...args: Parameters<typeof lstat>) => {
     const candidate = String(args[0]);
     if (basename(candidate) === 'note.md') {
-      assert.match(dirname(candidate), anchorPattern);
+      assert.equal(directoryDescriptor.test(dirname(candidate)), anchored);
       leafLookups.push(candidate);
     }
     return lstat(...args);
   }) as typeof lstat);
   const opened = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
     const name = basename(String(args[0]));
-    if (anchorPattern.test(dirname(String(args[0])))) visited.push(name);
+    if (directoryDescriptor.test(dirname(String(args[0])))) visited.push(name);
     assert.notEqual(name, 'note.md', 'A child open requires a freshly verified parent');
     return open(...args);
   });
   const enumerated = t.mock.method(fs, 'readdir', (async (...args: Parameters<typeof readdir>) => {
-    assert.match(String(args[0]), anchorPattern);
+    const candidate = String(args[0]);
+    assert.equal(directoryDescriptor.test(candidate), anchored);
+    enumeratedPaths.push(candidate);
     const identity = await fs.stat(args[0], { bigint: true });
     const names = await readdir(...args);
     if (identity.dev === nestedIdentity.dev && identity.ino === nestedIdentity.ino) {
       // Move the enumerated fixture aside and leave an empty directory at its name.
-      // The descriptor should still reach the original fixture.
       await rename(nested, join(root, 'retired'));
       await mkdir(nested);
+      replaced = true;
     }
     return names;
   }) as typeof readdir);
   syncBuiltinESMExports();
   try {
     await assert.rejects(importDir(root, { ...target.options, from: 'agents-md' }), refusal('path', source));
-    assert.deepEqual(visited, ['nested']);
-    assert.equal(leafLookups.length, 1, 'The pinned directory supplies the initial child identity');
+    assert.ok(replaced, 'The original directory must have reached enumeration');
+    assert.equal(enumeratedPaths.length, 2);
+    assert.deepEqual(visited, anchored ? ['nested'] : []);
+    assert.equal(leafLookups.length, 1, 'The selected directory supplies the child metadata lookup');
   } finally {
     opened.mock.restore(); enumerated.mock.restore(); listed.mock.restore(); syncBuiltinESMExports();
   }
@@ -314,7 +337,7 @@ test('a replaced source with an inert symlink refuses without reaching a descrip
   let replaced = false;
   const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
     if (await sameEntryPath(args[0], source)) {
-      assert.equal(Number(args[1]) & constants.O_NOFOLLOW, constants.O_NOFOLLOW);
+      assert.equal(Number(args[1]) & constants.O_NOFOLLOW, constants.O_NOFOLLOW | 0);
       await rename(source, source + '.saved');
       await symlink('absent', source);
       replaced = true;
@@ -377,7 +400,8 @@ test('the descriptor observer sees fixture files through an aliased temporary pa
   assert.equal(descriptors.length, 1);
 });
 
-test('a missing or mismatched directory anchor refuses before enumeration', async t => {
+for (const mode of directoryModes) test(`anchor faults cannot redirect directory enumeration in ${mode} mode`, async t => {
+  const anchored = await usesDirectoryDescriptors(t, mode);
   const target = await tracker(t);
   const source = join(target.root, 'sources');
   await mkdir(source);
@@ -387,28 +411,43 @@ test('a missing or mismatched directory anchor refuses before enumeration', asyn
   const readdir = fs.readdir;
   for (const fault of ['error', 'file', 'other directory']) {
     const other = await stat(fault === 'file' ? join(source, 'note.md') : target.root, { bigint: true });
+    let anchorLookups = 0;
+    let enumerations = 0;
     const checked = t.mock.method(fs, 'stat', (async (...args: Parameters<typeof stat>) => {
-      if (/^\/proc\/self\/fd\/[0-9]+$/.test(String(args[0]))) {
+      if (directoryDescriptor.test(String(args[0]))) {
+        anchorLookups++;
         if (fault === 'error') throw Object.assign(new Error('Synthetic unavailable anchor'), { code: 'ENOENT' });
         return other;
       }
       return stat(...args);
     }) as typeof stat);
-    const enumerated = t.mock.method(fs, 'readdir', (() => {
-      assert.fail('No directory may be enumerated without a verified anchor');
+    const enumerated = t.mock.method(fs, 'readdir', (async (...args: Parameters<typeof readdir>) => {
+      if (directoryDescriptor.test(String(args[0])) || await sameEntryPath(args[0], source)) enumerations++;
+      return readdir(...args);
     }) as typeof readdir);
     syncBuiltinESMExports();
     try {
-      await assert.rejects(importDir(source, { ...target.options, from: 'agents-md' }), error => {
-        assert.ok(refusal('path', source)(error));
-        assert.match(String(error), /Descriptor-relative import traversal is unavailable/);
-        return true;
-      });
+      const response = importDir(source, { ...target.options, from: 'agents-md' });
+      if (anchored) {
+        await assert.rejects(response, error => {
+          assert.ok(refusal('path', source)(error));
+          assert.match(String(error), /Descriptor-relative import traversal is unavailable/);
+          return true;
+        });
+        assert.equal(anchorLookups, 1);
+        assert.equal(enumerations, 0);
+      } else {
+        const receipt = await response;
+        assert.equal(receipt.imported + receipt.unchanged, 1);
+        assert.equal(anchorLookups, 0);
+        assert.equal(enumerations, 1);
+      }
     } finally {
       checked.mock.restore(); enumerated.mock.restore(); syncBuiltinESMExports();
     }
   }
-  assert.deepEqual(await snapshot(target.workspace), before);
+  if (anchored) assert.deepEqual(await snapshot(target.workspace), before);
+  else assert.equal((await get('note', target.options)).body, 'Public note');
 });
 
 /** Force the portable reader without substituting the source filesystem or tracker SDK. */
@@ -498,7 +537,8 @@ for (const boundary of ['enumeration', 'file open'] as const) test(`portable tra
   assert.deepEqual(await snapshot(target.workspace), before);
 });
 
-test('a 100-level directory import keeps at most two source descriptors open', async t => {
+for (const mode of directoryModes) test(`a 100-level directory import has bounded source descriptors in ${mode} mode`, async t => {
+  const anchored = await usesDirectoryDescriptors(t, mode);
   const target = await tracker(t);
   const root = join(target.root, 'deep');
   const nested = join(root, ...Array<string>(100).fill('d'));
@@ -511,7 +551,7 @@ test('a 100-level directory import keeps at most two source descriptors open', a
   const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
     const candidate = String(args[0]);
     if (!candidate.startsWith(root) && !candidate.startsWith('/proc/self/fd/')) return open(...args);
-    if (basename(candidate) === 'note.md') assert.match(dirname(candidate), /^\/proc\/self\/fd\/[0-9]+$/);
+    if (basename(candidate) === 'note.md') assert.equal(directoryDescriptor.test(dirname(candidate)), anchored);
     if (active >= 2) {
       exceeded = true;
       throw new Error('Synthetic descriptor limit reached');
@@ -529,9 +569,50 @@ test('a 100-level directory import keeps at most two source descriptors open', a
     assert.equal(memory.body, 'Deep public note');
     assert.equal(memory.document?.original, Buffer.from('Deep public note\r\n').toString('base64'));
     assert.equal(active, 0);
-    assert.equal(maximum, 2);
+    assert.equal(maximum, anchored ? 2 : 1);
   } finally {
     hook.mock.restore(); syncBuiltinESMExports();
     assert.equal(exceeded, false, 'The walk must release directory handles before visiting descendants');
   }
+});
+
+for (const mode of directoryModes) test(`only files contribute names to the inventory in ${mode} mode`, {
+  skip: sep === '\\' ? 'The native separator cannot be a literal filename character' : false,
+}, async t => {
+  await usesDirectoryDescriptors(t, mode);
+  const target = await tracker(t);
+  const root = join(target.root, 'source');
+  const empty = join(root, 'empty\\scratch');
+  const nested = join(root, 'unused', 'inner\\scratch');
+  const original = Buffer.from('Keep this note\r\n');
+  await mkdir(empty, { recursive: true });
+  await mkdir(nested, { recursive: true });
+  await writeFile(join(root, 'note.md'), original);
+  const run = (path = root) => importDir(path, { ...target.options, from: 'agents-md' });
+
+  assert.equal((await run()).imported, 1);
+  const [memory] = await target.store.read();
+  assert.equal(memory.document?.original, original.toString('base64'));
+  const before = await snapshot(target.workspace);
+
+  for (const invalid of [join(empty, 'invalid.md'), join(nested, 'invalid.md'), join(root, 'invalid\\name.md')]) {
+    await writeFile(invalid, 'Public test fixture');
+    const open = fs.open;
+    let invalidOpened = false;
+    const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+      if (await sameEntryPath(args[0], invalid)) invalidOpened = true;
+      return open(...args);
+    });
+    syncBuiltinESMExports();
+    try {
+      await assert.rejects(run(), refusal('path', invalid));
+      if (dirname(invalid) === root) await assert.rejects(run(invalid), refusal('path', invalid));
+      assert.equal(invalidOpened, false);
+      assert.deepEqual(await snapshot(target.workspace), before);
+    } finally { hook.mock.restore(); syncBuiltinESMExports(); }
+    await fs.unlink(invalid);
+  }
+
+  assert.equal((await run()).unchanged, 1);
+  assert.deepEqual(await snapshot(target.workspace), before);
 });

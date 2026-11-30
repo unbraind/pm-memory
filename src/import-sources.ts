@@ -125,7 +125,7 @@ async function verifyLineage(directory: SourceEntry | undefined): Promise<void> 
 async function listChildren(entry: SourceEntry, directory: string, separator: string): Promise<SourceEntry[]> {
   const children: SourceEntry[] = [];
   for (const child of (await readdir(directory)).sort()) {
-    const relative = safePath(entry.relative ? `${entry.relative}/${child}` : child);
+    const relative = entry.relative ? `${entry.relative}/${child}` : child;
     const listed = await lstat(directory + separator + child, { bigint: true });
     children.push({ path: entry.path + sep + child, relative, listed, parent: entry });
   }
@@ -203,6 +203,8 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
         if (!entry.listed.isFile()) {
           throw new MemoryError('path', 'Non-regular import source refused', 'Copy regular memory files to a dedicated import directory');
         }
+        // Only regular files contribute a name to the portable inventory.
+        const name = safePath(entry.relative || basename(root));
         const bytes = await withEntryHandle(entry, anchored, async file => {
           const opened = await file.stat({ bigint: true });
           if (!opened.isFile() || !sameIdentity(entry.listed, opened)) throw sourceChanged();
@@ -214,7 +216,7 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
           if (portableParent !== undefined) await verifyPortable(portableParent);
           return contents;
         });
-        result.push({ path: safePath(entry.relative || basename(root)), bytes });
+        result.push({ path: name, bytes });
         used += bytes.length;
       }
       entries.push(entry);

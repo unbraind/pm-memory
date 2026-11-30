@@ -3,7 +3,7 @@ import { packageManagerInvocation } from './support/package-manager.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { consumerFixture, installConsumer, execute } from './consumer-helpers.ts';
 import { decodeToon } from '@unbrained/pm-cli/sdk/testing';
 import { devNull } from 'node:os';
@@ -41,6 +41,7 @@ test('one shipped archive imports regular files and redacts path refusals in npm
     await symlink('absent', join(cwd, alias));
     const source = 'regular-source';
     await mkdir(join(cwd, source));
+    if (sep === '/') await mkdir(join(cwd, source, 'empty\\scratch'));
     await writeFile(join(cwd, 'regular.md'), 'Café\r\n');
     await writeFile(join(cwd, source, 'nested.md'), 'Directory input');
     for (const json of [true, false]) {
