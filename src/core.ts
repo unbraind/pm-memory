@@ -120,7 +120,8 @@ function assignmentCredential(value: string, depth = 0): boolean {
   };
   let parsed: unknown; let valid = false;
   const names = new Map<string, string>();
-  const doubleEnds = quoteEnds(value, '"');
+  const doubleQuotes = quoteEnds(value, '"');
+  const { ends: doubleEnds } = doubleQuotes;
   try {
     // Give every JSON member a unique inspection key so duplicate assignments,
     // including object/array values, survive parsing with their original context.
@@ -165,7 +166,7 @@ function assignmentCredential(value: string, depth = 0): boolean {
     }
     return false;
   }
-  if (fallbackAssignments(value, doubleEnds, credentialLiteral)) return true;
+  if (fallbackAssignments(value, doubleQuotes, credentialLiteral)) return true;
   if (!value.includes('\\')) return false;
   // Inspect each adjacent unescaped quote pair, including a previous closing quote
   // as the next opening quote. Each span is scanned once, even after stray prose quotes.

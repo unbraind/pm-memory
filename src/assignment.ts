@@ -5,16 +5,33 @@ export const CREDENTIAL_NAME = new RegExp(String.raw`^${CREDENTIAL_KEY}$`, 'i');
 /** The full local reference spelling, including the existing optional explanatory annotation. */
 const REFERENCE_NAME = String.raw`\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)`;
 const EXPLANATION = String.raw`\([A-Za-z]+(?: [A-Za-z,.'-]+)+\)`;
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
+type QuoteSpans = { ends: Int32Array; continued: Uint8Array };
+
+/** Match a doubled apostrophe when its suffix can be read as part of the same scalar. */
+function doubledApostrophe(value: string, at: number, spans: QuoteSpans): boolean {
+  return value[at + 1] === "'" && (spans.ends[at + 2] !== 0 || spans.continued[at + 2] === 1);
+}
+
 /** Precompute greedy quote ends in one backwards pass; zero is invalid and negative is unterminated. */
-export function quoteEnds(value: string, quote: string): Int32Array {
-  const ends = new Int32Array(value.length + 2); ends[value.length] = -value.length - 1;
+export function quoteEnds(value: string, quote: string): QuoteSpans {
+  const spans = { ends: new Int32Array(value.length + 2), continued: new Uint8Array(value.length + 2) };
+  spans.ends[value.length] = -value.length - 1;
   for (let at = value.length - 1; at >= 0; at--) {
     const character = value[at];
-    if (character === '\\') ends[at] = at + 1 < value.length && !/[\n\r\u2028\u2029]/.test(value[at + 1]) ? ends[at + 2] : 0;
-    else if (character === quote) ends[at] = quote === "'" && value[at + 1] === quote && ends[at + 2] !== 0 ? ends[at + 2] : at + 1;
-    else ends[at] = ends[at + 1];
+    let next = at + 1;
+    if (character === '\\') {
+      if (next === value.length) continue;
+      if (LINE_BREAK.test(value[next])) { spans.continued[at] = 1; continue; }
+      next++;
+    } else if (character === quote) {
+      if (quote !== "'" || !doubledApostrophe(value, at, spans)) { spans.ends[at] = at + 1; continue; }
+      next++;
+    }
+    spans.ends[at] = spans.ends[next];
+    spans.continued[at] = spans.continued[next];
   }
-  return ends;
+  return spans;
 }
 
 type LiteralPolicy = (name: string, value: string) => boolean;
@@ -26,6 +43,8 @@ const DECLARATION = new RegExp(String.raw`(["']?)(${CREDENTIAL_KEY})\1\s*([=:])\
 const NEXT_DECLARATION = new RegExp(DECLARATION.source, 'iy');
 const ACCOUNTING_WORD = /^[a-z]{8,19}[.,;:]?$/;
 const RAW_SCALAR = /[^\s"'\x60<>]+/y;
+// Keep the first wire delimiter for scalar policy without consuming the next member.
+const CONTAINER_WIRE_SCALAR = /[^\s"'\x60<>;,)}\]]*[;,)}\]]?/y;
 const PIECE = /[^\\\s"'\x60<>$;,)}\]]+/y;
 const NUMBER_BOUNDARY = /[\s;,)}\]\x60]/;
 // A bare member lookahead must end no later than a bare value token. On malformed
@@ -105,14 +124,18 @@ function decodeQuoted(raw: string, quote: string, closed: boolean): string {
 }
 
 /** Skip escaped line breaks and read the rest of the quoted span in one forward pass. */
-function continuedQuote(text: string, start: number, quote: string): { piece: string; end: number } {
+function continuedQuote(text: string, start: number, quote: string, spans: QuoteSpans): { piece: string; end: number } {
   let cursor = start + 1;
   let raw = '';
-  while (cursor < text.length && text[cursor] !== quote) {
+  while (cursor < text.length) {
     const current = text[cursor];
-    if (current === '\\') {
+    if (current === quote) {
+      if (quote !== "'" || !doubledApostrophe(text, cursor, spans)) break;
+      raw += "''";
+      cursor += 2;
+    } else if (current === '\\') {
       const next = text[cursor + 1];
-      if (next !== undefined && /[\n\r\u2028\u2029]/.test(next)) {
+      if (next !== undefined && LINE_BREAK.test(next)) {
         cursor += next === '\r' && text[cursor + 2] === '\n' ? 3 : 2;
       } else {
         raw += text.slice(cursor, cursor + 2);
@@ -135,9 +158,9 @@ function opensContainer(text: string, at: number): boolean {
 }
 
 /** Keep a single cursor through assignment values and reuse quote boundaries across the entire inspection view. */
-export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuses: LiteralPolicy): boolean {
-  let singleEnds: Int32Array | undefined;
-  const endQuote = (at: number): number => (text[at] === '"' ? doubleEnds : singleEnds ??= quoteEnds(text, "'"))[at + 1];
+export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refuses: LiteralPolicy): boolean {
+  let singleQuotes: QuoteSpans | undefined;
+  const quoteSpans = (at: number): QuoteSpans => text[at] === '"' ? doubleQuotes : singleQuotes ??= quoteEnds(text, "'");
 
   /** Containers repeat identical scalars in bulk; answer each name and value pair once per scan. */
   const verdicts = new Map<string, Map<string, boolean>>();
@@ -156,18 +179,16 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
     decodeQuoted(text.slice(at + 1, end > 0 ? end - 1 : text.length), text[at], end > 0);
 
   /** Keep the prior wire spelling refusals, including punctuation around unquoted scalars. */
-  const wireScalar = (name: string, start: number, quotedKey: boolean, prose: boolean): boolean => {
+  const wireScalar = (name: string, start: number, quotedKey: boolean, prose: boolean, insideContainer = false): boolean => {
     const valueQuote = text[start] === '"' || text[start] === "'";
-    if (quotedKey) {
-      if (valueQuote) return false;
-      const raw = token(RAW_SCALAR, text, start);
-      return raw !== '' && policy(name, raw);
-    }
+    if (valueQuote && (quotedKey || quoteSpans(start).continued[start + 1] === 1)) return false;
     const rawStart = start + Number(valueQuote);
     const end = referenceEnd(text, rawStart);
     if (end < 0) return true;
-    if (end > rawStart && (valueQuote || end === text.length || BOUNDARY.test(text[end]))) return false;
-    const raw = token(RAW_SCALAR, text, rawStart);
+    if (end > rawStart && (quotedKey ? text[end - 1] === ')' : valueQuote || end === text.length || BOUNDARY.test(text[end]))) return false;
+    const raw = insideContainer && !valueQuote ? text.slice(rawStart, end + token(CONTAINER_WIRE_SCALAR, text, end).length)
+      : token(RAW_SCALAR, text, rawStart);
+    if (quotedKey) return raw !== '' && policy(name, raw);
     return raw.length >= 8 && !(prose && ACCOUNTING_WORD.test(raw)) && policy(name, raw);
   };
 
@@ -214,10 +235,11 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
         const wrapper = token(WRAPPER, text, at + 1);
         if (wrapper.endsWith('>') && policy(name, wrapper)) return -1;
         const refEnd = referenceEnd(text, at + 1);
-        const end = !quotedKey && refEnd > at + 1 && text[refEnd] === ch ? refEnd + 1 : endQuote(at);
+        const spans = quoteSpans(at);
+        const end = !quotedKey && refEnd > at + 1 && text[refEnd] === ch ? refEnd + 1 : spans.ends[at + 1];
         const first = at === start;
         if (end === 0) {
-          ({ piece, end: at } = continuedQuote(text, at, ch));
+          ({ piece, end: at } = continuedQuote(text, at, ch, spans));
         } else {
           piece = quoted(at, end);
           at = end > 0 ? end : text.length;
@@ -264,7 +286,7 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
       if (/[\s,]/.test(ch)) { at++; continue; }
       if (member && frame.close === '}') {
         const isQuote = ch === '"' || ch === "'";
-        const end = isQuote ? endQuote(at) : at + token(MEMBER, text, at).length;
+        const end = isQuote ? quoteSpans(at).ends[at + 1] : at + token(MEMBER, text, at).length;
         if (end > at) {
           let separator = end;
           while (separator < text.length && /\s/.test(text[separator])) separator++;
@@ -285,12 +307,16 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
         if (policy(name, String(Number(number)))) return -1;
         at += number.length;
       } else {
-        if (quotedMember !== undefined && wireScalar(name, at, quotedMember, false)) return -1;
         // As in JSON, booleans and null are structural values; quoted spellings are strings.
         const keyword = token(/(?:true|false|null)(?=$|[\s,}\]])/y, text, at);
-        const end = keyword ? at + keyword.length : scalar(name, at, false, quotedMember === true);
-        if (end < 0) return -1;
-        at = Math.max(end, at + 1);
+        if (keyword) {
+          at += keyword.length;
+        } else {
+          if (quotedMember !== undefined && wireScalar(name, at, quotedMember, false, true)) return -1;
+          const end = scalar(name, at, false, quotedMember === true);
+          if (end < 0) return -1;
+          at = Math.max(end, at + 1);
+        }
       }
       member = true; quotedMember = undefined; name = frame.name;
     }

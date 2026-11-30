@@ -80,6 +80,29 @@ test('continued quotes decode valid escapes and retain invalid escapes', () => {
   }
 });
 
+test('continued single quotes preserve doubled apostrophes on both sides of the break', () => {
+  const continuation = '\\' + '\n';
+  for (const raw of ["ab''" + continuation + 'c', 'ab' + continuation + "''c"]) {
+    const text = "'pwd': '" + raw + "'";
+    const seen: string[] = [];
+    assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), (_, literal) => { seen.push(literal); return false; }), false);
+    assert.deepEqual(seen, ["ab'c"], raw);
+  }
+});
+
+test('wire policy checks decoded continuations for unquoted keys', () => {
+  const continuation = '\\' + '\n';
+  for (const quote of ['"', "'"]) {
+    const short = quote + 'abcdefg' + continuation + quote;
+    const long = quote + 'abcdefg' + continuation + 'h' + quote;
+    assert.equal(quoteEnds(short, quote).ends[1], 0);
+    assert.doesNotThrow(() => privacy('pwd=' + short));
+    assert.doesNotThrow(() => privacy('pwd:{pwd:' + short + '}'));
+    assert.throws(() => privacy('pwd=' + long), refusal);
+    assert.throws(() => privacy('pwd=' + quote + 'abcdefg\\' + quote), refusal);
+  }
+});
+
 test('quoted reference names contribute no characters to the joined literal', () => {
   for (const key of ["'pwd': ", 'pwd=']) {
     for (const name of ['X', 'LONG_REFERENCE']) {
@@ -129,21 +152,30 @@ test('long digit runs are classified without regex token lookahead', t => {
     const doubleEnds = quoteEnds(text, '"');
     const seen: string[] = [];
     const exec = RegExp.prototype.exec;
+    const charCodeAt = String.prototype.charCodeAt;
     let matchedNumericRun = false;
+    let digitReads = 0;
     RegExp.prototype.exec = function (this: RegExp, input: string) {
       const match = exec.call(this, input);
       // The numeric array element reaches the numeric scanner before any literal-token regex.
       if (input === text && match?.index === prefix.length && match[0] === digits) matchedNumericRun = true;
       return match;
     };
+    String.prototype.charCodeAt = function (this: string, index: number) {
+      if (this === text && index >= prefix.length && index < prefix.length + digits.length) digitReads++;
+      return charCodeAt.call(this, index);
+    };
     const start = performance.now();
     try {
       fallbackAssignments(text, doubleEnds, (_, literal) => { seen.push(literal); return false; });
-    } finally { RegExp.prototype.exec = exec; }
+    } finally {
+      RegExp.prototype.exec = exec;
+      String.prototype.charCodeAt = charCodeAt;
+    }
     const elapsed = performance.now() - start;
     assert.equal(matchedNumericRun, false, 'a regex consumed the complete numeric token');
     assert.ok(seen.length === 1 && seen[0] === expected, 'expected one canonical number or one joined literal');
-    assert.ok(elapsed < 75, 'digit-run classification took ' + elapsed.toFixed(1) + ' ms');
+    assert.equal(digitReads, digits.length, 'the numeric lookahead reads each digit once');
     t.diagnostic((value === digits ? 'Numeric' : 'Literal') + ' classification took ' + elapsed.toFixed(1) + ' ms');
   }
 });
@@ -158,6 +190,21 @@ test('containers use their descendants while scrubbed remains a scalar', () => {
   ]) {
     assert.doesNotThrow(() => privacy(allowed));
     assert.throws(() => privacy(refused), refusal);
+  }
+});
+
+test('credential members recognize bare structural keywords before checking literals', () => {
+  for (const key of ['pwd', "'pwd'"]) for (const value of ['true', 'false', 'null']) {
+    const text = 'pwd:{' + key + ':' + value + ',other:false}';
+    const seen: string[] = [];
+    const record = (_: string, literal: string) => { seen.push(literal); return false; };
+    assert.doesNotThrow(() => privacy(text));
+    fallbackAssignments(text, quoteEnds(text, '"'), record);
+    assert.deepEqual(seen, []);
+    const quoted = 'pwd:{' + key + ':"' + value + '",other:false}';
+    fallbackAssignments(quoted, quoteEnds(quoted, '"'), record);
+    assert.deepEqual(seen, [value]);
+    assert.throws(() => privacy('pwd:{' + key + ':' + value + 'abcdef,other:false}'), refusal);
   }
 });
 
@@ -233,8 +280,8 @@ test('an invalid escape keeps its raw spelling while a valid escape decodes one 
   assert.equal(fallbackAssignments(invalid, quoteEnds(invalid, '"'), (_, value) => value === 'ab\\cdefgh'), true);
 });
 
-test('malformed member punctuation consumes bounded token spans before a real value', () => {
-  const text = "pwd: { " + ';'.repeat(500_000) + " value: 123456789 }";
+/** Assert a work bound by counting characters consumed by input-matching expressions. */
+function assertLinearMatchSpans(text: string, inspect: () => void): void {
   let matchedBytes = 0;
   const exec = RegExp.prototype.exec;
   // Count matched spans without retaining the millions of individual calls.
@@ -246,9 +293,25 @@ test('malformed member punctuation consumes bounded token spans before a real va
     }
     return match;
   };
-  try {
+  try { inspect(); }
+  finally { RegExp.prototype.exec = exec; }
+}
+
+test('malformed member punctuation consumes bounded token spans before a real value', () => {
+  const text = "pwd: { " + ';'.repeat(500_000) + " value: 123456789 }";
+  assertLinearMatchSpans(text, () => {
     assert.ok(fallbackAssignments(text, quoteEnds(text, '"'), (_, value) => value === '123456789'));
-  } finally { RegExp.prototype.exec = exec; }
+  });
+});
+
+test('compact credential members only inspect their own wire value', () => {
+  const values = Array.from({ length: 128 }, (_, index) => 'v' + index);
+  const text = 'pwd:{' + values.map(value => 'pwd:' + value).join(',') + '}';
+  const seen: string[] = [];
+  assertLinearMatchSpans(text, () => {
+    assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), (_, value) => { seen.push(value); return false; }), false);
+  });
+  assert.deepEqual(seen, values);
 });
 
 test('admission and both transfer formats share the fallback verdict in a non-git tracker', async t => {
@@ -312,4 +375,14 @@ test('the annotation length boundary agrees for JSON values and fallback assignm
   const prefix = '${X}(a ';
   for (const input of render(prefix + 'b'.repeat(196) + ')')) assert.doesNotThrow(() => privacy(input), input);
   for (const input of render(prefix + 'b'.repeat(197) + ')')) assert.throws(() => privacy(input), refusal, input);
+});
+
+test('quoted credential keys read a bounded bare annotation before wire policy', () => {
+  const ref = '${X}(provided by the environment)';
+  for (const [prefix, close] of [["'pwd': ", ''], ["pwd:{'pwd':", '}']]) {
+    assert.doesNotThrow(() => privacy(prefix + ref + close));
+    assert.doesNotThrow(() => privacy(prefix + ref + '"abcdefg"' + close));
+    assert.throws(() => privacy(prefix + ref + '"abcdefgh"' + close), refusal);
+    assert.throws(() => privacy(prefix + '${X}(provided)' + close), refusal);
+  }
 });
