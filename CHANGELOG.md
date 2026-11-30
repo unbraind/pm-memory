@@ -4,7 +4,7 @@
 
 ### Dependencies
 
-- Bump unbraind/pm-ops/.github/workflows/daily-release.yml
+- Bump unbraind/pm-ops/.github/workflows/daily-release.yml from 2026.11.22 to 2026.11.24 ([#112](https://github.com/unbraind/pm-memory/pull/112))
 
 ## 2026.11.28 - 2026-11-28
 
