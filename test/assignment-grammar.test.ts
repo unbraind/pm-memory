@@ -109,6 +109,43 @@ test('standalone numeric descendants use only the canonical decimal value', () =
   assert.throws(() => privacy('pwd: { value: 1.0000000000"a" }'), refusal);
   assert.doesNotThrow(() => privacy('pwd=1e2'));
   assert.throws(() => privacy('pwd=1e8;'), refusal);
+  for (const [value, expected] of [
+    ['-0', '0'], ['0.25', '0.25'], ['-12.5e-2', '-0.125'], ['2E+2', '200'], ['1e0', '1'],
+    ['01', '01'], ['-00', '-00'], ['+1', '+1'], ['-.5', '-.5'], ['1.', '1.'],
+    ['1e', '1e'], ['1e+', '1e+'], ['1E-', '1E-'], ['0xFF', '0xFF'], ['1.2.3', '1.2.3'],
+  ]) {
+    const text = 'pwd:[' + value + ']';
+    const seen: string[] = [];
+    fallbackAssignments(text, quoteEnds(text, '"'), (_, literal) => { seen.push(literal); return false; });
+    assert.deepEqual(seen, [expected], value);
+  }
+});
+
+test('long digit runs are classified without regex token lookahead', t => {
+  const digits = '1'.repeat(100_000);
+  const prefix = 'pwd:[';
+  for (const [value, expected] of [[digits, 'Infinity'], [digits + 'a', digits + 'a']]) {
+    const text = prefix + value + ']';
+    const doubleEnds = quoteEnds(text, '"');
+    const seen: string[] = [];
+    const exec = RegExp.prototype.exec;
+    let matchedNumericRun = false;
+    RegExp.prototype.exec = function (this: RegExp, input: string) {
+      const match = exec.call(this, input);
+      // The numeric array element reaches the numeric scanner before any literal-token regex.
+      if (input === text && match?.index === prefix.length && match[0] === digits) matchedNumericRun = true;
+      return match;
+    };
+    const start = performance.now();
+    try {
+      fallbackAssignments(text, doubleEnds, (_, literal) => { seen.push(literal); return false; });
+    } finally { RegExp.prototype.exec = exec; }
+    const elapsed = performance.now() - start;
+    assert.equal(matchedNumericRun, false, 'a regex consumed the complete numeric token');
+    assert.ok(seen.length === 1 && seen[0] === expected, 'expected one canonical number or one joined literal');
+    assert.ok(elapsed < 75, 'digit-run classification took ' + elapsed.toFixed(1) + ' ms');
+    t.diagnostic((value === digits ? 'Numeric' : 'Literal') + ' classification took ' + elapsed.toFixed(1) + ' ms');
+  }
 });
 
 test('containers use their descendants while scrubbed remains a scalar', () => {

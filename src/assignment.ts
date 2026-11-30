@@ -27,7 +27,7 @@ const NEXT_DECLARATION = new RegExp(DECLARATION.source, 'iy');
 const ACCOUNTING_WORD = /^[a-z]{8,19}[.,;:]?$/;
 const RAW_SCALAR = /[^\s"'\x60<>]+/y;
 const PIECE = /[^\\\s"'\x60<>$;,)}\]]+/y;
-const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[Ee][+-]?\d+)?(?=$|[\s;,)}\]\x60])/y;
+const NUMBER_BOUNDARY = /[\s;,)}\]\x60]/;
 // A bare member lookahead must end no later than a bare value token. On malformed
 // punctuation a failed member match then costs O(1) before the cursor advances.
 const MEMBER = /[^\s'"\x60<>$;,(){}[\]:=]+/y;
@@ -39,6 +39,41 @@ const GLUED_REFERENCE = /\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)
 function token(pattern: RegExp, text: string, at: number): string {
   pattern.lastIndex = at;
   return pattern.exec(text)?.[0] ?? '';
+}
+
+/** Consume a contiguous run of ASCII digits without revisiting any position. */
+function digitRunEnd(text: string, start: number): number {
+  let at = start;
+  while (at < text.length) {
+    const code = text.charCodeAt(at);
+    if (code < 48 || code > 57) break;
+    at++;
+  }
+  return at;
+}
+
+/** Read a complete decimal token, leaving malformed or joined values to the literal scanner. */
+function numericToken(text: string, start: number): string {
+  let at = start + Number(text[start] === '-');
+  if (text[at] === '0') {
+    at++;
+  } else {
+    const end = digitRunEnd(text, at);
+    if (end === at) return '';
+    at = end;
+  }
+  if (text[at] === '.') {
+    const digits = at + 1;
+    at = digitRunEnd(text, digits);
+    if (at === digits) return '';
+  }
+  if (text[at] === 'e' || text[at] === 'E') {
+    const sign = text[at + 1];
+    const digits = at + (sign === '+' || sign === '-' ? 2 : 1);
+    at = digitRunEnd(text, digits);
+    if (at === digits) return '';
+  }
+  return at === text.length || NUMBER_BOUNDARY.test(text[at]) ? text.slice(start, at) : '';
 }
 
 /** Return the end of a reference and its optional bounded annotation, or -1 for a refused continuation. */
@@ -245,7 +280,7 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
           }
         }
       }
-      const number = token(NUMBER, text, at);
+      const number = numericToken(text, at);
       if (number) {
         if (policy(name, String(Number(number)))) return -1;
         at += number.length;
@@ -272,7 +307,7 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
       end = container(name, start);
     } else {
       if (wireScalar(name, start, Boolean(keyQuote), prose)) return true;
-      const number = token(NUMBER, text, start);
+      const number = numericToken(text, start);
       if (number && policy(name, String(Number(number)))) return true;
       end = scalar(name, start, prose, Boolean(keyQuote));
     }
