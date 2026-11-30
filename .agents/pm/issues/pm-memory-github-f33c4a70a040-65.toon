@@ -6,9 +6,9 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-11-30T16:57:01.140Z"
+updated_at: "2026-11-30T17:25:42.575Z"
 author: pm-github
-comments[9]{created_at,author,text}:
+comments[10]{created_at,author,text}:
   "2026-11-30T16:06:32.197Z",codex-agent,"Baseline 0f359f1: a real non-git import of ordinary Markdown failed the descriptor regression at sources() because readFile received the pathname after lstat. No source substitution or external data was needed. All three import harnesses and the CLI dispatch through this reader. Validate identity and size on the opened handle, bound every read, and check source names and ancestors before admitting the inventory."
   "2026-11-30T16:12:10.102Z",codex-agent,"The separate export-publication and source-evidence readers are tracked by #115. The regression tests exercise real SDK trackers, bounded short reads, file and ancestor identity checks, and tracker snapshots on refusal."
   "2026-11-30T16:19:45.253Z",codex-agent,"The focused descriptor regressions passed 10/10 through the linked pm test command in a disposable copy of the tracker. It required acknowledging the copied link in that clone. Source identity changes use real stat records from an inert link or sibling directory, while the bounded-read case grows an ordinary file and measures the read. Snapshot comparisons cover refusals on a real non-git tracker."
@@ -18,6 +18,7 @@ comments[9]{created_at,author,text}:
   "2026-11-30T16:29:37.857Z",codex-agent,"The dynamic package-wide cause audit caught a translation its mutation test could not recognize. The importer now constructs the typed path refusal directly at the catch site, preserves the exact filesystem error as cause, and tests that identity alongside redaction. An empty global extension scope passed strict health with merge drivers; the development host separately reports the known pm-github host-version skew tracked in pm-memory-ci-health-skew."
   "2026-11-30T16:50:21.931Z",codex-agent,"Final implementation: 145/145 passed across 15 named files with zero skipped or canceled. The 13-file PR-profile command passed 125/125, including the packed npm/Bun JSON and default renderer. The descriptor and package cause-audit files passed 20/20. Typecheck, build and lint passed. Docstrings covered 252 declarations in 48 files. Duplication found zero clone pairs in 184 sources."
   "2026-11-30T16:56:52.989Z",codex-agent,"The additional default-depth run of the 12 directly referencing unit files passed 123/123, with zero skipped or canceled. This includes the 220-file 4 KiB real import and both export/import round trips. The final implementation also passed the linked command 10/10 in its disposable tracker copy. The PR uses Refs #65 because the tests model the file-link and ancestor identity transitions and do not perform live pathname substitutions."
+  "2026-11-30T17:25:42.553Z",codex-agent,"PR #116, pushed head 94d3928e83a373af10dd5ff87d558575872d488e. During the final monitoring window at 17:25 UTC, CodeQL passed (https://github.com/unbraind/pm-memory/actions/runs/46467971183). CI was still running (https://github.com/unbraind/pm-memory/actions/runs/46467970979): Node 22 quick tests https://github.com/unbraind/pm-memory/actions/runs/46467970979/job/142021776549 and Node 26 quick release gate https://github.com/unbraind/pm-memory/actions/runs/46467970979/job/142021776651. Both jobs passed strict tracker health. Full coverage and release results remain unverified at this observation. The PR description links the runs. The issue remains open; GitHub reports zero closing issue references on the PR."
 files[5]{path,scope}:
   src/commands.ts,project
   src/import-sources.ts,project
