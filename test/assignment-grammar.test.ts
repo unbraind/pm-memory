@@ -46,7 +46,7 @@ test('complete references, placeholders, short values, sibling fields and prose 
     JSON.stringify({ pwd: [{ value: '${BUILD_PASSWORD}' }] }), JSON.stringify(safe), "{'pwd': [{ long_member_name: '${X}'}, '<secret-manager-reference>', '[scrubbed]', 123], note: 'a longer ordinary sibling'}",
     "pwd: { nested: [<secret-manager-reference>, ${X}, [scrubbed]] }", "pwd: { a: 1e2 }",
     'pwd="${X}ab""cdefg"', 'pwd="${X}"${LONG_REFERENCE}', 'pwd=$BUILD_KEY(provided by the environment)',
-    'The password is supplied by the deployment process.',
+    'password: \\ab', 'The password is supplied by the deployment process.',
   ]) for (const input of [text, JSON.stringify({ note: text })]) assert.doesNotThrow(() => privacy(input), input);
 });
 
@@ -116,6 +116,7 @@ test('wire refusals survive container boundaries, invalid annotations and JSON m
     "'pwd': ${LONG_REFERENCE},", "pwd: { inner: { 'pwd': ${LONG_REFERENCE}, other: 0 } }",
     "pwd: { 'pwd': '${X}''${Y}' }", JSON.stringify({ 'pwd=abcdefgh': 0 }), 'pwd=${X}"$Y("', 'token: accounting"abcd"',
     'pwd=${X}<ab<1234>', 'pwd: { nested: { _authToken=x } }',
+    "{'pwd': {value: \\abcdefgh}}",
   ]) assert.throws(() => privacy(input), refusal, input);
   for (const input of [
     'token: "accounting"', "pwd: { nested: [null, false, true] }", "pwd: { key = $ }",
