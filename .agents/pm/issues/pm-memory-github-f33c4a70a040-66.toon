@@ -2,12 +2,32 @@ id: pm-memory-github-f33c4a70a040-66
 title: "Unify the non-JSON assignment fallback grammar for the privacy scanner (numeric descendants, reference suffix adjacency, split literals)"
 description: "GH issue #66: https://github.com/unbraind/pm-memory/issues/66 · author @unbraind · created 2026-11-13T01:35:25Z · updated 2026-11-13T06:54:43Z"
 type: Issue
-status: open
+status: in_progress
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#66","github_author:unbraind"
 created_at: "2026-11-13T01:35:25Z"
-updated_at: "2026-11-19T11:45:45.418Z"
+updated_at: "2026-11-30T07:15:55.602Z"
+assignee: codex-agent
+claim_principal: codex-agent
 author: pm-github
+comments[7]{created_at,author,text}:
+  "2026-11-29T19:59:44.672Z",codex-agent,"Baseline 1184e07 refuses the JSON numeric descendant and admits its single-quoted and bare-key equivalents. The pinned SDK already refuses the reported password-key split spelling, while the memory-only alias still admits the split. Complete references remain admitted. Consolidating assignment inspection at the shared admission and export boundary."
+  "2026-11-29T20:08:21.484Z",codex-agent,"Public SDK numeric classification also reproduces in the latest release. Filed unbraind/pm-cli#1802, linked by pm-memory-00st. All package admission, evidence, transfer and aggregate checks share the memory privacy boundary. Preserving the frozen 2,318-input prior verdict digest."
+  "2026-11-29T20:55:37.925Z",codex-agent,"Shared corpus now pairs nested numbers, escaped and bare member names, reference suffixes, wrappers and split literals with their JSON representations. Bounds are checked at 100,000 and 500,000 bytes using scalar visits and matched spans. Broad local verification includes direct code and documentation references plus the packed npm and Bun consumers."
+  "2026-11-29T21:00:31.381Z",codex-agent,"A packed compatibility fixture exposed a regression in the first tokenizer revision: a long tail consisting entirely of escaped quote delimiters was refused. Verified the base admits it. The reader now consumes wire delimiter runs without counting them as literals, and the same tail followed by a literal receives the credential refusal. Added a direct 100,000-character regression alongside the installed-consumer check."
+  "2026-11-29T21:24:24.691Z",codex-agent,"Behavioral reverts in a disposable source copy, using node --test --test-concurrency=1 test/assignment-grammar.test.ts: restoring the base scanner alone caused 13 of 23 tests to fail, including nested and exponent-form numbers, reference suffix assembly, late values and pre-write admission. Discarding the in-quote continuation failed the memory-only-key case. Restoring overlapping member lookahead failed the matched-span work bound. Removing the complete-reference exemption failed the admissible controls. All three mutations failed their intended test (1/1 each). Restoring the implementation passed 23/23. The pinned tracker-linked run also passed 23/23, 0 skipped."
+  "2026-11-30T03:53:27.489Z",pi-glm,"Continuation by a second agent: resumed the in-progress branch without redoing the finished scanner work. Re-verified the staged implementation from scratch: typecheck, lint, docstring gate, duplication gate (0%, 184 sources) and identity gate (0 violations) all pass, and the recorded assignment-grammar run passes 23/23, 0 skipped on the current tree. Full targeted suite and packed-consumer verification are running next."
+  "2026-11-30T07:15:55.595Z",pi-glm,"Local gates on the staged tree: typecheck clean (both configs), lint clean, docstring gate 48 files/252 declarations documented, duplication gate 0% (184 sources, 0 clone pairs), identity gate 0 violations, assignment-grammar 23/23 (recorded linked run passed, 0 skipped), packed-consumer acceptance 4/4 including the new nested-numeric and split-literal cases across npm and Bun. Full suite: 951 pass / 5 fail, where all five failures are heavy subprocess suites killed by the 30-minute per-file watchdog under shared-host load (load average 28-40), not assertion failures; none of the five references the changed sources. A raised-timeout rerun of those five files is in progress locally; CI certifies the full suite at the exact head."
+files[4]{path,scope}:
+  src/assignment.ts,project
+  src/core.ts,project
+  test/assignment-grammar.test.ts,project
+  test/reference-suffix-consumer.acceptance.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=1 test/assignment-grammar.test.ts,project,codex-agent,"2026-11-29T20:09:06.773Z",local_mutation,fix/unify-non-json-assignment-fallback-grammar
+docs[2]{path,scope}:
+  docs/sdk-adoption.md,project
+  README.md,project
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-11-13T01:35:25Z"

@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { access, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { exportDir, get, importDir, observe, remember, renew } from '../index.ts';
+import { snapshot, tracker, withoutGit } from './helpers.ts';
+import { privacy } from '../src/core.ts';
+import { fallbackAssignments, quoteEnds } from '../src/assignment.ts';
+
+const refusal = { code: 'privacy', message: 'Credential-shaped memory refused' };
+const reference = '${X}';
+const placeholder = '<secret-manager-reference>';
+
+/** Exercise each semantic value as structured JSON, free text, and text carried in a JSON member. */
+const descendants = [
+  { label: 'numeric member', json: { password: { value: 123456789 } }, text: "{'password': {'value': 123456789}}" },
+  { label: 'array element', json: { pwd: [1, 123456789] }, text: "{'pwd': [1, 123456789]}" },
+  { label: 'mixed containers', json: { pwd: [{ inner: [123456789] }] }, text: "{pwd: [ {inner: [123456789]} ]}" },
+  { label: 'duplicate nested member', json: { pwd: { value: 123456789 } }, text: "pwd: {value: 123456789, value: 1}" },
+  { label: 'number in exponent notation', json: { pwd: { value: 1e8 } }, text: "'pwd': { value: 1e8 }" },
+  { label: 'escaped member name', json: { pwd: { 'part"name': 123456789 } }, text: String.raw`{'pwd': {"part\"name": 123456789}}` },
+  { label: 'escaped quote', json: { pwd: { value: 'ab"cdefgh' } }, text: String.raw`{'pwd': {value: "ab\"cdefgh"}}` },
+];
+for (const { label, json, text } of descendants) test(label + ' receives the credential policy in each representation', () => {
+  for (const input of [JSON.stringify(json), text, JSON.stringify({ note: text })]) assert.throws(() => privacy(input), refusal);
+});
+
+const suffixes = [
+  ['initial reference quote', 'password="${X}ab""cdefgh"'],
+  ['memory-only key', 'pwd="${X}ab""cdefgh"'],
+  ['quoted reference then literal', 'pwd=${X}"${Y}"abcdefgh'],
+  ['closed reference then wrapper', 'pwd="${X}"<12345678>'],
+  ['unquoted reference then wrapper', 'pwd=${X}<12345678>'],
+  ['quoted reference suffix then wrapper', 'pwd=${X}"${Y}"<12345678>'],
+  ['complete bare reference after a braced reference', 'pwd=${X}"${Y}"$Z"abcdefgh"'],
+  ['literal split between bare and quoted pieces', 'pwd=${X}ab"cd""efgh"'],
+  ['split literal under a container member', "{'pwd': { value: '${X}ab'\"cdefgh\" }}"],
+];
+for (const [label, text] of suffixes) test(label + ' refuses plain and JSON-carried text', () => {
+  for (const input of [text, JSON.stringify(text), JSON.stringify({ note: text })]) assert.throws(() => privacy(input), refusal);
+});
+
+test('complete references, placeholders, short values, sibling fields and prose stay public', () => {
+  const safe = { pwd: [{ long_member_name: reference }, placeholder, '[scrubbed]', 123], note: 'a longer ordinary sibling' };
+  for (const text of [
+    JSON.stringify({ pwd: [{ value: '${BUILD_PASSWORD}' }] }), JSON.stringify(safe), "{'pwd': [{ long_member_name: '${X}'}, '<secret-manager-reference>', '[scrubbed]', 123], note: 'a longer ordinary sibling'}",
+    "pwd: { nested: [<secret-manager-reference>, ${X}, [scrubbed]] }", "pwd: { a: 1e2 }",
+    'pwd="${X}ab""cdefg"', 'pwd="${X}"${LONG_REFERENCE}', 'pwd=$BUILD_KEY(provided by the environment)',
+    'The password is supplied by the deployment process.',
+  ]) for (const input of [text, JSON.stringify({ note: text })]) assert.doesNotThrow(() => privacy(input), input);
+});
+
+test('the container cursor visits each scalar once through a late numeric descendant at 100 and 500 KB', () => {
+  for (const size of [100_000, 500_000]) {
+    const prefix = "pwd: { entries: [";
+    const count = Math.floor((size - prefix.length - 20) / 3);
+    const text = prefix + '1, '.repeat(count) + '123456789] }';
+    const padded = text.padEnd(size);
+    let visited = 0;
+    const refused = fallbackAssignments(padded, quoteEnds(padded, '"'), (name, value) => {
+      assert.equal(name, 'pwd');
+      visited++;
+      return value === '123456789';
+    });
+    assert.equal(refused, true);
+    assert.equal(visited, count + 1);
+    const late = "'pwd': { entry: [" + ' '.repeat(size - 30);
+    assert.throws(() => privacy(late + '123456789]}'), refusal);
+    assert.doesNotThrow(() => privacy(late + '123]}'));
+  }
+});
+
+test('malformed member punctuation consumes bounded token spans before a real value', () => {
+  const text = "pwd: { " + ';'.repeat(500_000) + " value: 123456789 }";
+  let matchedBytes = 0;
+  const exec = RegExp.prototype.exec;
+  // Count matched spans without retaining the millions of individual calls.
+  RegExp.prototype.exec = function (this: RegExp, input: string) {
+    const match = exec.call(this, input);
+    if (input === text && match) {
+      matchedBytes += match[0].length;
+      assert.ok(matchedBytes <= text.length * 4, 'Overlapping matches rescan the input');
+    }
+    return match;
+  };
+  try {
+    assert.ok(fallbackAssignments(text, quoteEnds(text, '"'), (_, value) => value === '123456789'));
+  } finally { RegExp.prototype.exec = exec; }
+});
+
+test('admission and both transfer formats share the fallback verdict in a non-git tracker', async t => {
+  const target = await tracker(t); withoutGit(t, target.root);
+  const options = target.options;
+  const body = descendants[0].text;
+  const source = join(target.root, 'input.md'); await writeFile(source, body);
+  const saved = await remember('Ordinary guidance about the password field', { ...options, kind: 'reference' });
+  const before = await snapshot(target.workspace);
+  await assert.rejects(remember(body, { ...options, kind: 'reference' }), refusal);
+  await assert.rejects(renew(saved.slug, { ...options, from: '2026-01-01T00:00:00.000Z', until: '2027-01-01T00:00:00.000Z', evidence: body }), refusal);
+  await assert.rejects(observe(saved.slug, { ...options, recall: 'a'.repeat(24), task: 'task', feedback: 'helpful', outcome: 'improved', attribution: 'isolated', evidence: body }), refusal);
+  for (const from of ['agents-md', 'claude-code'] as const) await assert.rejects(importDir(source, { ...options, from }), { code: 'privacy' });
+  assert.deepEqual(await snapshot(target.workspace), before);
+  await target.client.update(saved.id, { body });
+  assert.equal((await get(saved.slug, options)).body, body);
+  const retained = await snapshot(target.workspace);
+  for (const to of ['agents-md', 'claude-code'] as const) {
+    const output = join(target.root, to);
+    await assert.rejects(exportDir(output, { ...options, to }), { code: 'privacy' });
+    await assert.rejects(access(output), { code: 'ENOENT' });
+  }
+  assert.deepEqual(await snapshot(target.workspace), retained);
+});
+
+test('wire refusals survive container boundaries, invalid annotations and JSON member names', () => {
+  for (const input of [
+    "'pwd': ${LONG_REFERENCE},", "pwd: { inner: { 'pwd': ${LONG_REFERENCE}, other: 0 } }",
+    "pwd: { 'pwd': '${X}''${Y}' }", JSON.stringify({ 'pwd=abcdefgh': 0 }), 'pwd=${X}"$Y("', 'token: accounting"abcd"',
+    'pwd=${X}<ab<1234>', 'pwd: { nested: { _authToken=x } }',
+  ]) assert.throws(() => privacy(input), refusal, input);
+  for (const input of [
+    'token: "accounting"', "pwd: { nested: [null, false, true] }", "pwd: { key = $ }",
+    "pwd: { key: 'ab' }", "'pwd': ", 'pwd="a"', "pwd: { entry: [1, 2",
+  ]) assert.doesNotThrow(() => privacy(input), input);
+});
+
+test('a malformed wire tail of escaped quotes retains its admission verdict', () => {
+  const delimiter = String.fromCharCode(92, 34);
+  const body = '"password": ' + delimiter.repeat(50_000);
+  assert.doesNotThrow(() => privacy(body));
+  assert.throws(() => privacy(body + 'abcdefgh'), refusal);
+});
+
+test('the annotation length boundary agrees for JSON values and fallback assignments', () => {
+  const render = (ref: string) => [JSON.stringify({ pwd: ref }), "'pwd': '" + ref + "'", 'pwd=' + ref];
+  const prefix = '${X}(a ';
+  for (const input of render(prefix + 'b'.repeat(196) + ')')) assert.doesNotThrow(() => privacy(input), input);
+  for (const input of render(prefix + 'b'.repeat(197) + ')')) assert.throws(() => privacy(input), refusal, input);
+});
