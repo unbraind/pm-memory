@@ -40,6 +40,53 @@ for (const [label, text] of suffixes) test(label + ' refuses plain and JSON-carr
   for (const input of [text, JSON.stringify(text), JSON.stringify({ note: text })]) assert.throws(() => privacy(input), refusal);
 });
 
+test('a backslash line break continues a quoted scalar into one inspected value', () => {
+  const breakLine = String.fromCharCode(10);
+  const refused = 'pwd: "abc\\' + breakLine + 'defghijk"';
+  const short = 'pwd: "ab\\' + breakLine + 'c"';
+  let joined = '';
+  assert.ok(fallbackAssignments(refused, quoteEnds(refused, '"'), (_, value) => { joined = value; return value === 'abcdefghijk'; }));
+  assert.equal(joined, 'abcdefghijk', 'the continuation leaves one decoded value');
+  assert.equal(fallbackAssignments(short, quoteEnds(short, '"'), (_, value) => value.length >= 8), false);
+  for (const input of [
+    refused, 'pwd: "abc\\' + breakLine + 'defghijk',
+    'pwd: "ab\\"cdefgh\\' + breakLine + 'ijk"',
+    'pwd: "$Y(no\\' + breakLine + 'valid annotation',
+    "{'pwd': \"$Y(\\" + breakLine + 'no)"}',
+  ]) assert.throws(() => privacy(input), refusal, input);
+  for (const input of [
+    short, 'pwd: "${X}ab\\' + breakLine + 'c"', 'pwd: "${X}\\' + breakLine + '"',
+    "pwd: 'ab\\" + breakLine + "c'", 'token: "accoun\\' + breakLine + 'tingabcd"',
+    'pwd: "ab\\' + breakLine + 'c',
+  ]) assert.doesNotThrow(() => privacy(input), input);
+});
+
+test('a bare reference glued to literal characters counts as one literal', () => {
+  const glue = '{pwd: {value: Pa55w0r$d1234}}';
+  let seen = '';
+  assert.ok(fallbackAssignments(glue, quoteEnds(glue, '"'), (_, value) => { seen = value; return value === 'Pa55w0r$d1234'; }));
+  assert.equal(seen, 'Pa55w0r$d1234');
+  const digits = '{pwd: {value: Pa55w0r$123456}}';
+  assert.ok(fallbackAssignments(digits, quoteEnds(digits, '"'), (_, value) => value === 'Pa55w0r$123456'));
+  for (const input of [
+    glue, digits, JSON.stringify({ note: glue }), '{pwd: {value: abcde${X}fgh}}',
+  ]) assert.throws(() => privacy(input), refusal, input);
+  for (const input of [
+    '{pwd: {value: ${X}abc}}', 'pwd=$BUILD_KEY(provided by the environment)',
+  ]) assert.doesNotThrow(() => privacy(input), input);
+});
+
+test('identical repeated scalars answer the literal policy once per scan', () => {
+  const repeated = 'pwd: { entries: [' + 'abc, '.repeat(200) + 'abcdefgh] }';
+  let calls = 0;
+  assert.ok(fallbackAssignments(repeated, quoteEnds(repeated, '"'), (name, value) => {
+    calls++;
+    assert.equal(name, 'pwd');
+    return value === 'abcdefgh';
+  }));
+  assert.equal(calls, 2, 'one policy answer per distinct scalar value in a scan');
+});
+
 test('complete references, placeholders, short values, sibling fields and prose stay public', () => {
   const safe = { pwd: [{ long_member_name: reference }, placeholder, '[scrubbed]', 123], note: 'a longer ordinary sibling' };
   for (const text of [
@@ -53,8 +100,11 @@ test('complete references, placeholders, short values, sibling fields and prose 
 test('the container cursor visits each scalar once through a late numeric descendant at 100 and 500 KB', () => {
   for (const size of [100_000, 500_000]) {
     const prefix = "pwd: { entries: [";
-    const count = Math.floor((size - prefix.length - 20) / 3);
-    const text = prefix + '1, '.repeat(count) + '123456789] }';
+    // Distinct values keep every scalar a separate policy pair now that one scan answers
+    // each identical pair once; the visit count still proves one pass over each element.
+    const count = Math.floor((size - prefix.length - 20) / 8);
+    const entries = Array.from({ length: count }, (_, index) => String(index + 1));
+    const text = prefix + entries.join(', ') + ', 123456789] }';
     const padded = text.padEnd(size);
     let visited = 0;
     const refused = fallbackAssignments(padded, quoteEnds(padded, '"'), (name, value) => {

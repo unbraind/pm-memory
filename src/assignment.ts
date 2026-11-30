@@ -30,6 +30,8 @@ const PIECE = /[^\\\s"'\x60<>$;,)}\]]+/y;
 // punctuation a failed member match then costs O(1) before the cursor advances.
 const MEMBER = /[^\s'"\x60<>$;,(){}[\]:=]+/y;
 const WRAPPER = /<[^<>]*>?/y;
+/** A reference glued to literal characters is not standalone; its whole spelling counts as literal. */
+const GLUED_REFERENCE = /\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)/y;
 
 /** Read a single token at the cursor without searching the rest of the input for another start. */
 function token(pattern: RegExp, text: string, at: number): string {
@@ -58,6 +60,18 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
   let singleEnds: Int32Array | undefined;
   const endQuote = (at: number): number => (text[at] === '"' ? doubleEnds : singleEnds ??= quoteEnds(text, "'"))[at + 1];
 
+  /** Containers repeat identical scalars in bulk; answer each name and value pair once per scan. */
+  const verdicts = new Map<string, Map<string, boolean>>();
+  const policy = (name: string, value: string): boolean => {
+    let known = verdicts.get(name);
+    if (known === undefined) { known = new Map(); verdicts.set(name, known); }
+    const cached = known.get(value);
+    if (cached !== undefined) return cached;
+    const verdict = refuses(name, value);
+    known.set(value, verdict);
+    return verdict;
+  };
+
   /** Decode only a delimited scalar. An invalid escape retains its original literal spelling. */
   const quoted = (at: number, end: number): string => {
     const raw = text.slice(at + 1, end > 0 ? end - 1 : text.length);
@@ -78,14 +92,14 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
     if (quotedKey) {
       if (valueQuote) return false;
       const raw = token(RAW_SCALAR, text, start);
-      return raw !== '' && refuses(name, raw);
+      return raw !== '' && policy(name, raw);
     }
     const rawStart = start + Number(valueQuote);
     const end = referenceEnd(text, rawStart);
     if (end < 0) return true;
     if (end > rawStart && (end === text.length || BOUNDARY.test(text[end]))) return false;
     const raw = token(RAW_SCALAR, text, rawStart);
-    return raw.length >= 8 && !(prose && ACCOUNTING_WORD.test(raw)) && refuses(name, raw);
+    return raw.length >= 8 && !(prose && ACCOUNTING_WORD.test(raw)) && policy(name, raw);
   };
 
   /** Join adjacent literal pieces; references and placeholders do not contribute literal characters. */
@@ -93,6 +107,8 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
     let at = start;
     const pieces: string[] = [];
     let proseWord = '';
+    // Literal characters immediately before a dollar sign glue it into the value: it is not a standalone reference.
+    let glued = false;
     while (at < text.length) {
       if (at > start && token(NEXT_DECLARATION, text, at)) break;
       const ch = text[at];
@@ -101,47 +117,83 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
         if (at > start && quotedKey && (text[start] === '"' || text[start] === "'")) break;
         const slashes = token(/\\+/y, text, at);
         at += slashes.length;
-        if (text[start] === '\\' && (text[at] === '"' || text[at] === "'")) at++;
-        else pieces.push(slashes);
+        if (text[start] === '\\' && (text[at] === '"' || text[at] === "'")) { at++; glued = false; }
+        else { pieces.push(slashes); glued = true; }
         continue;
       }
       if (ch === '$') {
+        if (glued) {
+          const found = token(GLUED_REFERENCE, text, at) || '$';
+          pieces.push(found);
+          at += found.length;
+          continue;
+        }
         const end = referenceEnd(text, at);
         if (end < 0) return -1;
-        if (end > at) { at = end; continue; }
+        if (end > at) { at = end; glued = false; continue; }
       }
       if (ch === '<' || text.startsWith('[scrubbed]', at)) {
         const close = ch === '<' ? text.indexOf('>', at + 1) : at + '[scrubbed]'.length - 1;
         const wrapper = text.slice(at, close < 0 ? text.length : close + 1);
-        if (refuses(name, wrapper)) return -1;
+        if (policy(name, wrapper)) return -1;
         at += wrapper.length;
+        glued = false;
         continue;
       }
       let piece: string;
       if (ch === '"' || ch === "'") {
         const wrapper = token(WRAPPER, text, at + 1);
-        if (wrapper.endsWith('>') && refuses(name, wrapper)) return -1;
+        if (wrapper.endsWith('>') && policy(name, wrapper)) return -1;
         const refEnd = referenceEnd(text, at + 1);
         const end = !quotedKey && refEnd > at + 1 && text[refEnd] === ch ? refEnd + 1 : endQuote(at);
-        if (end === 0) { at++; break; }
+        if (end === 0) {
+          // A backslash before a line break makes quoteEnds report an invalid span. ES2019+ and YAML
+          // double-quoted scalars continue the value there: the pair leaves the decoded content,
+          // and one forward pass finds the closing quote without rescanning the input.
+          let cursor = at + 1;
+          let continued = '';
+          while (cursor < text.length) {
+            const current = text[cursor];
+            if (current === '\\') {
+              if (cursor + 1 < text.length && /[\n\r\u2028\u2029]/.test(text[cursor + 1])) { cursor += 2; continue; }
+              continued += text.slice(cursor, Math.min(cursor + 2, text.length));
+              cursor += 2;
+              continue;
+            }
+            if (current === ch) break;
+            continued += current;
+            cursor++;
+          }
+          if (prose && at === start && ACCOUNTING_WORD.test(continued)) proseWord = continued;
+          if (continued !== proseWord && policy(name, continued)) return -1;
+          const ref = referenceEnd(continued, 0);
+          if (ref < 0) return -1;
+          if (ref > 0) continued = continued.trimEnd().length === ref ? '' : continued.slice(ref);
+          pieces.push(continued);
+          at = cursor < text.length ? cursor : text.length;
+          glued = false;
+          continue;
+        }
         piece = quoted(at, end);
         if (prose && at === start && ACCOUNTING_WORD.test(piece)) proseWord = piece;
         at = end > 0 ? end : text.length;
-        if (piece !== proseWord && refuses(name, piece)) return -1;
+        if (piece !== proseWord && policy(name, piece)) return -1;
         const ref = referenceEnd(piece, 0);
         if (ref < 0) return -1;
         if (ref > 0) piece = piece.trimEnd().length === ref ? '' : piece.slice(ref);
+        glued = false;
       } else {
         piece = token(PIECE, text, at) || (ch === '$' ? '$' : '');
         if (!piece) break;
         if (prose && at === start && ACCOUNTING_WORD.test(piece)) proseWord = piece;
         at += piece.length;
-        if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[Ee][+-]?\d+)?$/.test(piece) && String(Number(piece)) !== piece && refuses(name, String(Number(piece)))) return -1;
+        if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[Ee][+-]?\d+)?$/.test(piece) && String(Number(piece)) !== piece && policy(name, String(Number(piece)))) return -1;
+        glued = true;
       }
       pieces.push(piece);
     }
     const literal = pieces.join('');
-    return literal !== proseWord && refuses(name, literal) ? -1 : at;
+    return literal !== proseWord && policy(name, literal) ? -1 : at;
   };
 
   /** Walk member values and array elements iteratively, inheriting the nearest credential key. */
