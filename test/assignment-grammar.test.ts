@@ -117,6 +117,7 @@ test('wire refusals survive container boundaries, invalid annotations and JSON m
     "pwd: { 'pwd': '${X}''${Y}' }", JSON.stringify({ 'pwd=abcdefgh': 0 }), 'pwd=${X}"$Y("', 'token: accounting"abcd"',
     'pwd=${X}<ab<1234>', 'pwd: { nested: { _authToken=x } }',
     "{'pwd': {value: \\abcdefgh}}",
+    'pwd=${X}"ab\\cdefgh"', 'pwd="ab"$Y(1)',
   ]) assert.throws(() => privacy(input), refusal, input);
   for (const input of [
     'token: "accounting"', "pwd: { nested: [null, false, true] }", "pwd: { key = $ }",
