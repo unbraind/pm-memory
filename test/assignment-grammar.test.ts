@@ -16,13 +16,15 @@ const descendants = [
   { label: 'numeric member', json: { password: { value: 123456789 } }, text: "{'password': {'value': 123456789}}" },
   { label: 'array element', json: { pwd: [1, 123456789] }, text: "{'pwd': [1, 123456789]}" },
   { label: 'mixed containers', json: { pwd: [{ inner: [123456789] }] }, text: "{pwd: [ {inner: [123456789]} ]}" },
-  { label: 'duplicate nested member', json: { pwd: { value: 123456789 } }, text: "pwd: {value: 123456789, value: 1}" },
+  { label: 'duplicate nested member', json: '{"pwd":{"value":123456789,"value":1}}', text: "pwd: {value: 123456789, value: 1}" },
   { label: 'number in exponent notation', json: { pwd: { value: 1e8 } }, text: "'pwd': { value: 1e8 }" },
   { label: 'escaped member name', json: { pwd: { 'part"name': 123456789 } }, text: String.raw`{'pwd': {"part\"name": 123456789}}` },
   { label: 'escaped quote', json: { pwd: { value: 'ab"cdefgh' } }, text: String.raw`{'pwd': {value: "ab\"cdefgh"}}` },
 ];
 for (const { label, json, text } of descendants) test(label + ' receives the credential policy in each representation', () => {
-  for (const input of [JSON.stringify(json), text, JSON.stringify({ note: text })]) assert.throws(() => privacy(input), refusal);
+  for (const input of [typeof json === 'string' ? json : JSON.stringify(json), text, JSON.stringify({ note: text })]) {
+    assert.throws(() => privacy(input), refusal);
+  }
 });
 
 const suffixes = [
@@ -59,6 +61,67 @@ test('a backslash line break continues a quoted scalar into one inspected value'
     "pwd: 'ab\\" + breakLine + "c'", 'token: "accoun\\' + breakLine + 'tingabcd"',
     'pwd: "ab\\' + breakLine + 'c',
   ]) assert.doesNotThrow(() => privacy(input), input);
+});
+
+test('continued quotes decode valid escapes and retain invalid escapes', () => {
+  for (const lineBreak of ['\n', '\r\n', '\r', '\u2028', '\u2029']) {
+    const prefix = "'pwd': \"ab\\";
+    const valid = prefix + lineBreak + 'cde\\"f"';
+    const invalid = prefix + lineBreak + 'cde\\qf"';
+    const continued = valid + "'g'";
+    assert.doesNotThrow(() => privacy(valid));
+    assert.throws(() => privacy(invalid), refusal);
+    assert.throws(() => privacy(continued), refusal);
+    for (const [input, expected] of [[valid, 'abcde"f'], [invalid, 'abcde\\qf'], [continued, 'abcde"fg']]) {
+      const seen: string[] = [];
+      fallbackAssignments(input, quoteEnds(input, '"'), (_, value) => { seen.push(value); return false; });
+      assert.equal(seen.at(-1), expected);
+    }
+  }
+});
+
+test('quoted reference names contribute no characters to the joined literal', () => {
+  for (const key of ["'pwd': ", 'pwd=']) {
+    for (const name of ['X', 'LONG_REFERENCE']) {
+      for (const continuation of ['', '\\' + '\n']) {
+        const reference = '$' + '{' + name + '}';
+        const prefix = key + "'" + reference + 'a' + continuation + 'b' + "'";
+        assert.doesNotThrow(() => privacy(prefix + '"cdefg"'));
+        assert.throws(() => privacy(prefix + '"cdefgh"'), refusal);
+        assert.throws(() => privacy(key + "'" + reference + '(no' + continuation + ')ab' + "'" + '"cdefg"'), refusal);
+      }
+    }
+  }
+});
+
+test('standalone numeric descendants use only the canonical decimal value', () => {
+  for (const prefix of ['pwd: { value: ', "pwd: { 'pwd': ", 'pwd: { pwd: ']) {
+    const input = prefix + '1.0000000000 }';
+    const seen: string[] = [];
+    fallbackAssignments(input, quoteEnds(input, '"'), (_, value) => { seen.push(value); return false; });
+    assert.deepEqual(seen, ['1']);
+    assert.doesNotThrow(() => privacy(input));
+    assert.throws(() => privacy(prefix + '1e8 }'), refusal);
+  }
+  assert.doesNotThrow(() => privacy('{"pwd":{"value":1.0000000000}}'));
+  assert.throws(() => privacy('{"pwd":{"value":1e8}}'), refusal);
+  assert.doesNotThrow(() => privacy('pwd: { value: 1e8"a" }'));
+  assert.throws(() => privacy('pwd: { value: 1.0000000000"a" }'), refusal);
+  assert.doesNotThrow(() => privacy('pwd=1e2'));
+  assert.throws(() => privacy('pwd=1e8;'), refusal);
+});
+
+test('containers use their descendants while scrubbed remains a scalar', () => {
+  for (const [allowed, refused] of [
+    ["{'pwd':[null,false,true]}", "{'pwd':[null,false,123456789]}"],
+    ["{'pwd':{x:null,y:false,z:true}}", "{'pwd':{x:null,y:false,z:123456789}}"],
+    ["pwd: {inner: {'pwd':[null,false,true]}}", "pwd: {inner: {'pwd':[null,false,123456789]}}"],
+    ["pwd: {inner: {'pwd':{x:null,y:false,z:true}}}", "pwd: {inner: {'pwd':{x:null,y:false,z:123456789}}}"],
+    ['pwd=[scrubbed]', 'pwd:[scrubbed,123456789]'],
+  ]) {
+    assert.doesNotThrow(() => privacy(allowed));
+    assert.throws(() => privacy(refused), refusal);
+  }
 });
 
 test('a bare reference glued to literal characters counts as one literal', () => {
@@ -193,6 +256,18 @@ test('a malformed wire tail of escaped quotes retains its admission verdict', ()
   const body = '"password": ' + delimiter.repeat(50_000);
   assert.doesNotThrow(() => privacy(body));
   assert.throws(() => privacy(body + 'abcdefgh'), refusal);
+  for (const ending of ['', '\n']) {
+    assert.doesNotThrow(() => privacy('"password": "' + "'".repeat(8) + '\\' + ending));
+    assert.throws(() => privacy("'pwd': \"abcdefgh\\" + ending), refusal);
+  }
+  for (const quote of ['"', "'"]) {
+    const text = "'pwd': " + quote + 'abc' + quote + delimiter;
+    const seen: string[] = [];
+    fallbackAssignments(text, quoteEnds(text, '"'), (_, value) => { seen.push(value); return false; });
+    assert.deepEqual(seen, ['abc']);
+  }
+  const wrapped = "'pwd': \"<12345678>\"";
+  assert.ok(fallbackAssignments(wrapped, quoteEnds(wrapped, '"'), (_, value) => value === '<12345678>'));
 });
 
 test('the annotation length boundary agrees for JSON values and fallback assignments', () => {
