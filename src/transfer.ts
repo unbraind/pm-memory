@@ -1,3 +1,4 @@
+import { sources } from './import-sources.ts';
 import { assertNativeHost } from './native-host.ts';
 import { contentRevision } from './content.ts';
 import { importConflict } from './portable-write.ts';
@@ -55,19 +56,6 @@ export interface LegacyOriginRecord {
 export function harness(value: unknown, exporting = false): Harness {
   if (!['claude-code', 'agents-md', ...(exporting ? [] : ['cursor'])].includes(String(value))) throw new MemoryError('format', 'Unsupported memory format', 'Use claude-code or agents-md; cursor is import-only');
   return value as Harness;
-}
-/** Read regular source files recursively; symlinks and special files fail closed. */
-async function sources(path: string, prefix = '', size = { bytes: 0 }): Promise<{ path: string; bytes: Buffer }[]> {
-  const stat = await lstat(path);
-  if (stat.isFile()) {
-    aggregateSize(size.bytes + stat.size);
-    const bytes = await readFile(path); size.bytes += bytes.length; aggregateSize(size.bytes);
-    return [{ path: safePath(prefix || basename(path)), bytes }];
-  }
-  if (!stat.isDirectory()) throw new MemoryError('path', 'Non-regular import source refused', 'Copy regular memory files to a dedicated import directory');
-  const result: { path: string; bytes: Buffer }[] = [];
-  for (const entry of (await readdir(path)).sort()) result.push(...await sources(join(path, entry), prefix ? `${prefix}/${entry}` : entry, size));
-  return result;
 }
 /** Original bytes must reproduce all portable fields, including implicit legacy defaults. */
 function sameContent(item: Memory, source: Source): boolean {

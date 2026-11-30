@@ -125,7 +125,10 @@ backtracking matcher independently of wall-clock timing.
 
 Imports and exports have a separate 16 MiB total wire-inventory limit, including
 policy and legacy-origin companions. Oversized inventories refuse with a remedy
-to split the batch. Aggregate identifier work also has a separate 32,000,000
+to split the batch. The importer validates each opened regular file and reads at
+most its validated length through that same handle. It rechecks file and directory
+identities before writing to the tracker. If the source changes, retry against
+a stable copy. Aggregate identifier work also has a separate 32,000,000
 ceiling and a split-and-simplify remedy. Companions use that budget while decoded metadata,
 original documents and emitted body files retain complete per-value inspection
 and the 1 MiB limit. The regression inventory contains 220 benign 4 KiB files and

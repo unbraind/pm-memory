@@ -6,8 +6,28 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-11-19T11:45:45.442Z"
+updated_at: "2026-11-30T16:57:01.140Z"
 author: pm-github
+comments[9]{created_at,author,text}:
+  "2026-11-30T16:06:32.197Z",codex-agent,"Baseline 0f359f1: a real non-git import of ordinary Markdown failed the descriptor regression at sources() because readFile received the pathname after lstat. No source substitution or external data was needed. All three import harnesses and the CLI dispatch through this reader. Validate identity and size on the opened handle, bound every read, and check source names and ancestors before admitting the inventory."
+  "2026-11-30T16:12:10.102Z",codex-agent,"The separate export-publication and source-evidence readers are tracked by #115. The regression tests exercise real SDK trackers, bounded short reads, file and ancestor identity checks, and tracker snapshots on refusal."
+  "2026-11-30T16:19:45.253Z",codex-agent,"The focused descriptor regressions passed 10/10 through the linked pm test command in a disposable copy of the tracker. It required acknowledging the copied link in that clone. Source identity changes use real stat records from an inert link or sibling directory, while the bounded-read case grows an ordinary file and measures the read. Snapshot comparisons cover refusals on a real non-git tracker."
+  "2026-11-30T16:21:23.186Z",codex-agent,"Behavioral revert proof: restoring the original sources() reader alone in a disposable source copy made all 10 descriptor cases fail (0 passed). The original-byte case stopped on a pathname reopen; the file, nested directory and input-parent cases missed the typed refusal; the growth case missed the aggregate-size diagnostic. With the final read-boundary identity fixtures, all three also failed independently on the original reader. Restored focused command: 10 passed, 0 failed or skipped. No test hooks were added to production."
+  "2026-11-30T16:23:25.907Z",codex-agent,"Separate renderer revert: keeping the fixed source reader and restoring only the previous runCommand refusal handling, then rebuilding the packed artifact, made the new packed acceptance fail on the source operand in recovery output (0/1 passed). The pinned host emits structured JSON for refusals and human-readable remedies in its default mode; successful default receipts decode as TOON."
+  "2026-11-30T16:27:05.515Z",codex-agent,"Restored packed checks passed 2/2. A single built archive installed with npm and Bun; both actual hosts imported and replayed ordinary bytes and redacted an inert link operand in both output modes. The source named-test gate also includes commands, consent, guidance, reference-suffix, review-r6, round2, sdk-review-r8, sdk-secret-refusal, semantic, source-refusal-remedies, task-federation and transfer. No coverage or release gate was run locally."
+  "2026-11-30T16:29:37.857Z",codex-agent,"The dynamic package-wide cause audit caught a translation its mutation test could not recognize. The importer now constructs the typed path refusal directly at the catch site, preserves the exact filesystem error as cause, and tests that identity alongside redaction. An empty global extension scope passed strict health with merge drivers; the development host separately reports the known pm-github host-version skew tracked in pm-memory-ci-health-skew."
+  "2026-11-30T16:50:21.931Z",codex-agent,"Final implementation: 145/145 passed across 15 named files with zero skipped or canceled. The 13-file PR-profile command passed 125/125, including the packed npm/Bun JSON and default renderer. The descriptor and package cause-audit files passed 20/20. Typecheck, build and lint passed. Docstrings covered 252 declarations in 48 files. Duplication found zero clone pairs in 184 sources."
+  "2026-11-30T16:56:52.989Z",codex-agent,"The additional default-depth run of the 12 directly referencing unit files passed 123/123, with zero skipped or canceled. This includes the 220-file 4 KiB real import and both export/import round trips. The final implementation also passed the linked command 10/10 in its disposable tracker copy. The PR uses Refs #65 because the tests model the file-link and ancestor identity transitions and do not perform live pathname substitutions."
+files[5]{path,scope}:
+  src/commands.ts,project
+  src/import-sources.ts,project
+  src/transfer.ts,project
+  test/import-descriptor.test.ts,project
+  test/shipped-files.acceptance.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=2 test/import-descriptor.test.ts,project,codex-agent,"2026-11-30T16:12:01.417Z",local_mutation,fix/import-reads-validated-descriptor
+docs[1]{path,scope}:
+  docs/sdk-adoption.md,project
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-11-13T00:28:33Z"
