@@ -248,7 +248,7 @@ test('import preserves kernel semantics for dot segments and trailing separators
   await assert.rejects(run(alias + '/'), refusal('path', alias));
   await fs.unlink(alias);
   assert.equal((await run(dir + '/../')).imported, 2);
-  const dotDirectory = await run(dir + '/.');
+  const dotDirectory = await run(dir + '/.///');
   assert.equal(dotDirectory.imported + dotDirectory.updated + dotDirectory.unchanged, 1);
   assert.equal((await run(relative(process.cwd(), file))).unchanged, 1);
 });

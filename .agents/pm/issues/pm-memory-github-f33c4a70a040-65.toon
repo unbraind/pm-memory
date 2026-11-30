@@ -6,9 +6,9 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-11-30T18:53:43.727Z"
+updated_at: "2026-11-30T19:05:01.260Z"
 author: pm-github
-comments[16]{created_at,author,text}:
+comments[18]{created_at,author,text}:
   "2026-11-30T16:06:32.197Z",codex-agent,"Baseline 0f359f1: a real non-git import of ordinary Markdown failed the descriptor regression at sources() because readFile received the pathname after lstat. No source substitution or external data was needed. All three import harnesses and the CLI dispatch through this reader. Validate identity and size on the opened handle, bound every read, and check source names and ancestors before admitting the inventory."
   "2026-11-30T16:12:10.102Z",codex-agent,"The separate export-publication and source-evidence readers are tracked by #115. The regression tests exercise real SDK trackers, bounded short reads, file and ancestor identity checks, and tracker snapshots on refusal."
   "2026-11-30T16:19:45.253Z",codex-agent,"The focused descriptor regressions passed 10/10 through the linked pm test command in a disposable copy of the tracker. It required acknowledging the copied link in that clone. Source identity changes use real stat records from an inert link or sibling directory, while the bounded-read case grows an ordinary file and measures the read. Snapshot comparisons cover refusals on a real non-git tracker."
@@ -25,6 +25,8 @@ comments[16]{created_at,author,text}:
   "2026-11-30T18:21:51.488Z",codex-agent,"The focused linked run passed 28/28 with TMPDIR reached through a symlink. The disposable copy needed the existing ESLint configuration and examples for its source audit. Directory imports now require a verified procfs descriptor path. A zero-size source needs one byte of budget for verification, so the exact-limit case refuses conservatively. The PR retains Refs #65 for portability and that exact-limit behavior."
   "2026-11-30T18:24:50.933Z",codex-agent,"Additional isolated reverts rejected 0/1 each. Returning the raw initial filesystem error exposed the invalid fixture operand under deep inspection. Restoring the previous CLI recovery rule in the rebuilt package exposed the invalid operand in the actual command output. Existing source, test and documentation links still identify the changed files."
   "2026-11-30T18:53:31.247Z",codex-agent,"Round 1 final targeted evidence: 125/125 named integration and packed cases passed across the PR-profile run and four-case SDK retry. The SDK file watchdog stopped after the 25-file round trip passed; the four outstanding cases passed with PM_TEST_TIME_SCALE=2. The three early integration files passed 22/22 after the source error refactor. The 18 descriptor tests and 10 cause and package audit tests passed with a symlinked TMPDIR. Existing export tests require a regular TMPDIR ancestor. Build, typecheck, lint, docstrings, duplication and isolated strict tracker health passed. Re-review scope is the same import component. Existing export and verification candidates remain tracked by #115."
+  "2026-11-30T18:58:51.234Z",codex-agent,"The CodeQL scan on 600bdad finished and raised alert #8 on the terminal-separator regex. Replace that regex with a backward scan that examines each trailing separator once, and rerun the named operand, audit and packed-consumer tests."
+  "2026-11-30T19:04:48.376Z",codex-agent,"CodeQL follow-up verification: the trailing-separator loop preserves the original operand and its filesystem root while scanning each trailing slash once. The repeated-separator control and focused alias and audit tests passed 28/28. The rebuilt packed acceptance passed 2/2 under npm and Bun. Typecheck, build, lint, docstrings and duplication passed. The previous exact-head CodeQL alert is the negative evidence for the complexity change."
 files[5]{path,scope}:
   src/commands.ts,project
   src/import-sources.ts,project

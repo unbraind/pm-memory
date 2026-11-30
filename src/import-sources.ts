@@ -77,8 +77,10 @@ async function directoryAnchor(file: FileHandle, opened: BigIntStats): Promise<s
 
 /** Keep kernel pathname semantics while removing trailing separators from the no-follow open. */
 function sourceEntry(path: string): string {
-  const prefix = parse(path).root;
-  return prefix + path.slice(prefix.length).replace(/\/+$/, '');
+  const rootLength = parse(path).root.length;
+  let end = path.length;
+  while (end > rootLength && path[end - 1] === '/') end--;
+  return path.slice(0, end);
 }
 
 /** Collect a sorted inventory and recheck all source names before passing a byte to the importer. */
