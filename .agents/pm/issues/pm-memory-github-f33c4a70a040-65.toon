@@ -6,9 +6,9 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-11-30T19:28:31.510Z"
+updated_at: "2026-11-30T20:44:04.288Z"
 author: pm-github
-comments[19]{created_at,author,text}:
+comments[23]{created_at,author,text}:
   "2026-11-30T16:06:32.197Z",codex-agent,"Baseline 0f359f1: a real non-git import of ordinary Markdown failed the descriptor regression at sources() because readFile received the pathname after lstat. No source substitution or external data was needed. All three import harnesses and the CLI dispatch through this reader. Validate identity and size on the opened handle, bound every read, and check source names and ancestors before admitting the inventory."
   "2026-11-30T16:12:10.102Z",codex-agent,"The separate export-publication and source-evidence readers are tracked by #115. The regression tests exercise real SDK trackers, bounded short reads, file and ancestor identity checks, and tracker snapshots on refusal."
   "2026-11-30T16:19:45.253Z",codex-agent,"The focused descriptor regressions passed 10/10 through the linked pm test command in a disposable copy of the tracker. It required acknowledging the copied link in that clone. Source identity changes use real stat records from an inert link or sibling directory, while the bounded-read case grows an ordinary file and measures the read. Snapshot comparisons cover refusals on a real non-git tracker."
@@ -28,15 +28,20 @@ comments[19]{created_at,author,text}:
   "2026-11-30T18:58:51.234Z",codex-agent,"The CodeQL scan on 600bdad finished and raised alert #8 on the terminal-separator regex. Replace that regex with a backward scan that examines each trailing separator once, and rerun the named operand, audit and packed-consumer tests."
   "2026-11-30T19:04:48.376Z",codex-agent,"CodeQL follow-up verification: the trailing-separator loop preserves the original operand and its filesystem root while scanning each trailing slash once. The repeated-separator control and focused alias and audit tests passed 28/28. The rebuilt packed acceptance passed 2/2 under npm and Bun. Typecheck, build, lint, docstrings and duplication passed. The previous exact-head CodeQL alert is the negative evidence for the complexity change."
   "2026-11-30T19:28:31.509Z",codex-agent,"Final PR #116 head 35628d38d57a51fcd951a91df882407b8b55b106 passed CI (https://github.com/unbraind/pm-memory/actions/runs/46491471219) and CodeQL (https://github.com/unbraind/pm-memory/actions/runs/46491471193). Node 22 passed 971/971. Node 26 passed 971/971 with 100% statements, branches, functions and lines across 43 measured sources, then passed all 5 packed acceptance cases and the quick release gate. Alert #8 is fixed. The PR workflow uses quick depth. The issue stays open with zero automatic closing references."
+  "2026-11-30T20:28:31.969Z",codex-agent,Round 2 starts from 35628d3 and its locally committed CI result. Directory import should use platform-available primitives and preserve complete manifest/body batches. Linux descriptor lookups stay parent-relative; systems without that capability revalidate the observed directory lineage around pathname metadata operations and before reading from a validated file handle. Traversal must release handles before visiting descendants so descriptor use stays independent of depth.
+  "2026-11-30T20:33:41.183Z",codex-agent,"The same import code path now chooses directory capability at runtime. Linux lists entries and captures child metadata through verified parent descriptors, then reopens only the next entry and its verified parent. The portable mode checks ancestor generations around metadata and file reads and keeps the file tied to its captured identity. Existing source and documentation links cover the changed files."
+  "2026-11-30T20:34:40.024Z",codex-agent,"Round 2 revert proof in a disposable copy: restoring the prior reader made the complete bundle test fail with descriptor traversal unavailable and made the 100-level test hit its descriptor cap. Removing just the portable post-enumeration check reached a leaf open in the replaced fixture directory. Removing just the portable pre-read check reached the admitted fixture descriptor read after its parent moved. All four regressions failed their intended assertions. The restored implementation passed 5/5 named portability and depth tests with a real 96-descriptor soft limit; the deep route observed at most two import-owned handles. macOS and Windows native runtimes are unavailable on this host. The portable path was exercised using real trackers with procfs unavailable and with non-Linux capability selection."
+  "2026-11-30T20:44:01.546Z",codex-agent,"Round 2 final local gates passed 158/158 distinct named cases. The linked descriptor and transfer command passed 29/29 and the 13-file named integration and packed command passed 129/129, all with zero skips, failures or cancellations. The 96-descriptor run passed 5/5 overlapping cases. The shipped acceptance ran actual npm and Bun consumers. Build, typecheck, lint, docstrings and duplication passed. The two open review notes are addressed within the importer, its existing test and SDK guide. Refers to #65 while native macOS and Windows execution and the exactly exhausted zero-size case remain unverified."
 files[5]{path,scope}:
   src/commands.ts,project
   src/import-sources.ts,project
   src/transfer.ts,project
   test/import-descriptor.test.ts,project
   test/shipped-files.acceptance.ts,project
-tests[2]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+tests[3]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --test --test-concurrency=2 test/import-descriptor.test.ts,project,codex-agent,"2026-11-30T16:12:01.417Z",local_mutation,fix/import-reads-validated-descriptor
   node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/import-descriptor.test.ts test/review-boundaries.test.ts,project,codex-agent,"2026-11-30T18:11:56.906Z",local_mutation,fix/import-reads-validated-descriptor
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/import-descriptor.test.ts test/transfer.test.ts,project,codex-agent,"2026-11-30T20:33:36.288Z",local_mutation,fix/import-reads-validated-descriptor
 docs[1]{path,scope}:
   docs/sdk-adoption.md,project
 github_close_reason: ""

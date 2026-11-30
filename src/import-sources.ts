@@ -65,21 +65,78 @@ async function readSource(file: FileHandle, opened: BigIntStats, used: number): 
   return bytes;
 }
 
-/** Address descendants through a verified directory descriptor, or refuse before enumeration. */
+/** A filesystem entry observed during the inventory, with its known directory lineage. */
+interface SourceEntry {
+  /** The original native pathname used for revalidation. */
+  path: string;
+  /** The portable inventory name. The selected root has an empty name. */
+  relative: string;
+  /** Expected identity and change stamp from the initial observation. */
+  listed: BigIntStats;
+  /** The containing directory inside the selected tree. */
+  parent?: SourceEntry;
+}
+
+/** Linux procfs exposes a lookup path for each currently open directory. */
+const DIRECTORY_DESCRIPTORS = '/proc/self/fd';
+
+/** Node can only use descriptor-relative paths where procfs exposes its descriptors. */
+async function supportsDirectoryDescriptors(): Promise<boolean> {
+  if (process.platform !== 'linux') return false;
+  return (await stat(DIRECTORY_DESCRIPTORS, { bigint: true }).catch(() => undefined))?.isDirectory() === true;
+}
+
+/** Address descendants through a verified directory descriptor. */
 async function directoryAnchor(file: FileHandle, opened: BigIntStats): Promise<string> {
-  const anchor = `/proc/self/fd/${file.fd}`;
+  const anchor = DIRECTORY_DESCRIPTORS + '/' + file.fd;
   const anchored = await stat(anchor, { bigint: true }).catch(() => undefined);
   if (!anchored?.isDirectory() || !sameIdentity(opened, anchored)) {
-    throw new MemoryError('path', 'Descriptor-relative import traversal is unavailable', 'Import a regular file or use Linux with procfs available');
+    throw new MemoryError('path', 'Descriptor-relative import traversal is unavailable', RETRY_SOURCE);
   }
   return anchor;
+}
+
+/** Close each import descriptor before continuing the walk. */
+async function withSourceHandle<T>(path: string, run: (file: FileHandle) => Promise<T>): Promise<T> {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try { return await run(file); }
+  finally { await file.close(); }
+}
+
+/** Open an entry through a freshly verified parent on hosts with descriptor paths. */
+async function withEntryHandle<T>(entry: SourceEntry, anchored: boolean, run: (file: FileHandle) => Promise<T>): Promise<T> {
+  const parent = entry.parent;
+  if (!anchored || parent === undefined) return withSourceHandle(entry.path, run);
+  return withSourceHandle(parent.path, async directory => {
+    const opened = await directory.stat({ bigint: true });
+    requireUnchanged(parent.listed, opened);
+    return withSourceHandle(await directoryAnchor(directory, opened) + '/' + basename(entry.path), run);
+  });
+}
+
+/** Check directory generations before accepting names or opening file bytes. */
+async function verifyLineage(directory: SourceEntry | undefined): Promise<void> {
+  for (let ancestor = directory; ancestor !== undefined; ancestor = ancestor.parent) {
+    requireUnchanged(ancestor.listed, await lstat(ancestor.path, { bigint: true }));
+  }
+}
+
+/** Capture child identities from the same directory lookup used to enumerate their names. */
+async function listChildren(entry: SourceEntry, directory: string, separator: string): Promise<SourceEntry[]> {
+  const children: SourceEntry[] = [];
+  for (const child of (await readdir(directory)).sort()) {
+    const relative = safePath(entry.relative ? `${entry.relative}/${child}` : child);
+    const listed = await lstat(directory + separator + child, { bigint: true });
+    children.push({ path: entry.path + sep + child, relative, listed, parent: entry });
+  }
+  return children;
 }
 
 /** Keep kernel pathname semantics while removing trailing separators from the no-follow open. */
 function sourceEntry(path: string): string {
   const rootLength = parse(path).root.length;
   let end = path.length;
-  while (end > rootLength && path[end - 1] === '/') end--;
+  while (end > rootLength && (path[end - 1] === '/' || path[end - 1] === sep)) end--;
   return path.slice(0, end);
 }
 
@@ -95,40 +152,9 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
   }
   const root = sourceEntry(path);
   const parent = dirname(root);
-  const entries: { relative: string; listed: BigIntStats }[] = [];
+  const entries: SourceEntry[] = [];
   const result: { path: string; bytes: Buffer }[] = [];
   let used = 0;
-
-  /** Validate the opened entry, and keep every directory open while visiting its children. */
-  async function visit(current: string, relative: string, listed: BigIntStats): Promise<void> {
-    if (!listed.isDirectory() && !listed.isFile()) {
-      throw new MemoryError('path', 'Non-regular import source refused', 'Copy regular memory files to a dedicated import directory');
-    }
-    const file = await open(current, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-    try {
-      const opened = await file.stat({ bigint: true });
-      if (listed.isDirectory() ? !opened.isDirectory() : !opened.isFile()) throw sourceChanged();
-      if (!sameIdentity(listed, opened)) throw sourceChanged();
-      if (opened.isFile()) aggregateSize(used + Number(opened.size));
-      requireUnchanged(listed, opened);
-      if (opened.isDirectory()) {
-        const anchor = await directoryAnchor(file, opened);
-        for (const child of (await readdir(anchor)).sort()) {
-          const childPath = anchor + '/' + child;
-          const name = safePath(relative ? `${relative}/${child}` : child);
-          await visit(childPath, name, await lstat(childPath, { bigint: true }));
-        }
-      } else {
-        const name = safePath(relative || basename(root));
-        const bytes = await readSource(file, opened, used);
-        result.push({ path: name, bytes });
-        used += bytes.length;
-      }
-      entries.push({ relative, listed });
-    } finally {
-      await file.close();
-    }
-  }
 
   try {
     const canonicalParent = await realpath(parent);
@@ -137,17 +163,67 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
       ancestors.set(directory, await stat(directory, { bigint: true }));
       if (directory === dirname(directory)) break;
     }
+
+    /** Recheck caller-side ancestors, including a symlinked temporary parent. */
+    async function verifyParents(): Promise<void> {
+      for (const [directory, before] of ancestors) {
+        if (!sameIdentity(before, await stat(directory, { bigint: true }))) throw sourceChanged();
+      }
+      if (await realpath(parent) !== canonicalParent) throw sourceChanged();
+    }
+
+    /** Fence each pathname operation with the same portable lineage checks. */
+    async function verifyPortable(directory: SourceEntry): Promise<void> {
+      await verifyLineage(directory);
+      await verifyParents();
+    }
+
     const listed = root === path ? initial : await lstat(root, { bigint: true });
     if (!listed.isSymbolicLink()) requireUnchanged(initial, listed);
-    await visit(root, '', listed);
-    for (const { relative, listed: previous } of entries) {
-      const current = relative === '' ? path : root + sep + relative;
-      requireUnchanged(previous, await lstat(current, { bigint: true }));
+    const anchored = listed.isDirectory() && await supportsDirectoryDescriptors();
+    const pending: SourceEntry[] = [{ path: root, relative: '', listed }];
+    while (pending.length > 0) {
+      const entry = pending.pop()!;
+      if (entry.listed.isDirectory()) {
+        let children: SourceEntry[];
+        if (anchored) {
+          children = await withEntryHandle(entry, true, async file => {
+            const opened = await file.stat({ bigint: true });
+            requireUnchanged(entry.listed, opened);
+            return listChildren(entry, await directoryAnchor(file, opened), '/');
+          });
+        } else {
+          await verifyPortable(entry);
+          children = await listChildren(entry, entry.path, sep);
+          await verifyPortable(entry);
+        }
+        // Every directory handle has been closed before a child is visited.
+        for (let index = children.length - 1; index >= 0; index--) pending.push(children[index]);
+      } else {
+        if (!entry.listed.isFile()) {
+          throw new MemoryError('path', 'Non-regular import source refused', 'Copy regular memory files to a dedicated import directory');
+        }
+        const bytes = await withEntryHandle(entry, anchored, async file => {
+          const opened = await file.stat({ bigint: true });
+          if (!opened.isFile() || !sameIdentity(entry.listed, opened)) throw sourceChanged();
+          aggregateSize(used + Number(opened.size));
+          requireUnchanged(entry.listed, opened);
+          const portableParent = anchored ? undefined : entry.parent;
+          if (portableParent !== undefined) await verifyPortable(portableParent);
+          const contents = await readSource(file, opened, used);
+          if (portableParent !== undefined) await verifyPortable(portableParent);
+          return contents;
+        });
+        result.push({ path: safePath(entry.relative || basename(root)), bytes });
+        used += bytes.length;
+      }
+      entries.push(entry);
     }
-    for (const [directory, before] of ancestors) {
-      if (!sameIdentity(before, await stat(directory, { bigint: true }))) throw sourceChanged();
+    // Children precede their ancestors during the final identity check.
+    for (const entry of entries.reverse()) {
+      requireUnchanged(entry.listed, await lstat(entry.relative === '' ? path : entry.path, { bigint: true }));
     }
-    if (await realpath(parent) !== canonicalParent) throw sourceChanged();
+    await verifyParents();
     return result;
   } catch (error) {
     throw importReadError(error);

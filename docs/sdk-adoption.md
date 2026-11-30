@@ -128,11 +128,15 @@ policy and legacy-origin companions. Oversized inventories refuse with a remedy
 to split the batch. The importer validates each opened regular file and reads at
 most its validated length through that same handle. A zero-size report needs room
 for a one-byte check. If the check sees data, copy the contents to an ordinary file
-before retrying. Directory import requires Linux procfs for descriptor-relative
-traversal. Child lookups and directory listings use the open parent, and the
-importer checks the original file and directory identities again before writing.
-If a source changes, retry against a stable copy. Filesystem diagnostics retain
-the system error code without the source operand.
+before retrying. Where Linux procfs provides descriptor-relative lookups,
+directory listings and child opens use verified parent descriptors. The walk
+closes those handles before visiting descendants, so their number does not grow
+with directory depth. On systems without descriptor paths, directory imports
+verify the observed ancestor identities and change stamps around enumeration and
+before reading each validated file handle. Both modes recheck the selected tree
+before writing and restore policy manifests and bodies together. If a source
+changes, retry against a stable copy. Filesystem diagnostics retain the system
+error code without the source operand.
 
 Aggregate identifier work also has a separate 32,000,000 ceiling and a
 split-and-simplify remedy. Companions use that budget while decoded metadata,
