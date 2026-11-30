@@ -6,9 +6,9 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#66","github_author:unbraind"
 created_at: "2026-11-13T01:35:25Z"
-updated_at: "2026-11-30T20:40:45.291Z"
+updated_at: "2026-11-30T21:12:12.534Z"
 author: pm-github
-comments[20]{created_at,author,text}:
+comments[21]{created_at,author,text}:
   "2026-11-30T20:38:39.161Z",codex-agent,"Baseline 1184e07 refuses the JSON numeric descendant and admits its single-quoted and bare-key equivalents. The pinned SDK already refuses the reported password-key split spelling, while the memory-only alias still admits the split. Complete references remain admitted. Consolidating assignment inspection at the shared admission and export boundary."
   "2026-11-30T20:38:41.423Z",codex-agent,"Public SDK numeric classification also reproduces in the latest release. Filed unbraind/pm-cli#1802, linked by pm-memory-00st. All package admission, evidence, transfer and aggregate checks share the memory privacy boundary. Preserving the frozen 2,318-input prior verdict digest."
   "2026-11-30T20:38:44.018Z",codex-agent,"Shared corpus now pairs nested numbers, escaped and bare member names, reference suffixes, wrappers and split literals with their JSON representations. Bounds are checked at 100,000 and 500,000 bytes using scalar visits and matched spans. Broad local verification includes direct code and documentation references plus the packed npm and Bun consumers."
@@ -29,6 +29,7 @@ comments[20]{created_at,author,text}:
   "2026-11-30T20:39:29.438Z",codex-agent,"The pre-push history audit found that the stream inherited from 422a0c2 already diverged from origin/main at record 3. The review fix commit is a byte-identical extension of the pulled branch stream, and the commit identity gate passed with zero violations. Push and exact-head CI are pending the orchestrator disposition of the required main-prefix check."
   "2026-11-30T20:39:50.190Z",codex-agent,"Restored the item and history from origin/main before replaying the branch evidence through the pinned CLI. Verified 18 original comment bodies in order, four file links, two documentation links and two test links. The replay uses codex-agent; the original event provenance remains in the ancestor commits. cmp verified all 8570 bytes of the origin/main history as the exact branch prefix. This clears the inherited push blocker."
   "2026-11-30T20:40:43.813Z",codex-agent,"After tracker replay, the pinned linked command node --test --test-concurrency=1 test/assignment-grammar.test.ts passed 31 of 31 with no skips. Both TypeScript configs and lint passed. The source and test files are still byte-for-byte identical to fix commit 1d9a642."
+  "2026-11-30T21:12:12.533Z",codex-agent,"Exact-head verification for 8eae9c3e2f804787dc91998fe1c802d26cb92c99: CI run https://github.com/unbraind/pm-memory/actions/runs/46508991928 passed Node 22 quick tests and the Node 26 quick npm release gate (984 of 984 each), coverage at 100 percent in all four dimensions across 43 reported source files, packed npm and Bun acceptance 4 of 4, and Bun graph smoke. CodeQL workflow run https://github.com/unbraind/pm-memory/actions/runs/46508992049 succeeded. Its separate code-scanning check https://github.com/unbraind/pm-memory/runs/142168996066 failed with one high-severity polynomial-regular-expression alert on the numeric matcher in src/assignment.ts:41. The PR reports UNSTABLE. This alert remains tracked here because this item includes the scanner linearity gate."
 files[4]{path,scope}:
   src/assignment.ts,project
   src/core.ts,project
