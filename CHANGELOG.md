@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-### Fixed
-
-- Unify the non-JSON assignment fallback grammar for the privacy scanner (numeric descendants, reference suffix adjacency, split literals) ([pm-memory-github-f33c4a70a040-66](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-66.toon))
-
 ### Dependencies
 
 - Bump unbraind/pm-ops/.github/workflows/daily-release.yml from 2026.11.22 to 2026.11.24 ([#112](https://github.com/unbraind/pm-memory/pull/112))
