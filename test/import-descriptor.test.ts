@@ -1,22 +1,34 @@
 import assert from 'node:assert/strict';
-import fs, { mkdir, symlink, truncate, writeFile, type FileHandle } from 'node:fs/promises';
+import fs, { mkdir, rename, symlink, truncate, writeFile, type FileHandle } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { test, type TestContext } from 'node:test';
+import { inspect } from 'node:util';
 import { importDir, MemoryError } from '../index.ts';
 import { snapshot, tracker } from './helpers.ts';
 
 /** Observe real file handles for one selected fixture without replacing the SDK. */
-function observeOpen(t: TestContext, source: string, observe: (file: FileHandle, flags: Parameters<typeof fs.open>[1]) => void): void {
+async function observeOpen(t: TestContext, source: string, observe: (file: FileHandle, flags: Parameters<typeof fs.open>[1]) => void): Promise<void> {
+  const selected = await fs.stat(source, { bigint: true });
   const open = fs.open;
   const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
     const file = await open(...args);
-    if (args[0] === source) observe(file, args[1]);
+    if (basename(String(args[0])) === basename(source)) {
+      const opened = await file.stat({ bigint: true });
+      if (selected.dev === opened.dev && selected.ino === opened.ino) observe(file, args[1]);
+    }
     return file;
   });
   syncBuiltinESMExports();
   t.after(() => { hook.mock.restore(); syncBuiltinESMExports(); });
+}
+
+/** Match a directory entry across parent aliases without resolving the leaf itself. */
+async function sameEntryPath(candidate: unknown, selected: string): Promise<boolean> {
+  const path = String(candidate);
+  return basename(path) === basename(selected) &&
+    await fs.realpath(dirname(path)) === await fs.realpath(dirname(selected));
 }
 
 /** Require the stable public category and a diagnostic free of the fixture name. */
@@ -36,7 +48,7 @@ test('ordinary import reads the original bytes through one validated descriptor'
   await writeFile(source, original);
   const readFile = fs.readFile;
   const events: string[] = [];
-  observeOpen(t, source, (file, flags) => {
+  await observeOpen(t, source, (file, flags) => {
     assert.equal(Number(flags) & constants.O_NOFOLLOW, constants.O_NOFOLLOW | 0);
     const stat = file.stat.bind(file);
     const read = file.read.bind(file);
@@ -46,8 +58,8 @@ test('ordinary import reads the original bytes through one validated descriptor'
     });
     events.push('open');
   });
-  const pathRead = t.mock.method(fs, 'readFile', (...args: Parameters<typeof readFile>) => {
-    assert.notEqual(args[0], source, 'source bytes were reopened by pathname');
+  const pathRead = t.mock.method(fs, 'readFile', async (...args: Parameters<typeof readFile>) => {
+    assert.ok(!await sameEntryPath(args[0], source), 'source bytes were reopened by pathname');
     return readFile(...args);
   });
   syncBuiltinESMExports();
@@ -80,7 +92,7 @@ for (const changed of ['file', 'directory', 'parent'] as const) test(`import ref
   const method = changed === 'parent' ? 'stat' : 'lstat';
   const lookup = fs[method];
   let replaced = false;
-  observeOpen(t, source, file => {
+  await observeOpen(t, source, file => {
     const read = file.read.bind(file);
     t.mock.method(file, 'read', (bytes: Buffer, offset: number, length: number, position: number) => {
       replaced = true;
@@ -88,8 +100,8 @@ for (const changed of ['file', 'directory', 'parent'] as const) test(`import ref
     });
   });
   let observations = 0;
-  const hook = t.mock.method(fs, method, (...args: Parameters<typeof lookup>) => {
-    if (args[0] === selected) {
+  const hook = t.mock.method(fs, method, async (...args: Parameters<typeof lookup>) => {
+    if (await sameEntryPath(args[0], selected)) {
       observations++;
       if (replaced) return Promise.resolve(substitute);
     }
@@ -117,7 +129,7 @@ test('growth after validation refuses before reading beyond the remaining aggreg
   const before = await snapshot(target.workspace);
   const requests: number[] = [];
   let bytesRead = 0;
-  observeOpen(t, source, file => {
+  await observeOpen(t, source, file => {
     const read = file.read.bind(file);
     t.mock.method(file, 'read', async (buffer: Buffer, offset: number, length: number, position: number) => {
       requests.push(length);
@@ -146,7 +158,7 @@ for (const fault of ['different file', 'directory handle', 'short file', 'new si
   const other = await fs.stat(fault === 'directory handle' ? target.root : sibling, { bigint: true });
   const before = await snapshot(target.workspace);
   let seen: FileHandle | undefined;
-  observeOpen(t, source, file => {
+  await observeOpen(t, source, file => {
     seen = file;
     if (fault === 'short file') t.mock.method(file, 'read', () => ({ bytesRead: 0 }));
     else if (fault === 'new size') {
@@ -171,32 +183,221 @@ test('missing source, changed source namespace and unrelated I/O errors retain d
   await assert.rejects(run(''), { code: 'ENOENT' });
   await writeFile(source, '');
   const before = await snapshot(target.workspace);
-  for (const code of ['ELOOP', 'EIO']) {
-    const failure = Object.assign(new Error('Synthetic filesystem error'), { code });
+  for (const code of ['ELOOP', 'EIO', 'E_FIXTURE', undefined]) {
+    const failure = Object.assign(new Error('Synthetic filesystem error at ' + source), { code, path: source });
     const open = fs.open;
-    const hook = t.mock.method(fs, 'open', (...args: Parameters<typeof open>) => {
-      if (args[0] === source) throw failure;
+    const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+      if (await sameEntryPath(args[0], source)) throw failure;
       return open(...args);
     });
     syncBuiltinESMExports();
     try {
       await assert.rejects(run(source), error => {
-        if (code === 'EIO') return error === failure;
-        assert.ok(error instanceof MemoryError && error.cause === failure);
-        return refusal('path', source)(error);
+        assert.ok(error instanceof Error);
+        const diagnostic = error instanceof MemoryError ? error.cause : error;
+        assert.ok(diagnostic instanceof Error);
+        assert.equal((diagnostic as NodeJS.ErrnoException).code, code === 'E_FIXTURE' ? undefined : code);
+        assert.notEqual(diagnostic, failure);
+        assert.ok(!inspect(error, { depth: Infinity, showHidden: true }).includes(source));
+        return code === 'ELOOP' ? refusal('path', source)(error) : true;
       });
     } finally { hook.mock.restore(); syncBuiltinESMExports(); }
   }
   const realpath = fs.realpath;
+  const parent = await realpath(target.root);
   let lookups = 0;
-  const hook = t.mock.method(fs, 'realpath', (...args: Parameters<typeof realpath>) => {
-    if (args[0] === target.root && ++lookups > 1) return join(target.root, 'different-parent');
-    return realpath(...args);
+  const hook = t.mock.method(fs, 'realpath', async (...args: Parameters<typeof realpath>) => {
+    const current = await realpath(...args);
+    if (current === parent && ++lookups > 1) return join(parent, 'different-parent');
+    return current;
   });
   syncBuiltinESMExports();
   try {
     await assert.rejects(run(source), refusal('path', source));
     assert.equal(lookups, 2);
   } finally { hook.mock.restore(); syncBuiltinESMExports(); }
+  assert.deepEqual(await snapshot(target.workspace), before);
+});
+
+test('import preserves kernel semantics for dot segments and trailing separators', async t => {
+  const target = await tracker(t);
+  const root = join(target.root, 'sources');
+  const dir = join(root, 'directory');
+  const file = join(root, 'note.md');
+  await mkdir(dir, { recursive: true });
+  await writeFile(file, 'Public note');
+  await writeFile(join(dir, 'other.md'), 'Separate note');
+  const run = (path: string) => importDir(path, { ...target.options, from: 'agents-md' });
+  const before = await snapshot(target.workspace);
+  for (const suffix of ['/..', '/.', '/', '/missing/..']) {
+    const operand = file + suffix;
+    await assert.rejects(run(operand), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal((error as NodeJS.ErrnoException).code, 'ENOTDIR');
+      assert.ok(!inspect(error, { depth: Infinity, showHidden: true }).includes(operand));
+      return true;
+    });
+    assert.deepEqual(await snapshot(target.workspace), before);
+  }
+  for (const operand of [root + '/missing/../', root + '/missing/../note.md']) {
+    await assert.rejects(run(operand), { code: 'ENOENT' });
+    assert.deepEqual(await snapshot(target.workspace), before);
+  }
+  const alias = join(root, 'directory-link');
+  await symlink('directory', alias, 'dir');
+  await assert.rejects(run(alias + '/'), refusal('path', alias));
+  await fs.unlink(alias);
+  assert.equal((await run(dir + '/../')).imported, 2);
+  const dotDirectory = await run(dir + '/.');
+  assert.equal(dotDirectory.imported + dotDirectory.updated + dotDirectory.unchanged, 1);
+  assert.equal((await run(relative(process.cwd(), file))).unchanged, 1);
+});
+
+test('every directory enumeration and descendant open uses the live parent descriptor', async t => {
+  const target = await tracker(t);
+  const root = join(target.root, 'sources');
+  const nested = join(root, 'nested');
+  const source = join(nested, 'note.md');
+  await mkdir(nested, { recursive: true });
+  await writeFile(source, 'Public note');
+  const before = await snapshot(target.workspace);
+  const nestedIdentity = await fs.stat(nested, { bigint: true });
+  const readdir = fs.readdir;
+  const open = fs.open;
+  const anchorPattern = /^\/proc\/self\/fd\/[0-9]+$/;
+  const visited: string[] = [];
+  const opened = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+    const name = basename(String(args[0]));
+    if (name === 'nested' || name === 'note.md') {
+      assert.match(String(args[0]).slice(0, -(name.length + 1)), anchorPattern);
+      visited.push(name);
+    }
+    return open(...args);
+  });
+  const enumerated = t.mock.method(fs, 'readdir', (async (...args: Parameters<typeof readdir>) => {
+    assert.match(String(args[0]), anchorPattern);
+    const identity = await fs.stat(args[0], { bigint: true });
+    const names = await readdir(...args);
+    if (identity.dev === nestedIdentity.dev && identity.ino === nestedIdentity.ino) {
+      // Move the enumerated fixture aside and leave an empty directory at its name.
+      // The descriptor should still reach the original fixture.
+      await rename(nested, join(root, 'retired'));
+      await mkdir(nested);
+    }
+    return names;
+  }) as typeof readdir);
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(importDir(root, { ...target.options, from: 'agents-md' }), refusal('path', source));
+    assert.deepEqual(visited, ['nested', 'note.md']);
+  } finally {
+    opened.mock.restore(); enumerated.mock.restore(); syncBuiltinESMExports();
+  }
+  assert.deepEqual(await snapshot(target.workspace), before);
+});
+
+test('a replaced source with an inert symlink refuses without reaching a descriptor read', async t => {
+  const target = await tracker(t);
+  const source = join(target.root, 'note.md');
+  await writeFile(source, 'Public note');
+  const before = await snapshot(target.workspace);
+  const open = fs.open;
+  let replaced = false;
+  const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+    if (await sameEntryPath(args[0], source)) {
+      assert.equal(Number(args[1]) & constants.O_NOFOLLOW, constants.O_NOFOLLOW);
+      await rename(source, source + '.saved');
+      await symlink('absent', source);
+      replaced = true;
+    }
+    return open(...args);
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(importDir(source, { ...target.options, from: 'agents-md' }), refusal('path', source));
+    assert.ok(replaced);
+  } finally { hook.mock.restore(); syncBuiltinESMExports(); }
+  assert.deepEqual(await snapshot(target.workspace), before);
+});
+
+for (const zero of ['empty', 'misreported', 'budget exhausted'] as const) test(`zero-size input is checked within the byte budget: ${zero}`, async t => {
+  const target = await tracker(t);
+  const root = join(target.root, 'source');
+  await mkdir(root);
+  const source = join(root, 'zero.md');
+  await writeFile(source, '');
+  if (zero === 'budget exhausted') {
+    const filled = join(root, 'filled.md');
+    await writeFile(filled, '');
+    await truncate(filled, 16 * 1024 * 1024);
+  }
+  const before = await snapshot(target.workspace);
+  const requests: number[] = [];
+  await observeOpen(t, source, file => {
+    const read = file.read.bind(file);
+    t.mock.method(file, 'read', (...request: [Buffer, number, number, number]) => {
+      const [buffer, offset, length] = request;
+      requests.push(length);
+      if (zero === 'misreported') { buffer[offset] = 65; return { bytesRead: 1 }; }
+      return read(...request);
+    });
+  });
+  const result = importDir(root, { ...target.options, from: 'agents-md' });
+  if (zero === 'empty') {
+    assert.equal((await result).imported, 1);
+    assert.deepEqual(requests, [1]);
+  } else {
+    await assert.rejects(result, refusal(zero === 'misreported' ? 'path' : 'privacy', source));
+    assert.deepEqual(requests, zero === 'misreported' ? [1] : []);
+    assert.deepEqual(await snapshot(target.workspace), before);
+  }
+});
+
+test('the descriptor observer sees fixture files through an aliased temporary parent', async t => {
+  const target = await tracker(t);
+  const real = join(target.root, 'physical');
+  const alias = join(target.root, 'temporary-alias');
+  await mkdir(real);
+  await symlink(real, alias, 'dir');
+  const source = join(alias, 'note.md');
+  await writeFile(source, 'Public note');
+  const descriptors: number[] = [];
+  await observeOpen(t, source, file => { descriptors.push(file.fd); });
+  const response = await importDir(real, { ...target.options, from: 'agents-md' });
+  assert.equal(response.imported, 1);
+  assert.equal(descriptors.length, 1);
+});
+
+test('a missing or mismatched directory anchor refuses before enumeration', async t => {
+  const target = await tracker(t);
+  const source = join(target.root, 'sources');
+  await mkdir(source);
+  await writeFile(join(source, 'note.md'), 'Public note');
+  const before = await snapshot(target.workspace);
+  const stat = fs.stat;
+  const readdir = fs.readdir;
+  for (const fault of ['error', 'file', 'other directory']) {
+    const other = await stat(fault === 'file' ? join(source, 'note.md') : target.root, { bigint: true });
+    const checked = t.mock.method(fs, 'stat', (async (...args: Parameters<typeof stat>) => {
+      if (/^\/proc\/self\/fd\/[0-9]+$/.test(String(args[0]))) {
+        if (fault === 'error') throw Object.assign(new Error('Synthetic unavailable anchor'), { code: 'ENOENT' });
+        return other;
+      }
+      return stat(...args);
+    }) as typeof stat);
+    const enumerated = t.mock.method(fs, 'readdir', (() => {
+      assert.fail('No directory may be enumerated without a verified anchor');
+    }) as typeof readdir);
+    syncBuiltinESMExports();
+    try {
+      await assert.rejects(importDir(source, { ...target.options, from: 'agents-md' }), error => {
+        assert.ok(refusal('path', source)(error));
+        assert.match(String(error), /Descriptor-relative import traversal is unavailable/);
+        return true;
+      });
+    } finally {
+      checked.mock.restore(); enumerated.mock.restore(); syncBuiltinESMExports();
+    }
+  }
   assert.deepEqual(await snapshot(target.workspace), before);
 });
