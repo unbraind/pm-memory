@@ -70,6 +70,19 @@ test('the container cursor visits each scalar once through a late numeric descen
   }
 });
 
+test('an invalid escape keeps its raw spelling while a valid escape decodes one joined value', () => {
+  const seen: string[] = [];
+  const recorded = (_: string, value: string) => { seen.push(value); return false; };
+  const invalid = 'pwd=${X}"ab\\cdefgh"';
+  assert.equal(fallbackAssignments(invalid, quoteEnds(invalid, '"'), recorded), false);
+  assert.ok(seen.length > 0 && seen.every(value => value === 'ab\\cdefgh'), 'an invalid escape keeps its raw spelling');
+  const valid = 'pwd=${X}"ab\\"cdefgh"';
+  const decoded: string[] = [];
+  assert.equal(fallbackAssignments(valid, quoteEnds(valid, '"'), (_, value) => { decoded.push(value); return false; }), false);
+  assert.ok(decoded.length > 0 && decoded.every(value => value === 'ab"cdefgh'), 'a valid escape decodes');
+  assert.equal(fallbackAssignments(invalid, quoteEnds(invalid, '"'), (_, value) => value === 'ab\\cdefgh'), true);
+});
+
 test('malformed member punctuation consumes bounded token spans before a real value', () => {
   const text = "pwd: { " + ';'.repeat(500_000) + " value: 123456789 }";
   let matchedBytes = 0;

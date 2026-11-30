@@ -6,11 +6,11 @@ status: in_progress
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#66","github_author:unbraind"
 created_at: "2026-11-13T01:35:25Z"
-updated_at: "2026-11-30T08:17:03.619Z"
+updated_at: "2026-11-30T12:22:59.701Z"
 assignee: codex-agent
 claim_principal: codex-agent
 author: pm-github
-comments[9]{created_at,author,text}:
+comments[10]{created_at,author,text}:
   "2026-11-29T19:59:44.672Z",codex-agent,"Baseline 1184e07 refuses the JSON numeric descendant and admits its single-quoted and bare-key equivalents. The pinned SDK already refuses the reported password-key split spelling, while the memory-only alias still admits the split. Complete references remain admitted. Consolidating assignment inspection at the shared admission and export boundary."
   "2026-11-29T20:08:21.484Z",codex-agent,"Public SDK numeric classification also reproduces in the latest release. Filed unbraind/pm-cli#1802, linked by pm-memory-00st. All package admission, evidence, transfer and aggregate checks share the memory privacy boundary. Preserving the frozen 2,318-input prior verdict digest."
   "2026-11-29T20:55:37.925Z",codex-agent,"Shared corpus now pairs nested numbers, escaped and bare member names, reference suffixes, wrappers and split literals with their JSON representations. Bounds are checked at 100,000 and 500,000 bytes using scalar visits and matched spans. Broad local verification includes direct code and documentation references plus the packed npm and Bun consumers."
@@ -20,6 +20,7 @@ comments[9]{created_at,author,text}:
   "2026-11-30T07:15:55.595Z",pi-glm,"Local gates on the staged tree: typecheck clean (both configs), lint clean, docstring gate 48 files/252 declarations documented, duplication gate 0% (184 sources, 0 clone pairs), identity gate 0 violations, assignment-grammar 23/23 (recorded linked run passed, 0 skipped), packed-consumer acceptance 4/4 including the new nested-numeric and split-literal cases across npm and Bun. Full suite: 951 pass / 5 fail, where all five failures are heavy subprocess suites killed by the 30-minute per-file watchdog under shared-host load (load average 28-40), not assertion failures; none of the five references the changed sources. A raised-timeout rerun of those five files is in progress locally; CI certifies the full suite at the exact head."
   "2026-11-30T07:46:50.295Z",pi-glm,"First exact-head CI (PR 109): node-22 quick gate passed; node-26 quick gate failed only at the coverage gate - one uncovered else branch in the new assignment tokenizer (a bare backslash in an assignment value that is not an escaped quote; 976/976 suite tests passed). Added two corpus cases: a container value whose joined literal spans a leading backslash is refused, and a short bare backslash value stays admitted. The focused file now covers the branch directly; the full-suite coverage certification remains with CI at the next head."
   "2026-11-30T08:17:03.616Z",pi-glm,"Second exact-head CI: coverage improved to statements/lines 100 percent, but two branch arms stayed uncovered: the invalid JSON escape inside a double-quoted adjacent piece (the raw-spelling catch) and a bare dollar reference inside an adjacent run with an unknown parenthesized continuation. Added both to the refusal corpus; each is now exercised directly by the focused file and the remaining arms were already covered by other suite files."
+  "2026-11-30T12:22:59.701Z",pi-glm,"Coverage-gap root cause and fix: the quoted-scalar decoder's catch arm was never executed by the suite - the invalid-escape corpus inputs were refused earlier by the SDK scanner, so the fallback tokenizer's raw-spelling branch had no witness. The decode is restructured to assign-then-return (a valid escape decodes and returns the parsed string; an invalid escape assigns the raw scalar in the catch and returns it), which is behaviour-preserving because the parse input is exactly the double-quoted span, so it returns a string or throws. A direct behaviour test now drives both arms through the exported tokenizer: the valid escape decodes to one joined value, the invalid escape keeps its raw spelling, and the raw value reaches the refusal policy. Focused c8 on node 24 and node 26 both report the catch statement at count 5; 24/24 tests pass."
 files[4]{path,scope}:
   src/assignment.ts,project
   src/core.ts,project

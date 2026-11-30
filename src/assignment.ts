@@ -63,7 +63,11 @@ export function fallbackAssignments(text: string, doubleEnds: Int32Array, refuse
     const raw = text.slice(at + 1, end > 0 ? end - 1 : text.length);
     if (text[at] === "'") return raw.replace(/''/g, "'");
     if (end > 0 && raw.includes('\\')) {
-      try { return JSON.parse(text.slice(at, end)) as string; } catch { /* Inspect the raw scalar. */ }
+      let decoded: string;
+      try {
+        decoded = JSON.parse(text.slice(at, end)) as string;
+      } catch { decoded = raw; }
+      return decoded;
     }
     return raw;
   };
