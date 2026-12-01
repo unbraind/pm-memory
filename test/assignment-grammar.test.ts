@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { exportDir, get, importDir, observe, remember, renew } from '../index.ts';
 import { snapshot, tracker, withoutGit } from './helpers.ts';
 import { privacy } from '../src/core.ts';
-import { fallbackAssignments, quoteEnds } from '../src/assignment.ts';
+import { fallbackAssignments, isCompletePlaceholder, quoteEnds } from '../src/assignment.ts';
 
 const refusal = { code: 'privacy', message: 'Credential-shaped memory refused' };
 const reference = '${X}';
@@ -14,7 +14,10 @@ const placeholder = '<secret-manager-reference>';
 /** Record each literal offered to an accepting assignment policy. */
 function scannedLiterals(text: string): string[] {
   const seen: string[] = [];
-  assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), (_, literal) => { seen.push(literal); return false; }), false);
+  assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), (_, literal) => {
+    seen.push(literal);
+    return isCompletePlaceholder(literal.trim()) ? 'placeholder' : false;
+  }), false);
   return seen;
 }
 
@@ -122,6 +125,32 @@ test('continued quoted wrappers reach policy in their decoded spelling', () => {
   }
 });
 
+test('closed quoted escapes reach policy at the decoded length', () => {
+  for (const [prefix, close] of [['pwd={pwd:', '}'], ['pwd={"pwd":', '}'], ['api key=', '']]) {
+    const render = (value: string) => prefix + '"' + value + '"' + close;
+    for (const [wire, decoded] of [['abcdef\\n', 'abcdef\n'], ['abcdefg\\n', 'abcdefg\n'], ['abcdef\\q', 'abcdef\\q']]) {
+      assert.deepEqual(scannedLiterals(render(wire)), [decoded]);
+    }
+  }
+  // The SDK can independently refuse the bare pwd spelling. Use a memory-only
+  // bare key for the public entry point and keep the equivalent JSON control.
+  for (const input of ['api key="abcdef\\n"', 'pwd={"pwd":"abcdef\\n"}', '{"pwd":{"pwd":"abcdef\\n"}}']) {
+    assert.doesNotThrow(() => privacy(input));
+    assert.throws(() => privacy(input.replace('abcdef', 'abcdefg')), refusal);
+  }
+  assert.throws(() => privacy('api key="abcdef\\q"'), refusal);
+});
+
+test('a closing angle bracket in prose cannot complete a quoted wrapper', () => {
+  for (const quote of ['"', "'"]) {
+    const render = (value: string) => 'pwd: {value: ' + quote + value + quote + ', flag: true} >';
+    const short = render('<a');
+    assert.doesNotThrow(() => privacy(short));
+    assert.deepEqual(scannedLiterals(short), ['<a']);
+    assert.throws(() => privacy(render('<12345678>')), refusal);
+  }
+});
+
 test('only whole quoted placeholders stay out of the joined literal', () => {
   for (const marker of ['<redacted>', '<secret-manager-reference>', '[scrubbed]']) {
     const quoted = JSON.stringify(marker);
@@ -131,6 +160,35 @@ test('only whole quoted placeholders stay out of the joined literal', () => {
     assert.deepEqual(scannedLiterals(text), [marker, 'a']);
     assert.throws(() => privacy('pwd=' + JSON.stringify(marker + 'a')), refusal);
     assert.throws(() => privacy('pwd="abcd"' + quoted + '"efgh"'), refusal);
+  }
+});
+
+test('normalized placeholder exemptions also apply to quoted literal joins', () => {
+  for (const marker of ['＜ｒｅｄａｃｔｅｄ＞', '［ｓｃｒｕｂｂｅｄ］', '%3Credacted%3E', '<redac\u200bted>']) {
+    const quoted = JSON.stringify(marker);
+    const prefix = "'api key': ";
+    assert.doesNotThrow(() => privacy(prefix + quoted + '"a"'));
+    assert.throws(() => privacy(prefix + JSON.stringify(marker + 'a')), refusal);
+    assert.throws(() => privacy(prefix + '"abcd"' + quoted + '"efgh"'), refusal);
+  }
+  assert.doesNotThrow(() => privacy("'pwd': " + JSON.stringify('<redac\u200bted>') + '"a"'));
+});
+
+test('continued quoted member names inherit or replace the credential name', () => {
+  const continuation = '\\' + '\n';
+  for (const quote of ['"', "'"]) {
+    const key = (prefix: string, suffix: string) => quote + prefix + continuation + suffix + quote;
+    const name = key('long_field', '_name');
+    const nested = key('pass', 'word');
+    assert.doesNotThrow(() => privacy('pwd:{' + name + ':1}'));
+    assert.throws(() => privacy('pwd:{' + name + '}'), refusal);
+    const seen: string[] = [];
+    const text = 'pwd:{' + name + ':1,' + nested + '=2}';
+    assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), (name, value) => {
+      seen.push(name + ':' + value);
+      return false;
+    }), false);
+    assert.deepEqual(seen, ['pwd:1', 'password:2']);
   }
 });
 
@@ -426,6 +484,17 @@ test('compact credential members only inspect their own wire value', () => {
     assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), (_, value) => { seen.push(value); return false; }), false);
   });
   assert.deepEqual(seen, values);
+});
+
+test('compact semicolon assignments only inspect their own wire value', () => {
+  const values = Array.from({ length: 128 }, (_, index) => 'v' + index);
+  for (const key of ['pwd', "'pwd'"]) {
+    const text = values.map(value => key + '=' + value).join(';');
+    assertLinearMatchSpans(text, () => assert.deepEqual(scannedLiterals(text), values));
+  }
+  assert.doesNotThrow(() => privacy('pwd=ab;pwd=cd'));
+  assert.doesNotThrow(() => privacy('pwd:{pwd=abcdefg;pwd=cd}'));
+  assert.throws(() => privacy('pwd="abc;defg"'), refusal);
 });
 
 test('admission and both transfer formats share the fallback verdict in a non-git tracker', async t => {

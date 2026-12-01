@@ -3,6 +3,7 @@ import { estimatePmOutputTokens, tokenizeSimilarityText, jaccardSimilarity, scan
 import type { SecretGuardFinding } from '@unbrained/pm-cli/sdk';
 import { encode } from '@toon-format/toon';
 import { CREDENTIAL_KEY, CREDENTIAL_NAME, isCompletePlaceholder, isCompleteReference, fallbackAssignments, quoteEnds } from './assignment.ts';
+import type { LiteralVerdict } from './assignment.ts';
 import { KINDS } from './types.ts';
 import type { MemoryKind, Packet } from './types.ts';
 
@@ -100,12 +101,13 @@ function credentialViews(value: string): string[] {
   return views;
 }
 /** Apply literal assignment policy after decoding JSON strings, preserving explicit references. */
-function credentialLiteral(name: string, value: string): boolean {
+function credentialLiteral(name: string, value: string): LiteralVerdict {
   const normalized = credentialViews(value).at(-1)!;
   // Only recognizable placeholder shapes are exempt: letter-only words joined by separators.
   // Bracketed digits, symbols or credential material fall through to the full policy below.
   const trimmed = normalized.trim();
-  if (isCompletePlaceholder(trimmed) || isCompleteReference(trimmed)) return false;
+  if (isCompletePlaceholder(trimmed)) return 'placeholder';
+  if (isCompleteReference(trimmed)) return false;
   return value.length >= 8 || normalized.length >= 8 || sharedSecret((name.toLowerCase() === '_authtoken' ? '_authToken' : name) + '=' + normalized);
 }
 /** Inspect quoted scalar keys and bounded JSON string wrappers without copying SDK provider grammars. */
@@ -151,9 +153,9 @@ function assignmentCredential(value: string, depth = 0): boolean {
     while (pending.length > 0) {
       const row = pending.pop()!;
       if (typeof row.value === 'string') {
-        if (row.name !== undefined && credentialLiteral(row.name, row.value) || nested(row.value)) return true;
+        if (row.name !== undefined && credentialLiteral(row.name, row.value) === true || nested(row.value)) return true;
       } else if (typeof row.value === 'number') {
-        if (row.name !== undefined && credentialLiteral(row.name, String(row.value))) return true;
+        if (row.name !== undefined && credentialLiteral(row.name, String(row.value)) === true) return true;
       } else if (Array.isArray(row.value)) {
         for (const child of row.value) pending.push({ name: row.name, value: child });
       } else if (row.value !== null && typeof row.value === 'object') {
