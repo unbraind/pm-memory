@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { estimatePmOutputTokens, tokenizeSimilarityText, jaccardSimilarity, scanMutationSecrets } from '@unbrained/pm-cli/sdk';
 import type { SecretGuardFinding } from '@unbrained/pm-cli/sdk';
 import { encode } from '@toon-format/toon';
+import { CREDENTIAL_KEY, CREDENTIAL_NAME, isCompletePlaceholder, isCompleteReference, fallbackAssignments, quoteEnds } from './assignment.ts';
+import type { LiteralVerdict } from './assignment.ts';
 import { KINDS } from './types.ts';
 import type { MemoryKind, Packet } from './types.ts';
 
@@ -38,10 +40,6 @@ export function slug(value: string): string {
 }
 /** Content-address a new key without leaking the fact into item identifiers. */
 export function digest(value: string): string { return createHash('sha256').update(value).digest('hex'); }
-/** Whole credential names share compound-prefix recognition without matching suffixes of ordinary setting names. */
-const CREDENTIAL_KEY = String.raw`(?<![A-Za-z0-9_])(?<![A-Za-z0-9]-)(?:(?:[A-Za-z0-9]+[_-])*(?:password|passphrase|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?(?:token|key)|auth[_ -]?token|private[_ -]?key|client[_ -]?secret|secret[_ -]?(?:access[_ -]?)?key)|_authToken)(?![A-Za-z0-9_-])`;
-/** Reuse the shared grammar for complete decoded JSON member names. */
-const CREDENTIAL_NAME = new RegExp(String.raw`^${CREDENTIAL_KEY}$`, 'i');
 /** Bound complete-value scanner work; oversized values refuse instead of being partially inspected. */
 function privacySize(value: string, aggregate = false): void {
   if (aggregate) aggregateSize(Buffer.byteLength(value));
@@ -103,38 +101,29 @@ function credentialViews(value: string): string[] {
   return views;
 }
 /** Apply literal assignment policy after decoding JSON strings, preserving explicit references. */
-function credentialLiteral(name: string, value: string): boolean {
+function credentialLiteral(name: string, value: string): LiteralVerdict {
   const normalized = credentialViews(value).at(-1)!;
   // Only recognizable placeholder shapes are exempt: letter-only words joined by separators.
   // Bracketed digits, symbols or credential material fall through to the full policy below.
   const trimmed = normalized.trim();
-  if (trimmed === '[scrubbed]' || COMPLETE_REFERENCE.test(trimmed) || /^<(?:redacted|[A-Za-z]+(?:[ _-][A-Za-z]+)+)>$/i.test(trimmed)) return false;
+  if (isCompletePlaceholder(trimmed)) return 'placeholder';
+  if (isCompleteReference(trimmed)) return false;
   return value.length >= 8 || normalized.length >= 8 || sharedSecret((name.toLowerCase() === '_authtoken' ? '_authToken' : name) + '=' + normalized);
 }
-/** Precompute greedy quote ends in one backwards pass; zero is invalid and negative is unterminated. */
-function quoteEnds(value: string, quote: string): Int32Array {
-  const ends = new Int32Array(value.length + 2); ends[value.length] = -value.length - 1;
-  for (let at = value.length - 1; at >= 0; at--) {
-    const character = value[at];
-    if (character === '\\') ends[at] = at + 1 < value.length && !/[\n\r\u2028\u2029]/.test(value[at + 1]) ? ends[at + 2] : 0;
-    else if (character === quote) ends[at] = quote === "'" && value[at + 1] === quote && ends[at + 2] !== 0 ? ends[at + 2] : at + 1;
-    else ends[at] = ends[at + 1];
-  }
-  return ends;
-}
 /** Inspect quoted scalar keys and bounded JSON string wrappers without copying SDK provider grammars. */
-function quotedAssignmentCredential(value: string, depth = 0): boolean {
-  const signal = new RegExp(String.raw`["']${CREDENTIAL_KEY}\\*["']\s*[=:]`, 'i');
+function assignmentCredential(value: string, depth = 0): boolean {
+  const signal = new RegExp(String.raw`${CREDENTIAL_KEY}(?:\\*["'])?\s*[=:]`, 'i');
   if (!signal.test(value)) return false;
   /** Decode only credential-bearing string copies, within the finite wrapper budget. */
   const nested = (text: string): boolean => {
     if (!signal.test(text)) return false;
     if (depth === 4) throw new MemoryError('privacy', 'Memory normalization limit exceeded', 'Replace repeatedly encoded content with plain text and secret-manager references');
-    return quotedAssignmentCredential(text, depth + 1);
+    return assignmentCredential(text, depth + 1);
   };
   let parsed: unknown; let valid = false;
   const names = new Map<string, string>();
-  const doubleEnds = quoteEnds(value, '"');
+  const doubleQuotes = quoteEnds(value, '"');
+  const { ends: doubleEnds } = doubleQuotes;
   try {
     // Give every JSON member a unique inspection key so duplicate assignments,
     // including object/array values, survive parsing with their original context.
@@ -164,41 +153,23 @@ function quotedAssignmentCredential(value: string, depth = 0): boolean {
     while (pending.length > 0) {
       const row = pending.pop()!;
       if (typeof row.value === 'string') {
-        if (row.name !== undefined && credentialLiteral(row.name, row.value) || nested(row.value)) return true;
+        if (row.name !== undefined && credentialLiteral(row.name, row.value) === true || nested(row.value)) return true;
       } else if (typeof row.value === 'number') {
-        if (row.name !== undefined && credentialLiteral(row.name, String(row.value))) return true;
+        if (row.name !== undefined && credentialLiteral(row.name, String(row.value)) === true) return true;
       } else if (Array.isArray(row.value)) {
         for (const child of row.value) pending.push({ name: row.name, value: child });
       } else if (row.value !== null && typeof row.value === 'object') {
         for (const [key, child] of Object.entries(row.value)) {
           const name = names.get(key)!;
+          if (nested(name)) return true;
           pending.push({ name: CREDENTIAL_NAME.test(name) ? name : row.name, value: child });
         }
       }
     }
     return false;
   }
-  const singleEnds = quoteEnds(value, "'");
-  const assignments = new RegExp(String.raw`(["'])(${CREDENTIAL_KEY})\1\s*[=:]\s*`, 'gi');
-  const unquoted = /[^\s"'`<>]+/y;
-  for (let match; (match = assignments.exec(value)) !== null;) {
-    const start = match.index + match[0].length;
-    let end: number;
-    if (value[start] === '"' || value[start] === "'") {
-      end = (value[start] === '"' ? doubleEnds : singleEnds)[start + 1];
-      if (end === 0) continue;
-      if (end < 0) end = value.length;
-    } else {
-      unquoted.lastIndex = start; const found = unquoted.exec(value);
-      if (found === null) continue;
-      end = unquoted.lastIndex;
-    }
-    assignments.lastIndex = end;
-    let literal = value.slice(start, end);
-    if (literal.startsWith('"')) { try { literal = JSON.parse(literal) as string; } catch { literal = literal.slice(1, literal.endsWith('"') ? -1 : undefined); } }
-    else if (literal.startsWith("'")) literal = literal.slice(1, literal.endsWith("'") ? -1 : undefined).replace(/''/g, "'");
-    if (credentialLiteral(match[2], literal)) return true;
-  }
+  if (fallbackAssignments(value, doubleQuotes, credentialLiteral)) return true;
+  if (!value.includes('\\')) return false;
   // Inspect each adjacent unescaped quote pair, including a previous closing quote
   // as the next opening quote. Each span is scanned once, even after stray prose quotes.
   const remainder: string[] = []; let kept = 0;
@@ -220,128 +191,12 @@ function quotedAssignmentCredential(value: string, depth = 0): boolean {
   }
   return false;
 }
-/** The full local reference spelling, including the existing optional explanatory annotation. */
-const REFERENCE_VALUE = String.raw`\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)(?:\([A-Za-z]+(?: [A-Za-z,.'-]+)+\))?`;
-/** Classify an entire local reference value, never a scanned prefix. */
-const COMPLETE_REFERENCE = new RegExp(String.raw`^${REFERENCE_VALUE}$`);
-/**
- * Inspect the scalars, `<…>` wrappers and quoted segments that directly follow a reference suffix.
- * @returns The position after the last adjacent segment, or -1 when one of them is a credential literal.
- */
-function adjacentCredential(value: string, name: string, start: number, boundaries: Map<string, Int32Array>, seed = ''): number {
-  const scalar = /[^\s"'`<>;,)}\]]+/y;
-  const reference = /\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)/y;
-  const assignment = new RegExp(String.raw`(?:${CREDENTIAL_KEY})\s*[=:]`, 'iy');
-  // Literal pieces split across adjacent segments form one value, so their combined text meets the same threshold.
-  // The caller seeds the run with a literal it has already read, such as the first quoted segment.
-  let combined = seed;
-  const finish = (end: number): number => combined !== '' && credentialLiteral(name, combined) ? -1 : end;
-  let position = start;
-  while (position < value.length) {
-    // Another credential assignment starts a new value: end this run and leave it to the outer cursor.
-    assignment.lastIndex = position;
-    if (assignment.test(value)) break;
-    // A complete reference is never a literal; consume it whole so its continuation is inspected on its own.
-    reference.lastIndex = position;
-    const named = reference.exec(value);
-    if (named !== null) { position += named[0].length; continue; }
-    scalar.lastIndex = position;
-    const adjacent = scalar.exec(value);
-    if (adjacent !== null) {
-      if (credentialLiteral(name, adjacent[0])) return -1;
-      combined += adjacent[0];
-      position += adjacent[0].length;
-      continue;
-    }
-    const next = value[position];
-    if (next === '<') {
-      // A bracket-wrapped literal is checked like the standalone wrapper form, including its brackets; wrappers stay self-contained.
-      const close = value.indexOf('>', position + 1);
-      if (credentialLiteral(name, value.slice(position, close < 0 ? value.length : close + 1))) return -1;
-      if (close < 0) return finish(value.length);
-      position = close + 1;
-      continue;
-    }
-    if (next !== '"' && next !== "'") break;
-    if (!boundaries.has(next)) boundaries.set(next, quoteEnds(value, next));
-    const segmentEnd = boundaries.get(next)![position + 1];
-    const segment = value.slice(position + 1, segmentEnd > 0 ? segmentEnd - 1 : value.length);
-    if (credentialLiteral(name, segment)) return -1;
-    if (!COMPLETE_REFERENCE.test(segment)) combined += segment;
-    if (!(segmentEnd > position)) return finish(value.length);
-    position = segmentEnd;
-  }
-  return finish(position);
-}
-/** Retain the existing refusal of unknown parenthesized continuations using complete source matches. */
-function referenceSuffixCredential(value: string): boolean {
-  const references = new RegExp(String.raw`(${CREDENTIAL_KEY})\s*[=:]\s*((?:\\*["'])?)(\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*))`, 'gi');
-  const explanation = /\([A-Za-z]+(?: [A-Za-z,.'-]+)+\)/y;
-  const boundaries = new Map<string, Int32Array>();
-  let serialized: boolean | undefined;
-  for (let match; (match = references.exec(value)) !== null;) {
-    let end = match.index + match[0].length;
-    const start = end - match[3].length;
-    if (value[end] === '(') {
-      explanation.lastIndex = end;
-      const annotation = explanation.exec(value);
-      if (annotation === null || annotation[0].length > 200) return true;
-      end += annotation[0].length;
-      const following = value[end];
-      if (following !== undefined && !/[\s"'`;,)}\]]/.test(following)) return true;
-    }
-    let closed = match[2] !== '' && value.startsWith(match[2], end);
-    if (closed) end += match[2].length;
-    else if (match[2] !== '') {
-      const closing = value.indexOf(match[2], end);
-      if (credentialLiteral(match[1], value.slice(start, closing < 0 ? value.length : closing))) return true;
-      if (closing >= 0) { end = closing + match[2].length; closed = true; }
-    }
-    const beforeEscapes = end;
-    while (value[end] === '\\') end++;
-    const quote = value[end];
-    if (quote !== '"' && quote !== "'") {
-      // An unquoted or closed-quote reference is followed directly by its suffix; inspect every adjacent segment.
-      // Every unquoted or closed-quote reference is followed by its adjacent run, bare continuations included.
-      const after = adjacentCredential(value, match[1], end, boundaries);
-      if (after < 0) return true;
-      // Segments already inspected are never rescanned by later matches, which keeps the scan linear.
-      references.lastIndex = Math.max(references.lastIndex, after);
-      continue;
-    }
-    // A serialized field terminator carries no adjacent literal.
-    let terminator = end + 1;
-    while (terminator < value.length && /\s/.test(value[terminator])) terminator++;
-    if (end === beforeEscapes && (terminator === value.length || ',}:]'.includes(value[terminator]))) {
-      if (serialized === undefined) { try { JSON.parse(value); serialized = true; } catch { serialized = false; } }
-      if (serialized) continue;
-    }
-    if (!boundaries.has(quote)) boundaries.set(quote, quoteEnds(value, quote));
-    const closing = boundaries.get(quote)![end + 1];
-    const literal = value.slice(end + 1, closing > 0 ? closing - 1 : value.length);
-    if (credentialLiteral(match[1], literal)) return true;
-    // Scalars, wrapped and quoted segments adjacent to the closing quote continue the same assigned value.
-    const position = adjacentCredential(value, match[1], closing > 0 ? closing : value.length, boundaries, COMPLETE_REFERENCE.test(literal) ? '' : literal);
-    if (position < 0) return true;
-    references.lastIndex = position;
-  }
-  return false;
-}
 /** Stronger memory policy: shorter/legacy keys, generic literal assignments, auth headers, URL passwords and short JWT signatures. */
 function supplementalCredential(value: string): boolean {
   const legacy = /\b(?:sk|pk|rk)-(?:proj-)?[a-z0-9_-]{16,}|\b(?:gh[pousr]_[a-z0-9]{16,19}|github_pat_[a-z0-9_]{16,19})\b|\bauthorization\s*:\s*(?:bearer|basic)\s+\S+/i;
   // Shared findings already returned above; this fallback retains mixed-case and long markers.
   const privateKey = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i.test(value);
-  if (referenceSuffixCredential(value)) return true;
-  for (const [, name, separator, assigned] of value.matchAll(new RegExp(String.raw`(${CREDENTIAL_KEY})\s*(=|:)\s*["']?(${REFERENCE_VALUE}(?=$|[\s"'\x60;,)}\]])|[^\s"'\x60<>]{8,})`, 'gi'))) {
-    if (assigned === '[scrubbed]' || COMPLETE_REFERENCE.test(assigned)) continue;
-    if (!(name.toLowerCase() === 'token' && separator === ':' && /^[a-z]{8,19}[.,;:]?$/.test(assigned)) && credentialLiteral(name, assigned)) return true;
-  }
-  // Bracket wrappers keep their full interior, including quotes. A quote is surrounding syntax, never a reason to stop before the closing bracket, and a quoted key uses the same wrapper.
-  for (const [, name, , wrapped] of value.matchAll(new RegExp(String.raw`(${CREDENTIAL_KEY})["']?\s*(=|:)\s*["']?<([^<>]*)>["']?`, 'gi'))) {
-    if (credentialLiteral(name, '<' + wrapped + '>')) return true;
-  }
-  return quotedAssignmentCredential(value) || legacy.test(value) || privateKey || credentialJwt(value) || credentialUrl(value);
+  return assignmentCredential(value) || legacy.test(value) || privateKey || credentialJwt(value) || credentialUrl(value);
 }
 /** Scan complete JWT segments linearly while retaining the stronger eight-character signature floor. */
 function credentialJwt(value: string): boolean {
