@@ -132,8 +132,10 @@ test('closed quoted escapes reach policy at the decoded length', () => {
       assert.deepEqual(scannedLiterals(render(wire)), [decoded]);
     }
   }
-  // The SDK can independently refuse the bare pwd spelling. Use a memory-only
-  // bare key for the public entry point and keep the equivalent JSON control.
+  // Public cases cover a memory-only bare key, a quoted inner member under
+  // bare outer pwd, and JSON. The SDK also checks the scalar's wire spelling
+  // when the inner pwd member is bare.
+  assert.throws(() => privacy('pwd={pwd:"abcdef\\n"}'), refusal);
   for (const input of ['api key="abcdef\\n"', 'pwd={"pwd":"abcdef\\n"}', '{"pwd":{"pwd":"abcdef\\n"}}']) {
     assert.doesNotThrow(() => privacy(input));
     assert.throws(() => privacy(input.replace('abcdef', 'abcdefg')), refusal);
