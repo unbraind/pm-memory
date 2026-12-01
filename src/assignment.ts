@@ -51,8 +51,7 @@ const NUMBER_BOUNDARY = /[\s;,)}\]\x60]/;
 // punctuation a failed member match then costs O(1) before the cursor advances.
 const MEMBER = /[^\s'"\x60<>$;,(){}[\]:=]+/y;
 const WRAPPER = /<[^<>]*>?/y;
-/** A reference glued to literal characters is not standalone; its whole spelling counts as literal. */
-const GLUED_REFERENCE = /\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)/y;
+const MAX_CONTAINER_FRAMES = 256;
 
 /** Read a single token at the cursor without searching the rest of the input for another start. */
 function token(pattern: RegExp, text: string, at: number): string {
@@ -197,7 +196,7 @@ export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refu
     return raw.length >= 8 && !(prose && ACCOUNTING_WORD.test(raw)) && policy(name, raw);
   };
 
-  /** Join adjacent literal pieces; references and placeholders do not contribute literal characters. */
+  /** Join adjacent literal pieces, including reference spellings glued to preceding bare text. */
   const scalar = (name: string, start: number, prose: boolean, quotedKey: boolean): number => {
     let at = start;
     const pieces: string[] = [];
@@ -217,15 +216,13 @@ export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refu
         continue;
       }
       if (ch === '$') {
-        if (glued) {
-          const found = token(GLUED_REFERENCE, text, at) || '$';
-          pieces.push(found);
-          at += found.length;
-          continue;
-        }
         const end = referenceEnd(text, at);
         if (end < 0) return -1;
-        if (end > at) { at = end; glued = false; continue; }
+        if (end > at) {
+          if (glued) pieces.push(text.slice(at, end));
+          at = end;
+          continue;
+        }
       }
       if (ch === '<' || text.startsWith('[scrubbed]', at)) {
         const close = ch === '<' ? text.indexOf('>', at + 1) : at + '[scrubbed]'.length - 1;
@@ -284,6 +281,7 @@ export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refu
       const ch = text[at];
       const frame = frames.at(-1)!;
       if (opensContainer(text, at)) {
+        if (frames.length >= MAX_CONTAINER_FRAMES) return -1;
         frames.push({ close: ch === '{' ? '}' : ']', name });
         member = true; quotedMember = undefined; at++; continue;
       }

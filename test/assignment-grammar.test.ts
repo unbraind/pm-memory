@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, writeFile } from 'node:fs/promises';
+import { access, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { exportDir, get, importDir, observe, remember, renew } from '../index.ts';
@@ -250,6 +250,31 @@ test('credential members recognize bare structural keywords before checking lite
   }
 });
 
+test('unterminated assignment containers stay within a fixed frame budget', () => {
+  const budget = 256;
+  const text = 'pwd=' + '[{'.repeat(50_000);
+  const quotes = quoteEnds(text, '"');
+  // Only the container stack grows during this delimiter-only scan. Stop at
+  // the first excess push so a regressed scanner cannot exhaust the runner.
+  const push = Array.prototype.push;
+  let peak = 0;
+  Array.prototype.push = function <T>(this: T[], ...items: T[]): number {
+    peak = Math.max(peak, this.length + items.length);
+    if (peak > budget) throw new RangeError('Container frame budget exceeded at ' + peak);
+    return push.apply(this, items);
+  };
+  let refused: boolean;
+  try { refused = fallbackAssignments(text, quotes, () => false); }
+  finally { Array.prototype.push = push; }
+  assert.ok(refused);
+  assert.ok(peak <= budget);
+
+  const balanced = (depth: number) => 'pwd=' + '['.repeat(depth) + '0' + ']'.repeat(depth);
+  assert.doesNotThrow(() => privacy(balanced(budget)));
+  assert.throws(() => privacy(balanced(budget + 1)), refusal);
+  assert.doesNotThrow(() => privacy('pwd=[' + '[0],'.repeat(budget + 1) + '0]'));
+});
+
 test('a bare reference glued to literal characters counts as one literal', () => {
   const glue = '{pwd: {value: Pa55w0r$d1234}}';
   let seen = '';
@@ -274,6 +299,47 @@ test('identical repeated scalars answer the literal policy once per scan', () =>
     return value === 'abcdefgh';
   }));
   assert.equal(calls, 2, 'one policy answer per distinct scalar value in a scan');
+});
+
+test('glued references validate the annotation and retain its closing delimiter', () => {
+  for (const ref of ['$Y', '${Y}']) {
+    const annotated = ref + '(a b)';
+    assert.deepEqual(scannedLiterals('pwd=[x' + annotated + ',z]'), ['x' + annotated, 'z']);
+    assert.deepEqual(scannedLiterals('pwd=[' + annotated + ',z]'), ['z']);
+    for (const tail of ['(1)', '(a b', '(a b)x', '(a ' + 'b'.repeat(197) + ')']) {
+      const text = 'pwd=[x' + ref + tail + ']';
+      assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), () => false), true, tail);
+    }
+  }
+  assert.throws(() => privacy('pwd=x$Y(1)'), refusal);
+  assert.doesNotThrow(() => privacy('pwd=x$Y'));
+});
+
+test('both privacy guides disclose the pinned SDK container gap and its trackers', async () => {
+  for (const file of ['README.md', 'docs/sdk-adoption.md']) {
+    const guide = await readFile(new URL('../' + file, import.meta.url), 'utf8');
+    const disclosure = guide.split('\n\n').find(paragraph =>
+      paragraph.includes('https://github.com/unbraind/pm-cli/issues/1802') &&
+      paragraph.includes('https://github.com/unbraind/pm-memory/issues/58'));
+    assert.ok(disclosure, file + ' must link the upstream fix and package adoption tracker');
+    assert.match(disclosure, /SDK.*misses numeric descendants under password keys/i);
+    assert.match(disclosure, /(?:nested|nesting).*prose/i);
+    assert.match(disclosure, /(?:literal fragments.*references|references.*literal fragments)/i);
+  }
+  assert.throws(() => privacy("Config: {'pwd': {value: 123456789}}"), refusal);
+  assert.throws(() => privacy('pwd=${X}"abcdefgh"'), refusal);
+});
+
+test('the SDK guide examples distinguish standalone and glued reference spellings', async () => {
+  const guide = await readFile(new URL('../docs/sdk-adoption.md', import.meta.url), 'utf8');
+  assert.ok(/standalone environment reference[^.\n]*contributes no literal characters/i.test(guide), 'Qualify the standalone exemption');
+  assert.ok(/preceding bare character[^.\n]*reference spelling count as literal/i.test(guide), 'Disclose the glued reference spelling');
+  for (const [assignment, literals] of [
+    ['pwd=$SOURCE', []], ['pwd=x$SOURCE', ['x$SOURCE']], ['pwd="${X}ab"', ['ab']],
+  ] as const) {
+    assert.ok(guide.includes('`' + assignment + '`'), 'Missing reference example ' + assignment);
+    assert.deepEqual(scannedLiterals(assignment), literals, assignment);
+  }
 });
 
 test('complete references, placeholders, short values, sibling fields and prose stay public', () => {
