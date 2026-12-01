@@ -111,6 +111,11 @@ export function isCompleteReference(text: string): boolean {
   return text.startsWith('$') && referenceEnd(text, 0) === text.length;
 }
 
+/** Recognize a whole scrubbed marker or letter-only placeholder. */
+export function isCompletePlaceholder(text: string): boolean {
+  return text === '[scrubbed]' || /^<(?:redacted|[A-Za-z]+(?:[ _-][A-Za-z]+)+)>$/i.test(text);
+}
+
 /** Decode the content of a quoted token, preserving invalid escapes verbatim. */
 function decodeQuoted(raw: string, quote: string, closed: boolean): string {
   if (quote === "'") return raw.replace(/''/g, "'");
@@ -232,11 +237,11 @@ export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refu
       }
       let piece: string;
       if (ch === '"' || ch === "'") {
-        const wrapper = token(WRAPPER, text, at + 1);
-        if (wrapper.endsWith('>') && policy(name, wrapper)) return -1;
-        const refEnd = referenceEnd(text, at + 1);
+        const contentStart = at + 1;
+        const refEnd = referenceEnd(text, contentStart);
         const spans = quoteSpans(at);
-        const end = !quotedKey && refEnd > at + 1 && text[refEnd] === ch ? refEnd + 1 : spans.ends[at + 1];
+        const end = !quotedKey && refEnd > contentStart && text[refEnd] === ch ? refEnd + 1 : spans.ends[contentStart];
+        const continued = spans.continued[contentStart] === 1;
         const first = at === start;
         if (end === 0) {
           ({ piece, end: at } = continuedQuote(text, at, ch, spans));
@@ -244,6 +249,9 @@ export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refu
           piece = quoted(at, end);
           at = end > 0 ? end : text.length;
         }
+        const wrapper = continued ? token(WRAPPER, piece, 0) : token(WRAPPER, text, contentStart);
+        if (wrapper.endsWith('>') && policy(name, wrapper)) return -1;
+        const placeholder = isCompletePlaceholder(piece.trim());
         if (prose && first && ACCOUNTING_WORD.test(piece)) proseWord = piece;
         const ref = referenceEnd(piece, 0);
         if (ref < 0) return -1;
@@ -251,6 +259,7 @@ export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refu
         if (ref > 0 && !token(EMBEDDED_REFERENCE, piece, ref)) piece = piece.trimEnd().length === ref ? '' : piece.slice(ref);
         if (piece !== proseWord && policy(name, piece)) return -1;
         glued = false;
+        if (placeholder) continue;
       } else {
         piece = token(PIECE, text, at) || (ch === '$' ? '$' : '');
         if (!piece) break;
@@ -332,10 +341,14 @@ export function fallbackAssignments(text: string, doubleQuotes: QuoteSpans, refu
     if (opensContainer(text, start)) {
       end = container(name, start);
     } else {
-      if (wireScalar(name, start, Boolean(keyQuote), prose)) return true;
       const number = numericToken(text, start);
-      if (number && policy(name, String(Number(number)))) return true;
-      end = scalar(name, start, prose, Boolean(keyQuote));
+      if (number) {
+        if (policy(name, String(Number(number)))) return true;
+        end = start + number.length;
+      } else {
+        if (wireScalar(name, start, Boolean(keyQuote), prose)) return true;
+        end = scalar(name, start, prose, Boolean(keyQuote));
+      }
     }
     if (end < 0) return true;
     declarations.lastIndex = end;

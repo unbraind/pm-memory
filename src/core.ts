@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { estimatePmOutputTokens, tokenizeSimilarityText, jaccardSimilarity, scanMutationSecrets } from '@unbrained/pm-cli/sdk';
 import type { SecretGuardFinding } from '@unbrained/pm-cli/sdk';
 import { encode } from '@toon-format/toon';
-import { CREDENTIAL_KEY, CREDENTIAL_NAME, isCompleteReference, fallbackAssignments, quoteEnds } from './assignment.ts';
+import { CREDENTIAL_KEY, CREDENTIAL_NAME, isCompletePlaceholder, isCompleteReference, fallbackAssignments, quoteEnds } from './assignment.ts';
 import { KINDS } from './types.ts';
 import type { MemoryKind, Packet } from './types.ts';
 
@@ -105,7 +105,7 @@ function credentialLiteral(name: string, value: string): boolean {
   // Only recognizable placeholder shapes are exempt: letter-only words joined by separators.
   // Bracketed digits, symbols or credential material fall through to the full policy below.
   const trimmed = normalized.trim();
-  if (trimmed === '[scrubbed]' || isCompleteReference(trimmed) || /^<(?:redacted|[A-Za-z]+(?:[ _-][A-Za-z]+)+)>$/i.test(trimmed)) return false;
+  if (isCompletePlaceholder(trimmed) || isCompleteReference(trimmed)) return false;
   return value.length >= 8 || normalized.length >= 8 || sharedSecret((name.toLowerCase() === '_authtoken' ? '_authToken' : name) + '=' + normalized);
 }
 /** Inspect quoted scalar keys and bounded JSON string wrappers without copying SDK provider grammars. */

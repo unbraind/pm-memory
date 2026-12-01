@@ -11,6 +11,13 @@ const refusal = { code: 'privacy', message: 'Credential-shaped memory refused' }
 const reference = '${X}';
 const placeholder = '<secret-manager-reference>';
 
+/** Record each literal offered to an accepting assignment policy. */
+function scannedLiterals(text: string): string[] {
+  const seen: string[] = [];
+  assert.equal(fallbackAssignments(text, quoteEnds(text, '"'), (_, literal) => { seen.push(literal); return false; }), false);
+  return seen;
+}
+
 /** Exercise each semantic value as structured JSON, free text, and text carried in a JSON member. */
 const descendants = [
   { label: 'numeric member', json: { password: { value: 123456789 } }, text: "{'password': {'value': 123456789}}" },
@@ -103,6 +110,30 @@ test('wire policy checks decoded continuations for unquoted keys', () => {
   }
 });
 
+test('continued quoted wrappers reach policy in their decoded spelling', () => {
+  const continuation = '\\' + '\n';
+  for (const quote of ['"', "'"]) {
+    const allowed = 'pwd=' + quote + '<redac' + continuation + 'ted>' + quote;
+    const refused = 'pwd=' + quote + '<1234' + continuation + '5678>' + quote;
+    assert.doesNotThrow(() => privacy(allowed));
+    assert.throws(() => privacy(refused), refusal);
+    const withTail = refused.slice(0, -1) + 'ok' + quote;
+    assert.ok(fallbackAssignments(withTail, quoteEnds(withTail, '"'), (_, literal) => literal === '<12345678>'));
+  }
+});
+
+test('only whole quoted placeholders stay out of the joined literal', () => {
+  for (const marker of ['<redacted>', '<secret-manager-reference>', '[scrubbed]']) {
+    const quoted = JSON.stringify(marker);
+    const text = 'pwd=' + quoted + '"a"';
+    assert.doesNotThrow(() => privacy('pwd=' + marker + '"a"'));
+    assert.doesNotThrow(() => privacy(text));
+    assert.deepEqual(scannedLiterals(text), [marker, 'a']);
+    assert.throws(() => privacy('pwd=' + JSON.stringify(marker + 'a')), refusal);
+    assert.throws(() => privacy('pwd="abcd"' + quoted + '"efgh"'), refusal);
+  }
+});
+
 test('quoted reference names contribute no characters to the joined literal', () => {
   for (const key of ["'pwd': ", 'pwd=']) {
     for (const name of ['X', 'LONG_REFERENCE']) {
@@ -141,6 +172,17 @@ test('standalone numeric descendants use only the canonical decimal value', () =
     const seen: string[] = [];
     fallbackAssignments(text, quoteEnds(text, '"'), (_, literal) => { seen.push(literal); return false; });
     assert.deepEqual(seen, [expected], value);
+  }
+});
+
+test('standalone root numbers go only to canonical policy', () => {
+  for (const prefix of ['pwd=', "'pwd': "]) {
+    const text = prefix + '1.0000000000';
+    assert.doesNotThrow(() => privacy(text));
+    assert.deepEqual(scannedLiterals(text), ['1']);
+    assert.throws(() => privacy(prefix + '1e8'), refusal);
+    assert.throws(() => privacy(text + '"a"'), refusal);
+    assert.throws(() => privacy(text + '; pwd=abcdefgh'), refusal);
   }
 });
 
