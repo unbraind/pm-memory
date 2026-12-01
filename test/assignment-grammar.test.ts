@@ -316,12 +316,18 @@ test('glued references validate the annotation and retain its closing delimiter'
 });
 
 test('both privacy guides disclose the pinned SDK container gap and its trackers', async () => {
+  const trackers = ['https://github.com/unbraind/pm-cli/issues/1802', 'https://github.com/unbraind/pm-memory/issues/58'];
+  const linksBothTrackers = (paragraph: string) => {
+    const links = new Set(Array.from(paragraph.matchAll(/\]\(([^()\s]+)\)/g), match => match[1]));
+    return trackers.every(target => links.has(target));
+  };
   for (const file of ['README.md', 'docs/sdk-adoption.md']) {
     const guide = await readFile(new URL('../' + file, import.meta.url), 'utf8');
-    const disclosure = guide.split('\n\n').find(paragraph =>
-      paragraph.includes('https://github.com/unbraind/pm-cli/issues/1802') &&
-      paragraph.includes('https://github.com/unbraind/pm-memory/issues/58'));
+    const disclosure = guide.split('\n\n').find(linksBothTrackers);
     assert.ok(disclosure, file + ' must link the upstream fix and package adoption tracker');
+    for (const target of trackers) {
+      assert.equal(linksBothTrackers(disclosure.replace(target + ')', target + '0)')), false, 'Wrong issue accepted for ' + target);
+    }
     assert.match(disclosure, /SDK.*misses numeric descendants under password keys/i);
     assert.match(disclosure, /(?:nested|nesting).*prose/i);
     assert.match(disclosure, /(?:literal fragments.*references|references.*literal fragments)/i);

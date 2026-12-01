@@ -6,9 +6,9 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#66","github_author:unbraind"
 created_at: "2026-11-13T01:35:25Z"
-updated_at: "2026-12-01T02:52:15.875Z"
+updated_at: "2026-12-01T02:59:41.817Z"
 author: pm-github
-comments[34]{created_at,author,text}:
+comments[37]{created_at,author,text}:
   "2026-11-30T20:38:39.161Z",codex-agent,"Baseline 1184e07 refuses the JSON numeric descendant and admits its single-quoted and bare-key equivalents. The pinned SDK already refuses the reported password-key split spelling, while the memory-only alias still admits the split. Complete references remain admitted. Consolidating assignment inspection at the shared admission and export boundary."
   "2026-11-30T20:38:41.423Z",codex-agent,"Public SDK numeric classification also reproduces in the latest release. Filed unbraind/pm-cli#1802, linked by pm-memory-00st. All package admission, evidence, transfer and aggregate checks share the memory privacy boundary. Preserving the frozen 2,318-input prior verdict digest."
   "2026-11-30T20:38:44.018Z",codex-agent,"Shared corpus now pairs nested numbers, escaped and bare member names, reference suffixes, wrappers and split literals with their JSON representations. Bounds are checked at 100,000 and 500,000 bytes using scalar visits and matched spans. Broad local verification includes direct code and documentation references plus the packed npm and Bun consumers."
@@ -43,6 +43,9 @@ comments[34]{created_at,author,text}:
   "2026-12-01T02:49:59.580Z",codex-sol,"PRRT_kwDOVPw2oc6903Qf: independently reverting the README disclosure and removing the SDK-guide disclosure each failed the documentation regression for that file (1/1 each). Both docs name the pinned SDK numeric-descendant gap and link the upstream fix and package adoption tracker. A direct scan against pinned SDK 2026.11.27 gave zero findings for the synthetic nested numeric value in both JSON and single-quoted text. Local policy tests refuse the nested prose and adjacent-literal examples."
   "2026-12-01T02:52:00.319Z",codex-sol,"PRRT_kwDOVPw2oc6903Qj: removing only the word standalone from the exemption in the SDK guide, with all examples and scanner behavior intact, failed the reference-guide regression with Qualify the standalone exemption (1/1). The test checks the documented standalone, glued, and quoted-suffix examples against actual policy callbacks. All four regressions passed together after restoring the mutations. Disposable reverts used node --test --test-concurrency=1 with the selected test name in test/assignment-grammar.test.ts."
   "2026-12-01T02:52:11.216Z",codex-sol,"Pinned linked command node --test --test-concurrency=1 test/assignment-grammar.test.ts passed 44/44 with zero skips. The four selected tests in test/sdk-review-r8.test.ts and test/reference-suffix.test.ts passed, including the frozen verdict corpus. Both typecheck configurations, lint, docstrings, zero duplication, isolated strict tracker health with required merge drivers and tracker validation passed."
+  "2026-12-01T02:56:22.763Z",codex-sol,"Exact-head CodeQL on fbf0f87 reported alerts 10 and 11 in the new guide regression. The test looked for upstream and package URLs as paragraph substrings. Parse Markdown link destinations and compare them exactly, then verify that a different issue with the same numeric prefix fails the regression."
+  "2026-12-01T02:58:23.765Z",codex-sol,"Read CodeQL threads PRRT_kwDOVPw2oc692Hwx (upstream 1802) and PRRT_kwDOVPw2oc692HxV (package 58) in full. Independent reverts to substring matching for each target failed the guide regression, respectively accepting issue 18020 or issue 580 instead (1/1 each). The restored exact-target check passed. A separate disposable README mutation confirmed old tests passed on each wrong link and the fixed regression rejected each. Both checks use node --test --test-concurrency=1 --test-name-pattern=both.privacy.guides test/assignment-grammar.test.ts."
+  "2026-12-01T02:59:32.590Z",codex-sol,"The final complete-link regression and its wrong-issue controls passed in the pinned linked assignment-grammar run (44/44, zero skips). Typecheck and lint passed on the final test. Exact-head certification follows the push."
 files[4]{path,scope}:
   src/assignment.ts,project
   src/core.ts,project
