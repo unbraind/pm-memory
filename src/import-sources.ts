@@ -41,6 +41,34 @@ function requireUnchanged(before: BigIntStats, after: BigIntStats): void {
   if (!sameIdentity(before, after) || before.ctimeNs !== after.ctimeNs || before.size !== after.size) throw sourceChanged();
 }
 
+/** Resolve a non-symlink entry so later lookups do not traverse caller symlink components. */
+async function physicalEntry(path: string, listed: BigIntStats): Promise<string> {
+  if (listed.isSymbolicLink()) return path;
+  const resolved = await realpath(path);
+  requireUnchanged(listed, await lstat(resolved, { bigint: true }));
+  return resolved;
+}
+
+/** Record caller symlink stamps so replacing a link and restoring its target remains visible. */
+async function symlinkStamps(path: string): Promise<Map<string, BigIntStats>> {
+  const stamps = new Map<string, BigIntStats>();
+  const rootLength = parse(path).root.length;
+  let current = path;
+  while (current.length > rootLength) {
+    const observed = await lstat(current, { bigint: true });
+    if (observed.isSymbolicLink()) stamps.set(current, observed);
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return stamps;
+}
+
+/** Refuse a symlink whose identity or change stamp moved, including a restored retarget. */
+async function verifySymlinks(stamps: ReadonlyMap<string, BigIntStats>): Promise<void> {
+  for (const [link, before] of stamps) requireUnchanged(before, await lstat(link, { bigint: true }));
+}
+
 /** Allocate only the validated length and refuse a zero-length report if a bounded probe sees data. */
 async function readSource(file: FileHandle, opened: BigIntStats, used: number): Promise<Buffer> {
   const bytes = Buffer.alloc(Number(opened.size));
@@ -164,6 +192,15 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
       if (directory === dirname(directory)) break;
     }
 
+    const listed = root === path ? initial : await lstat(root, { bigint: true });
+    if (!listed.isSymbolicLink()) requireUnchanged(initial, listed);
+    // Bind every later name and byte to this physical entry. A caller symlink
+    // that points elsewhere only during a path lookup cannot redirect it.
+    const walkRoot = await physicalEntry(root, listed);
+    const symlinks = await symlinkStamps(root);
+    const container = dirname(walkRoot);
+    const containerStamp = await stat(container, { bigint: true });
+
     /** Recheck caller-side ancestors, including a symlinked temporary parent. */
     async function verifyParents(): Promise<void> {
       for (const [directory, before] of ancestors) {
@@ -172,16 +209,21 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
       if (await realpath(parent) !== canonicalParent) throw sourceChanged();
     }
 
+    /** Recheck the physical parent and caller symlinks around every portable lookup. */
+    async function verifyContainer(): Promise<void> {
+      requireUnchanged(containerStamp, await stat(container, { bigint: true }));
+      await verifySymlinks(symlinks);
+    }
+
     /** Fence each pathname operation with the same portable lineage checks. */
     async function verifyPortable(directory: SourceEntry): Promise<void> {
       await verifyLineage(directory);
       await verifyParents();
+      await verifyContainer();
     }
 
-    const listed = root === path ? initial : await lstat(root, { bigint: true });
-    if (!listed.isSymbolicLink()) requireUnchanged(initial, listed);
     const anchored = listed.isDirectory() && await supportsDirectoryDescriptors();
-    const pending: SourceEntry[] = [{ path: root, relative: '', listed }];
+    const pending: SourceEntry[] = [{ path: walkRoot, relative: '', listed }];
     while (pending.length > 0) {
       const entry = pending.pop()!;
       if (entry.listed.isDirectory()) {
@@ -210,9 +252,11 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
           if (!opened.isFile() || !sameIdentity(entry.listed, opened)) throw sourceChanged();
           aggregateSize(used + Number(opened.size));
           requireUnchanged(entry.listed, opened);
+          if (!anchored) await verifyContainer();
           const portableParent = anchored ? undefined : entry.parent;
           if (portableParent !== undefined) await verifyPortable(portableParent);
           const contents = await readSource(file, opened, used);
+          if (!anchored) await verifyContainer();
           if (portableParent !== undefined) await verifyPortable(portableParent);
           return contents;
         });
@@ -226,6 +270,7 @@ export async function sources(path: string): Promise<{ path: string; bytes: Buff
       requireUnchanged(entry.listed, await lstat(entry.relative === '' ? path : entry.path, { bigint: true }));
     }
     await verifyParents();
+    await verifyContainer();
     return result;
   } catch (error) {
     throw importReadError(error);

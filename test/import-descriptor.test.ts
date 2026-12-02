@@ -43,6 +43,21 @@ async function sameEntryPath(candidate: unknown, selected: string): Promise<bool
     await fs.realpath(dirname(path)) === await fs.realpath(dirname(selected));
 }
 
+/** Build two regular trees and a caller symlink that initially selects the first. */
+async function aliasedTrees(root: string): Promise<{ alias: string; selected: string; treeA: string; treeB: string; note: string; foreign: string }> {
+  const treeA = join(root, 'home', 'source');
+  const treeB = join(root, 'other', 'source');
+  const alias = join(root, 'alias');
+  await mkdir(treeA, { recursive: true });
+  await mkdir(treeB, { recursive: true });
+  const note = join(treeA, 'note.md');
+  const foreign = join(treeB, 'note.md');
+  await writeFile(note, 'Selected public note');
+  await writeFile(foreign, 'Foreign public note');
+  await symlink(dirname(treeA), alias, 'junction');
+  return { alias, selected: join(alias, 'source'), treeA, treeB, note, foreign };
+}
+
 /** Require the stable public category and a diagnostic free of the fixture name. */
 function refusal(code: string, source: string) {
   return (error: unknown): boolean => {
@@ -533,6 +548,210 @@ for (const boundary of ['enumeration', 'file open'] as const) test(`portable tra
     assert.equal(readLeaf, false);
   } finally {
     listed.mock.restore(); opened.mock.restore(); syncBuiltinESMExports();
+  }
+  assert.deepEqual(await snapshot(target.workspace), before);
+});
+
+test('swapping a source for a symlink between validation and read imports no outside bytes', async t => {
+  const target = await tracker(t);
+  const source = join(target.root, 'note.md');
+  const outside = join(target.root, 'outside.md');
+  await writeFile(source, 'Selected public note');
+  await writeFile(outside, 'Outside public bytes');
+  const outsideId = await fs.stat(outside, { bigint: true });
+  const before = await snapshot(target.workspace);
+  const open = fs.open;
+  let swapped = false;
+  let outsideReads = 0;
+  const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+    const matches = await sameEntryPath(args[0], source);
+    if (matches && swapped === false) {
+      swapped = true;
+      assert.equal(Number(args[1]) & constants.O_NOFOLLOW, constants.O_NOFOLLOW | 0);
+      await rename(source, source + '.saved');
+      await symlink(outside, source);
+    }
+    const handle = await open(...args);
+    const opened = await handle.stat({ bigint: true }).catch(() => undefined);
+    if (opened && opened.dev === outsideId.dev && opened.ino === outsideId.ino) {
+      const read = handle.read.bind(handle);
+      t.mock.method(handle, 'read', (...request: [Buffer, number, number, number]) => {
+        outsideReads += 1;
+        return read(...request);
+      });
+    }
+    return handle;
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(importDir(source, { ...target.options, from: 'agents-md' }), refusal('path', source));
+    assert.ok(swapped);
+    assert.equal(outsideReads, 0);
+  } finally { hook.mock.restore(); syncBuiltinESMExports(); }
+  assert.deepEqual(await snapshot(target.workspace), before);
+});
+
+for (const mode of directoryModes) test(`retargeting an ancestor symlink during the walk refuses in ${mode} mode`, async t => {
+  await usesDirectoryDescriptors(t, mode);
+  const target = await tracker(t);
+  const trees = await aliasedTrees(await fs.realpath(target.root));
+  const before = await snapshot(target.workspace);
+  const selectedId = await fs.stat(trees.treeA, { bigint: true });
+  const foreignId = await fs.stat(trees.foreign, { bigint: true });
+  let retargeted = false;
+  let foreignReads = 0;
+  const readdir = fs.readdir;
+  const open = fs.open;
+  const enumerated = t.mock.method(fs, 'readdir', (async (...args: Parameters<typeof readdir>) => {
+    const identity = await fs.stat(args[0], { bigint: true });
+    const selected = retargeted === false && identity.dev === selectedId.dev && identity.ino === selectedId.ino;
+    if (selected) retargeted = true;
+    if (selected) {
+      await fs.unlink(trees.alias);
+      await symlink(dirname(trees.treeB), trees.alias, 'junction');
+    }
+    return readdir(...args);
+  }) as typeof readdir);
+  const opened = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+    const handle = await open(...args);
+    const openedId = await handle.stat({ bigint: true }).catch(() => undefined);
+    if (openedId && openedId.dev === foreignId.dev && openedId.ino === foreignId.ino) {
+      t.mock.method(handle, 'read', () => { foreignReads += 1; return { bytesRead: 0 }; });
+    }
+    return handle;
+  });
+  syncBuiltinESMExports();
+  await assert.rejects(importDir(trees.selected, { ...target.options, from: 'agents-md' }), error => {
+    assert.ok(refusal('path', trees.note)(error));
+    assert.equal(retargeted, true);
+    assert.equal(foreignReads, 0);
+    return true;
+  }).finally(() => { enumerated.mock.restore(); opened.mock.restore(); syncBuiltinESMExports(); });
+  assert.deepEqual(await snapshot(target.workspace), before);
+});
+
+test('portable traversal does not admit bytes through a restored ancestor symlink', async t => {
+  const target = await tracker(t);
+  const trees = await aliasedTrees(await fs.realpath(target.root));
+  withoutDirectoryDescriptors(t);
+  const foreignId = await fs.stat(trees.foreign, { bigint: true });
+  const lookups: string[] = [];
+  let foreignReads = 0;
+  let phase: 'idle' | 'listing' | 'await-open' | 'await-final' | 'done' = 'idle';
+
+  /** Move the caller symlink without changing the physical tree. */
+  async function pointAt(tree: string): Promise<void> {
+    await fs.unlink(trees.alias);
+    await symlink(dirname(tree), trees.alias, 'junction');
+  }
+
+  const callerLeaf = (candidate: unknown): boolean => String(candidate).startsWith(trees.alias + sep) && basename(String(candidate)) === 'note.md';
+  const readdir = fs.readdir;
+  const lstat = fs.lstat;
+  const open = fs.open;
+  const enumerated = t.mock.method(fs, 'readdir', (async (...args: Parameters<typeof readdir>) => {
+    const path = String(args[0]);
+    lookups.push(path);
+    // Hold the other tree across name listing and the child identity capture, then restore
+    // before the ancestor fence. A later open repeats that window around the handle.
+    const startListing = phase === 'idle' && path.startsWith(trees.alias + sep);
+    if (startListing) phase = 'listing';
+    if (startListing) await pointAt(trees.treeB);
+    return readdir(...args);
+  }) as typeof readdir);
+  const listed = t.mock.method(fs, 'lstat', (async (...args: Parameters<typeof lstat>) => {
+    const listingLeaf = phase === 'listing' && callerLeaf(args[0]);
+    const finalLeaf = phase === 'await-final' && callerLeaf(args[0]);
+    if (listingLeaf) phase = 'await-open';
+    if (finalLeaf) phase = 'done';
+    if (finalLeaf) await pointAt(trees.treeB);
+    const observed = await lstat(...args);
+    if (listingLeaf || finalLeaf) await pointAt(trees.treeA);
+    return observed;
+  }) as typeof lstat);
+  const opened = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+    const path = String(args[0]);
+    lookups.push(path);
+    const openingLeaf = phase === 'await-open' && callerLeaf(args[0]);
+    if (openingLeaf) phase = 'await-final';
+    if (openingLeaf) await pointAt(trees.treeB);
+    const handle = await open(...args);
+    if (openingLeaf) await pointAt(trees.treeA);
+    const openedId = await handle.stat({ bigint: true }).catch(() => undefined);
+    if (openedId && openedId.dev === foreignId.dev && openedId.ino === foreignId.ino) {
+      const read = handle.read.bind(handle);
+      t.mock.method(handle, 'read', (...request: [Buffer, number, number, number]) => {
+        foreignReads += 1;
+        return read(...request);
+      });
+    }
+    return handle;
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.equal((await importDir(trees.selected, { ...target.options, from: 'agents-md' })).imported, 1);
+    assert.equal((await get('note', target.options)).body, 'Selected public note');
+  } finally {
+    enumerated.mock.restore(); listed.mock.restore(); opened.mock.restore(); syncBuiltinESMExports();
+  }
+  assert.equal(foreignReads, 0);
+  assert.equal(phase, 'idle');
+  assert.ok(lookups.includes(trees.treeA));
+  assert.ok(lookups.includes(trees.note));
+  assert.ok(!lookups.some(path => path === trees.alias || path.startsWith(trees.alias + sep)));
+});
+
+for (const boundary of ['enumeration', 'leaf open'] as const) test(`portable traversal refuses a restored physical parent at ${boundary}`, async t => {
+  const target = await tracker(t);
+  const trees = await aliasedTrees(await fs.realpath(target.root));
+  const container = dirname(trees.treeA);
+  const before = await snapshot(target.workspace);
+  withoutDirectoryDescriptors(t);
+  let restored = false;
+  let readLeaf = false;
+
+  /** Move the physical parent away and back so its inode returns with a new change stamp. */
+  async function restoreParent(): Promise<void> {
+    const original = await fs.stat(container, { bigint: true });
+    const saved = container + '.saved';
+    await rename(container, saved);
+    await rename(saved, container);
+    let after = await fs.stat(container, { bigint: true });
+    if (after.ctimeNs === original.ctimeNs) {
+      await fs.utimes(container, after.atime, new Date(Number(after.mtimeMs) + 2000));
+      after = await fs.stat(container, { bigint: true });
+    }
+    assert.equal(after.ino, original.ino);
+    assert.notEqual(after.ctimeNs, original.ctimeNs);
+    restored = true;
+  }
+
+  const readdir = fs.readdir;
+  const open = fs.open;
+  const enumerated = t.mock.method(fs, 'readdir', (async (...args: Parameters<typeof readdir>) => {
+    const names = await readdir(...args);
+    if (boundary === 'enumeration' && await sameEntryPath(args[0], trees.treeA)) await restoreParent();
+    return names;
+  }) as typeof readdir);
+  const opened = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+    const handle = await open(...args);
+    if (await sameEntryPath(args[0], trees.note)) {
+      const read = handle.read.bind(handle);
+      t.mock.method(handle, 'read', (...request: [Buffer, number, number, number]) => {
+        readLeaf = true;
+        return read(...request);
+      });
+      if (boundary === 'leaf open') await restoreParent();
+    }
+    return handle;
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(importDir(trees.selected, { ...target.options, from: 'agents-md' }), refusal('path', trees.note));
+    assert.ok(restored);
+    assert.equal(readLeaf, false);
+  } finally {
+    enumerated.mock.restore(); opened.mock.restore(); syncBuiltinESMExports();
   }
   assert.deepEqual(await snapshot(target.workspace), before);
 });

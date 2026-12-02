@@ -136,8 +136,11 @@ before retrying. Where Linux procfs provides descriptor-relative lookups,
 directory listings and child opens use verified parent descriptors. The walk
 closes those handles before visiting descendants, so their number does not grow
 with directory depth. On systems without descriptor paths, directory imports
-verify the observed ancestor identities and change stamps around enumeration and
-before reading each validated file handle. Both modes recheck the selected tree
+resolve the selected entry to its physical path and use that path for enumeration
+and file opens, so a caller symlink cannot redirect a lookup. They recheck symlink
+change stamps and the physical parent around enumeration and before reading each
+validated file handle. A restored symlink retarget or parent rename refuses without
+admitting the other tree. Both modes recheck the selected tree
 before writing and restore policy manifests and bodies together. Portable name
 validation applies to imported regular files, including their relative parent
 segments. An empty directory contributes no import path. If a source

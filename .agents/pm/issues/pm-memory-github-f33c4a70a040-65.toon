@@ -6,8 +6,18 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-12-01T21:14:26.145Z"
+updated_at: "2026-12-02T03:18:04.115Z"
 author: pm-github
+comments[2]{created_at,author,text}:
+  "2026-12-02T02:58:31.684Z",pi-glm,"Review round for PR 116. Unresolved threads: PRRT_kwDOVPw2oc69oSyM, PRRT_kwDOVPw2oc69oSya, PRRT_kwDOVPw2oc69wB4y, and outdated PRRT_kwDOVPw2oc69wB44. Portable lookups will use the resolved physical path and recheck symlink change stamps plus the physical parent, so a restored ancestor symlink cannot admit another tree. Descriptor traversal stays on the Linux procfs path. The item stays open and will be released."
+  "2026-12-02T03:16:37.080Z",pi-glm,"PR 116 review threads.\n\nPRRT_kwDOVPw2oc69wB4y: portable enumeration and opens use the resolved physical entry, and caller symlink change stamps are rechecked around those lookups. A symlink in the operand parent that points at another tree only between fences cannot supply names or bytes. Linux descriptor traversal is unchanged. Revert proof: walking the caller path again and skipping symlink stamp rechecks made the case \"portable traversal does not admit bytes through a restored ancestor symlink\" import Foreign public note instead of Selected public note (1 failed). Restoring the reader passed 34/34 with 0 failures.\n\nPRRT_kwDOVPw2oc69oSyM: the metadata substitution case remains an identity-fence unit test. Acceptance is now a real ancestor symlink retarget during readdir, in both traversal modes. Revert proof: emptying the caller parent recheck, the container and symlink fence, and the final caller-path lstat made both \"retargeting an ancestor symlink during the walk\" cases miss the rejection (2 failed).\n\nPRRT_kwDOVPw2oc69oSya: the new case replaces the source pathname with a symlink to another regular file between validation and read and asserts that file is not read. Revert proof: opening without the no-follow flag failed that case (1 failed).\n\nPRRT_kwDOVPw2oc69wB44 is outdated. Commit 87d3689453d363206138b8873ac16865e8a4031a already gates procfs assertions with the same Linux and procfs probe the reader uses, keeps portable mode enabled, and limits the depth-test descriptor assertion to the selected mode.\n\nRemoving only the physical parent change-stamp comparison made both \"portable traversal refuses a restored physical parent\" cases miss the rejection (2 failed)."
+files[2]{path,scope,note}:
+  src/import-sources.ts,project,Portable import binding and regressions
+  test/import-descriptor.test.ts,project,Portable import binding and regressions
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/import-descriptor.test.ts,project,pi-glm,"2026-12-02T03:15:55.143Z",local_mutation,fix/import-reads-validated-descriptor
+docs[1]{path,scope,note}:
+  docs/sdk-adoption.md,project,Portable traversal contract
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-11-13T00:28:33Z"
