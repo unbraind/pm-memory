@@ -4,7 +4,7 @@ import { isAbsolute, relative, resolve, sep, join, basename, extname, posix } fr
 import { homedir } from 'node:os';
 import { GLOBAL_FLAG_CONTRACTS, PM_CORE_COMMAND_NAMES, resolveSubcommandFlagContractsForCommand, certifyCompleteListResult } from '@unbrained/pm-cli/sdk';
 import { MemoryError, slug } from './core.ts';
-import { assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
+import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
 import type { FilesystemEntry } from './filesystem-entry.ts';
 import { active } from './memory.ts';
 import { metadata, Store } from './store.ts';
@@ -86,12 +86,21 @@ interface Evidence {
   files: string[][];
   /** Root-relative observations from the enumeration that selected the evidence. */
   entries: Map<string, FilesystemEntry>[];
+  /** Directories that can contribute new source evidence outside mutable tracker storage. */
+  sourceDirectories: FilesystemEntry[];
+  /** Files read by this run's text search, including evidence for absence. */
+  searched: FilesystemEntry[];
   /** Batched textual presence; undefined means a bounded search could not finish. */
   matches?: Map<string, boolean | undefined>;
 }
 /** Report unavailable or changed directory evidence without exposing paths. */
 function directoryRefusal(cause?: unknown): MemoryError {
   return new MemoryError('verify', 'Directory evidence changed or could not be read', 'Check source permissions and symlink loops before verification', { cause });
+}
+
+/** Report unavailable or changed source bytes without exposing paths. */
+function sourceRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('verify', 'Source evidence changed or could not be read', 'Check source permissions and symlink loops before verification', { cause });
 }
 
 /** Walk the source tree once, retaining the identities selected by enumeration. */
@@ -122,7 +131,7 @@ async function inventory(root: string, limit: number) {
       }
       await assertEntry(parent, directoryRefusal, true);
     }
-    await assertEntry(anchor, directoryRefusal, true);
+    await assertEntries([...entries.values()].filter(entry => entry.stats.isDirectory()), directoryRefusal);
   } catch (error) {
     if (error instanceof MemoryError) throw error;
     throw directoryRefusal(error);
@@ -157,17 +166,23 @@ export async function evidence(input: string | readonly string[], workspace?: st
   const directories: string[][] = [];
   const sourceFiles: string[][] = [];
   const entries: Evidence['entries'] = [];
+  const sourceDirectories: FilesystemEntry[] = [];
   for (const root of roots) {
     const listed = await inventory(root, 100000);
     files.push(listed.files);
     directories.push(listed.directories);
     entries.push(listed.entries);
     const actualRoot = await realpath(root).catch((cause: unknown) => { throw directoryRefusal(cause); });
-    await assertEntry(listed.entries.get('.')!, directoryRefusal, true);
-    sourceFiles.push(listed.files.filter(path => !trackers.some(tracker => [resolve(root, path), resolve(actualRoot, path)].some(file => file.startsWith(tracker + sep)))));
+    const outsideTracker = (path: string) => !trackers.some(tracker => {
+      const file = resolve(root, path); const actual = resolve(actualRoot, path);
+      return file === tracker || file.startsWith(tracker + sep) || actual === tracker || actual.startsWith(tracker + sep);
+    });
+    sourceFiles.push(listed.files.filter(outsideTracker));
+    for (const [path, entry] of listed.entries) if (entry.stats.isDirectory() && outsideTracker(path)) sourceDirectories.push(entry);
   }
+  await assertEntries(sourceDirectories, directoryRefusal);
   const suffixes = suffixIndex(roots, files.map((paths, index) => [...paths, ...directories[index]]));
-  return { roots, files: sourceFiles.map(paths => paths.filter(path => !path.split('/').includes('.agents') && !/\.(?:md|mdx|mdc)$/i.test(path))), suffixes, entries };
+  return { roots, files: sourceFiles.map(paths => paths.filter(path => !path.split('/').includes('.agents') && !/\.(?:md|mdx|mdc)$/i.test(path))), suffixes, entries, sourceDirectories, searched: [] };
 }
 /** Resolve portable paths by full suffix, retaining basename-only matches as ambiguity. */
 async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
@@ -190,6 +205,7 @@ async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
       const rel = relative(actualRoot, path);
       if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return { ...claim, verdict: 'unknown', reason: 'Symlink escapes the declared root' };
       await assertEntry(expected ?? anchor, refuse);
+      if (expected === undefined) return { ...claim, verdict: 'unknown', reason: 'Path was not in the source inventory' };
       return { ...claim, verdict: 'verified' };
     } catch (error) {
       if (error instanceof MemoryError) throw error;
@@ -208,18 +224,20 @@ async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
 export async function searchClaims(claims: Claim[], source: Evidence, maxBytes = 64 * 1024 * 1024, maxFileBytes = 8 * 1024 * 1024): Promise<void> {
   const needles = [...new Set(claims.filter(claim => claim.type === 'symbol' || claim.type === 'flag').map(claim => claim.type === 'symbol' ? claim.value.slice(0, -2) : claim.value))];
   source.matches = new Map(needles.map(needle => [needle, false]));
+  source.searched.length = 0;
   if (needles.length === 0) return;
   const patterns = needles.map(needle => Buffer.from(needle));
-  const refuse = (cause?: unknown) => new MemoryError('verify', 'Source evidence changed or could not be read', 'Check source permissions and symlink loops before verification', { cause });
   let bytes = 0;
   let complete = true;
   outer: for (const [index, files] of source.files.entries()) for (const file of files) {
     const limit = Math.min(maxBytes - bytes, maxFileBytes);
-    const content = await readBoundFile(source.entries[index].get(file)!, size => {
+    const entry = source.entries[index].get(file)!;
+    const content = await readBoundFile(entry, size => {
       if (size <= limit) return size;
       complete = false;
       return Math.floor(limit / 65536) * 65536;
-    }, refuse);
+    }, sourceRefusal);
+    source.searched.push(entry);
     bytes += content.length;
     for (const [position, pattern] of patterns.entries()) if (content.includes(pattern)) source.matches.set(needles[position], true);
     if (!complete) break outer;
@@ -295,6 +313,8 @@ export async function verify(options: MemoryOptions & { root?: string | readonly
   }
   return store.write(async () => {
     const current = new Map(active(await store.read()).map(item => [item.id, item]));
+    await assertEntries(source.sourceDirectories, directoryRefusal);
+    await assertEntries(source.searched, sourceRefusal);
     const results: { slug: string; verdict: Verdict; claims: ClaimResult[] }[] = [];
     const skipped: string[] = [];
     if (planned.length > 0 && store.hostClient === undefined) await store.register();

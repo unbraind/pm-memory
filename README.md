@@ -331,8 +331,9 @@ Consolidation changes nothing without `--apply`. Applied duplicate merges retain
 
 Import, export comparison and verification read bounded bytes from the same
 regular-file handle they validate. They check the file and observed directory
-identities again before using that evidence. A detected replacement leaves
-imported items, verification verdicts and existing export files intact.
+identities after traversal. Verification rechecks the searched files before writing
+verdicts. A detected replacement leaves imported items, verification verdicts
+and existing export files intact.
 
 Windows does not expose POSIX inode numbers or `O_NOFOLLOW`. pm-memory uses the
 device and file index exposed by Node when available, with creation time as a

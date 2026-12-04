@@ -243,14 +243,42 @@ for (const change of ['remove', 'truncate', 'touch'] as const) {
   });
 }
 
+test('import refuses a late change to a completed subtree', async t => {
+  const { root, options } = await tracker(t);
+  const source = await fixture(root, { 'a/note.md': 'Original note', 'z/other.md': 'Other note' });
+  const before = await snapshot(options.workspace);
+  afterLstat(t, join(source, 'z', 'other.md'), async () => {
+    await writeFile(join(source, 'a', 'late.md'), 'Late note');
+  });
+  await assertImportRefused(source, { ...options, from: 'claude-code' }, before);
+});
+
 test('ordinary import reads bytes through one source handle', async t => {
   const { root, options } = await tracker(t);
   const bytes = 'Ordinary guidance with its final newline.\n';
   const source = await fixture(root, { 'MEMORY.md': '- [Note](note.md)\n', 'note.md': bytes });
   const path = join(source, 'note.md');
   const open = promises.open;
-  const hook = t.mock.method(promises, 'open', open);
+  let bytesRead = 0;
+  const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
+    const handle = await open(...args);
+    if (args[0] === path) {
+      const read = handle.read.bind(handle);
+      t.mock.method(handle, 'read', async (buffer: Buffer, offset: number, length: number, position: number) => {
+        const result = await read(buffer, offset, length, position);
+        bytesRead += result.bytesRead;
+        return result;
+      });
+    }
+    return handle;
+  });
   syncFsMock(t, hook);
+  const ordinaryRead = promises.readFile;
+  const byName = t.mock.method(promises, 'readFile', async (...args: Parameters<typeof ordinaryRead>) => {
+    if (args[0] === path) assert.fail('Source bytes must come from the validated file handle');
+    return ordinaryRead(...args);
+  });
+  syncFsMock(t, byName);
   const lstat = promises.lstat;
   const noFileId = t.mock.method(promises, 'lstat', (async (input, options) => {
     const observed = await lstat(input, options);
@@ -260,6 +288,7 @@ test('ordinary import reads bytes through one source handle', async t => {
   syncFsMock(t, noFileId);
   assert.equal((await importDir(source, { ...options, from: 'claude-code' })).imported, 2);
   assert.equal(hook.mock.calls.filter(call => call.arguments[0] === path).length, 1);
+  assert.equal(bytesRead, Buffer.byteLength(bytes));
   const output = join(root, 'output');
   await exportDir(output, { ...options, to: 'claude-code' });
   assert.equal(await readFile(join(output, 'note.md'), 'utf8'), bytes);

@@ -40,6 +40,11 @@ export async function assertEntry(entry: FilesystemEntry, refuse: Refusal, conte
   }
 }
 
+/** Recheck a full set of observations before using results collected across entries. */
+export async function assertEntries(entries: Iterable<FilesystemEntry>, refuse: Refusal): Promise<void> {
+  for (const entry of entries) await assertEntry(entry, refuse, true);
+}
+
 /** Bracket directory enumeration with identity and membership checks. */
 export async function readDirectory(entry: FilesystemEntry, refuse: Refusal) {
   await assertEntry(entry, refuse, true);

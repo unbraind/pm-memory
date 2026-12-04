@@ -7,7 +7,7 @@ import { constants } from 'node:fs';
 import type { BigIntStats, Stats } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { certifyCompleteListResult, readSettings, resolveAuthorIdentity, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
-import { assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
+import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
 import type { FilesystemEntry } from './filesystem-entry.ts';
 import { digest, MemoryError, privacy, privacyRefusal, aggregateSize, aggregatePrivacy } from './core.ts';
 import { metadata, Store } from './store.ts';
@@ -63,15 +63,22 @@ function importSourceRefusal(cause?: unknown): MemoryError {
   return new MemoryError('path', 'Non-regular or changed import source refused', 'Copy regular memory files to a dedicated import directory', { cause });
 }
 
+/** Retain the initial filesystem observations until the full import inventory has been read. */
+interface ImportInventory {
+  bytes: number;
+  entries: FilesystemEntry[];
+}
+
 /** Read regular source files recursively and verify each directory after its children. */
-async function sources(entry: FilesystemEntry, prefix = '', size = { bytes: 0 }): Promise<{ path: string; bytes: Buffer }[]> {
+async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefix = ''): Promise<{ path: string; bytes: Buffer }[]> {
+  inventory.entries.push(entry);
   if (entry.stats.isFile()) {
     const name = safePath(prefix || basename(entry.path));
     const bytes = await readBoundFile(entry, length => {
-      aggregateSize(size.bytes + length);
+      aggregateSize(inventory.bytes + length);
       return length;
     }, importSourceRefusal);
-    size.bytes += bytes.length;
+    inventory.bytes += bytes.length;
     return [{ path: name, bytes }];
   }
   if (!entry.stats.isDirectory()) throw importSourceRefusal();
@@ -79,7 +86,7 @@ async function sources(entry: FilesystemEntry, prefix = '', size = { bytes: 0 })
   const names = (await readDirectory(entry, importSourceRefusal)).map(child => child.name).sort();
   for (const name of names) {
     const child = await observeEntry(join(entry.path, name), entry).catch((cause: unknown) => { throw importSourceRefusal(cause); });
-    result.push(...await sources(child, prefix ? `${prefix}/${name}` : name, size));
+    result.push(...await sources(child, inventory, prefix ? `${prefix}/${name}` : name));
   }
   await assertEntry(entry, importSourceRefusal, true);
   return result;
@@ -193,7 +200,10 @@ async function importBoundLegacy(input: readonly { path: string; bytes: Buffer }
 export async function importDir(path: string, options: PortableImportOptions): Promise<{ imported: number; updated: number; unchanged: number; unresolved_links: number } | PortableImportResult> {
   harness(options.from);
   if (path === '') throw importSourceRefusal();
-  const input = await sources(await observeEntry(resolve(path)).catch((cause: unknown) => { throw importSourceRefusal(cause); }));
+  const root = await observeEntry(resolve(path)).catch((cause: unknown) => { throw importSourceRefusal(cause); });
+  const inventory: ImportInventory = { bytes: 0, entries: [] };
+  const input = await sources(root, inventory);
+  await assertEntries(inventory.entries, importSourceRefusal);
   if (input.some(file => file.path === POLICY_MANIFEST)) return importPolicy(input, options);
   if (input.some(file => file.path === LEGACY_ORIGINS)) return importBoundLegacy(input, options);
   if (input.some(file => file.bytes.includes('pm-memory-policy:v1'))) throw new MemoryError('validity', 'Portable policy manifest is missing', 'Keep pm-memory-policy.json with every exported body file and import the complete directory');

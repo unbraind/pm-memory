@@ -6,15 +6,17 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-12-04T22:44:55.835Z"
+updated_at: "2026-12-04T22:56:01.073Z"
 author: pm-github
 dependencies[1]{id,kind,created_at,author,source_kind,author_source}:
   pm-memory-github-f33c4a70a040-115,related,"2026-12-04T22:37:42.571Z",codex-sol,"cli:update:dep",detected
-comments[4]{created_at,author,text}:
+comments[6]{created_at,author,text}:
   "2026-12-04T22:30:44.359Z",codex-sol,"Pair with imported item pm-memory-github-f33c4a70a040-115. Both upstream issues were read in full and have no comments. Bind bounded import, both export comparisons, and verification text reads to validated open handles. Revalidate directory identity around enumeration and source reads. Prove refusal and unchanged durable state with deterministic filesystem fixtures."
   "2026-12-04T22:37:46.407Z",codex-sol,Initial baseline failed all seven added checks across transfer and verification. Both named export comparisons now share the bounded reader. A separate SDK-boundary check is tracked in pm-memory-federation-source-binding. The existing c8 advisory remains tracked; the separate minimatch development advisory is in pm-memory-minimatch-audit.
   "2026-12-04T22:44:52.755Z",codex-sol,"The named linked suites passed 38 of 38 and 10 of 10 under pm test with telemetry and Sentry disabled. Replaying only the regression names against origin/main failed all 11 assertions across two runs. Import demonstrated the file and ancestor swaps, bounded growth, truncated read, an open-time disappearance, an in-place timestamp change, and the single-open byte-identical control. Both export comparisons accepted an identical replacement on the baseline. Verification accepted replacement at enumeration and at the handle validation seam on the baseline. The fixed refusals preserve tracker snapshots and existing export files, and remove staging."
   "2026-12-04T22:44:53.836Z",codex-sol,"Typecheck, build, lint, docstrings, duplication and production dependency audit passed. The ordinary source control exercises the file-index fallback by withholding the index from the path observation. Native Windows execution was unavailable. The README documents the metadata and directory-recheck limits. PR 116 separately covers import and remains open."
+  "2026-12-04T22:50:58.853Z",codex-sol,"Sourcery flagged four exact-head gaps on dbbd8b1. Reject positive file claims outside the sampled inventory, recheck source evidence before writing verdicts, recheck completed directory snapshots across the walk, and require the ordinary-file test to observe the descriptor read directly."
+  "2026-12-04T22:55:58.064Z",codex-sol,"Addressed the four exact-head review findings. Import and verification recheck finished subtrees after traversal. Verification keeps unobserved paths unknown and rechecks searched files and source directories before the first verdict write. The ordinary-file control counts actual handle bytes and refuses a separate pathname read. Linked tests passed 42 of 42 and 10 of 10. Replaying the four new regression cases against dbbd8b1 failed all four. Keeping the validation open but substituting a pathname read also failed the ordinary-file control. Typecheck, build, lint, docstrings, duplication and diff checks passed."
 files[9]{path,scope}:
   src/filesystem-entry.ts,project
   src/transfer.ts,project

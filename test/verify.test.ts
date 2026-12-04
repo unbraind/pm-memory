@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import promises, { mkdir, rename, writeFile, symlink, chmod } from 'node:fs/promises';
 import { join, delimiter } from 'node:path';
 import { remember, verify } from '../index.ts';
-import { checkClaim, extractClaims } from '../src/verify.ts';
+import { checkClaim, directoryEvidence, evidence, extractClaims } from '../src/verify.ts';
 import { tracker, snapshot } from './helpers.ts';
 import { MemoryError } from '../src/core.ts';
 import { syncFsMock } from './support/file-observation.ts';
@@ -68,33 +68,42 @@ async function assertEvidenceRefused(options: Parameters<typeof verify>[0], befo
   assert.deepEqual(await snapshot(options.workspace), before);
 }
 
-test('verification refuses file replacement after handle validation without writing a verdict', async t => {
-  const { root, options } = await tracker(t);
-  const path = join(root, 'entry.ts');
-  await writeFile(path, 'export function observedSymbol() {}');
-  await remember('Use `entry.ts` observedSymbol()', { ...options, kind: 'project', slug: 'observed' });
-  const before = await snapshot(options.workspace);
-  const open = promises.open;
-  const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
-    const handle = await open(...args);
-    if (args[0] === path) {
-      const stat = handle.stat.bind(handle);
-      let swapped = false;
-      t.mock.method(handle, 'stat', (async (options: Parameters<typeof stat>[0]) => {
-        const observed = await stat(options);
-        if (!swapped) {
-          swapped = true;
-          await rename(path, join(root, 'detached.ts'));
-          await writeFile(path, 'export function observedSymbol() {}');
-        }
-        return observed;
-      }) as typeof stat);
-    }
-    return handle;
+for (const boundary of ['validation', 'close'] as const) {
+  test(`verification refuses a source changed at handle ${boundary} without writing a verdict`, async t => {
+    const { root, options } = await tracker(t);
+    const path = join(root, 'entry.ts');
+    await writeFile(path, 'export function observedSymbol() {}');
+    await remember('Use observedSymbol()', { ...options, kind: 'project', slug: 'observed' });
+    const before = await snapshot(options.workspace);
+    const open = promises.open;
+    const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
+      const handle = await open(...args);
+      if (args[0] !== path) return handle;
+      if (boundary === 'close') {
+        const close = handle.close.bind(handle);
+        t.mock.method(handle, 'close', async () => {
+          await close();
+          await writeFile(path, 'export function modifiedSymbol() {}');
+        });
+      } else {
+        const stat = handle.stat.bind(handle);
+        let swapped = false;
+        t.mock.method(handle, 'stat', (async (options: Parameters<typeof stat>[0]) => {
+          const observed = await stat(options);
+          if (!swapped) {
+            swapped = true;
+            await rename(path, join(root, 'detached.ts'));
+            await writeFile(path, 'export function observedSymbol() {}');
+          }
+          return observed;
+        }) as typeof stat);
+      }
+      return handle;
+    });
+    syncFsMock(t, hook);
+    await assertEvidenceRefused({ ...options, root }, before);
   });
-  syncFsMock(t, hook);
-  await assertEvidenceRefused({ ...options, root }, before);
-});
+}
 
 test('verification refuses an ancestor replaced at enumeration without writing a verdict', async t => {
   const { root, options } = await tracker(t);
@@ -117,4 +126,30 @@ test('verification refuses an ancestor replaced at enumeration without writing a
   }) as typeof readdir);
   syncFsMock(t, hook);
   await assertEvidenceRefused({ ...options, root }, before);
+});
+
+test('verification keeps paths that appear after inventory unknown', async t => {
+  const { root } = await tracker(t);
+  const observed = await evidence(root);
+  await writeFile(join(root, 'late.ts'), 'Late source file');
+  const claim = await checkClaim({ type: 'file', value: 'late.ts' }, root, false, observed);
+  assert.equal(claim.verdict, 'unknown');
+});
+
+test('verification refuses late additions to a completed subtree', async t => {
+  const { root } = await tracker(t);
+  const subtrees = [join(root, 'first'), join(root, 'second')];
+  for (const subtree of subtrees) await mkdir(subtree);
+  const readdir = promises.readdir;
+  let completed: string | undefined;
+  const hook = t.mock.method(promises, 'readdir', (async (path: Parameters<typeof readdir>[0], options: { withFileTypes: true }) => {
+    if (typeof path === 'string' && subtrees.includes(path)) {
+      const previous = completed;
+      completed = path;
+      if (previous !== undefined) await writeFile(join(previous, 'late.ts'), 'Late source file');
+    }
+    return readdir(path, options);
+  }) as typeof readdir);
+  syncFsMock(t, hook);
+  await assert.rejects(directoryEvidence(root), { constructor: MemoryError, code: 'verify' });
 });
