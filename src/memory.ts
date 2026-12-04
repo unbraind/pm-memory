@@ -15,9 +15,12 @@ export const DUPLICATE_THRESHOLD = 0.82;
 /** Create or update one fact under a process-safe uniqueness lock, preserving native history. */
 export async function remember(fact: string, options: RememberOptions): Promise<{ id: string; slug: string; updated: boolean }> {
   text(fact); kind(options.kind);
-  for (const value of [fact, options.why, options.how, options.slug, options.update, ...(options.tags ?? []), ...(options.links ?? [])]) {
-    if (value !== undefined) privacy(value, options.allowEmail);
+  const { why, how, slug: requestedSlug, update } = options;
+  for (const [field, value] of Object.entries({ body: fact, why, how, slug: requestedSlug, update })) {
+    if (value !== undefined) privacy(value, options.allowEmail, `$.${field}`);
   }
+  options.tags?.forEach((value, index) => privacy(value, options.allowEmail, `$.tags[${index}]`));
+  options.links?.forEach((value, index) => privacy(value, options.allowEmail, `$.links[${index}]`));
   if (options.update !== undefined && options.slug !== undefined && options.update !== options.slug) throw new MemoryError('invalid', 'Conflicting update and slug', 'Supply only the existing --update slug');
   const key = slug(options.update ?? options.slug ?? `memory-${digest(fact).slice(0, 16)}`);
   const store = new Store(options);

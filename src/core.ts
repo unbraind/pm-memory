@@ -7,15 +7,28 @@ import type { LiteralVerdict } from './assignment.ts';
 import { KINDS } from './types.ts';
 import type { MemoryKind, Packet } from './types.ts';
 
+/** Location and rule for a credential refusal, with no user-controlled text. */
+interface CredentialFinding {
+  readonly path: string;
+  readonly rule: string;
+}
+
+interface MemoryErrorOptions extends ErrorOptions {
+  credentialFindings?: readonly CredentialFinding[];
+}
+
 /** Typed refusal with a safe, actionable remedy; offending content is never echoed. */
 export class MemoryError extends Error {
   /** Machine-readable refusal category. */
   readonly code: string;
   /** Safe next action for callers. */
   readonly remedy: string;
+  /** Scanner rule IDs and package-owned paths for credential refusals. */
+  declare readonly credentialFindings?: readonly CredentialFinding[];
   /** Bind a safe diagnostic and an explicit remedy. */
-  constructor(code: string, message: string, remedy: string, options?: ErrorOptions) {
+  constructor(code: string, message: string, remedy: string, options?: MemoryErrorOptions) {
     super(message, options); this.code = code; this.remedy = remedy;
+    if (options?.credentialFindings !== undefined) this.credentialFindings = options.credentialFindings;
   }
 }
 /** Validate nonblank string input without coercing structured data. */
@@ -53,22 +66,29 @@ function privacySize(value: string, aggregate = false): void {
     if (!aggregate && work > 2_000_000) throw new MemoryError('privacy', 'Memory privacy scan size limit exceeded', 'Use at most 1 MiB per inspected value and simplify excessively long dotted or hyphenated identifiers');
   }
 }
-/** Refuse the union of complete SDK credential findings and complete local-policy matches before persistence. */
-export function privacy(value: string, allowEmail = false): void { inspectPrivacy(value, allowEmail, false); }
+/** Refuse SDK credentials and stricter memory-only matches before persistence. */
+export function privacy(value: string, allowEmail = false, path = '$'): void { inspectPrivacy(value, allowEmail, false, path); }
 /** Bound the complete wire inventory independently of each decoded memory value. */
 export function aggregateSize(bytes: number): void {
   if (bytes > 16 * 1024 * 1024) throw new MemoryError('privacy', 'Memory aggregate size limit exceeded', 'Split the import or export into inventories of at most 16 MiB including companion manifests');
 }
 /** Inspect a bounded wire companion without imposing the decoded-value byte ceiling. */
-export function aggregatePrivacy(value: string, allowEmail = false): void { inspectPrivacy(value, allowEmail, true); }
+export function aggregatePrivacy(value: string, allowEmail = false): void { inspectPrivacy(value, allowEmail, true, '$'); }
 /** Preserve complete credential and email policy under the appropriate resource budget. */
-function inspectPrivacy(value: string, allowEmail: boolean, aggregate: boolean): void {
+function inspectPrivacy(value: string, allowEmail: boolean, aggregate: boolean, path: string): void {
   privacySize(value, aggregate);
-  for (const view of credentialViews(value)) {
+  const views = credentialViews(value);
+  for (const view of views) {
     privacySize(view, aggregate);
-    if (sharedSecret(view) || supplementalCredential(view)) throw new MemoryError('privacy', 'Credential-shaped memory refused', 'Remove credentials and reference a secret manager instead');
+    const rule = sharedCredentialRule(view);
+    if (rule !== undefined) throw credentialRefusal(path, rule);
   }
+  if (views.some(supplementalCredential)) throw credentialRefusal(path, 'memory_credential_policy');
   if (!allowEmail && value.includes('@') && /\b[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,63}\b/i.test(value)) throw new MemoryError('privacy', 'Email address refused', 'Remove addresses or explicitly use --allow-email');
+}
+/** Attach a package-owned path because SDK paths can contain original property names. */
+function credentialRefusal(path: string, rule: string): MemoryError {
+  return new MemoryError('privacy', 'Credential-shaped memory refused', 'Remove credentials and reference a secret manager instead', { credentialFindings: [{ path, rule }] });
 }
 /** Return the preserved privacy refusal, rethrowing any failure that is not one so defects never masquerade as policy. */
 export function privacyRefusal(error: unknown): MemoryError {
@@ -85,10 +105,10 @@ const SDK_FINDING_POLICY = {
 } satisfies Partial<Record<SecretGuardFinding['rule'], boolean>>;
 const SDK_FINDINGS = new Map<string, boolean>(Object.entries(SDK_FINDING_POLICY));
 /** Apply the shared credential findings while leaving identity/path policy local. */
-function sharedSecret(value: string): boolean {
-  return scanMutationSecrets(value).some(finding => SDK_FINDINGS.get(finding.rule) ?? true);
+function sharedCredentialRule(value: string): SecretGuardFinding['rule'] | undefined {
+  return scanMutationSecrets(value).find(finding => SDK_FINDINGS.get(finding.rule) ?? true)?.rule;
 }
-/** Bounded transport decoding supplements the SDK, which normalizes paths but scans credential rules literally. */
+/** Supply bounded transport views for encodings beyond the SDK normalization rules. */
 function credentialViews(value: string): string[] {
   const views = [value];
   for (let pass = 0; pass < 4; pass++) {
@@ -108,7 +128,7 @@ function credentialLiteral(name: string, value: string): LiteralVerdict {
   const trimmed = normalized.trim();
   if (isCompletePlaceholder(trimmed)) return 'placeholder';
   if (isCompleteReference(trimmed)) return false;
-  return value.length >= 8 || normalized.length >= 8 || sharedSecret((name.toLowerCase() === '_authtoken' ? '_authToken' : name) + '=' + normalized);
+  return value.length >= 8 || normalized.length >= 8 || sharedCredentialRule((name.toLowerCase() === '_authtoken' ? '_authToken' : name) + '=' + normalized) !== undefined;
 }
 /** Inspect quoted scalar keys and bounded JSON string wrappers without copying SDK provider grammars. */
 function assignmentCredential(value: string, depth = 0): boolean {
