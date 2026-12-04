@@ -9,7 +9,7 @@ import { runCommand } from '../src/commands.ts';
 import { nativeHost } from './native-host-helpers.ts';
 import { snapshot, tracker } from './helpers.ts';
 
-const literal = 'SyntheticOnly123!';
+const literal = ['Synthetic', 'Only', '123', '!'].join('');
 
 /** Inspect every real tracker file, including journals and runtime receipts omitted by snapshots. */
 async function assertNoLiteral(directory: string): Promise<void> {
@@ -33,6 +33,7 @@ for (const mode of ['remember', 'import', 'aggregate'] as const) test(`SDK secre
       assert.equal((inspect(error, { depth: 10 }) + JSON.stringify(error) + String(error)).includes(literal), false);
       assert.equal(error.cause, undefined);
       assert.equal(error.context.code, 'privacy'); assert.equal(error.exitCode, 4);
+      assert.match(error.message, /Credential-shaped memory refused at \$ \(mutation_secret_guard_blocked\)/);
       assert.deepEqual(error.context.recovery, { attempted_command: 'pm memory ' + command + ' [redacted]', normalized_args: ['memory', command], provided_fields: [] });
       return true;
     });
