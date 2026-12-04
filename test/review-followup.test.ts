@@ -8,7 +8,7 @@ import { decodeToon } from '@unbrained/pm-cli/sdk/testing';
 import { remember, recall, consolidate, importDir, exportDir, verify } from '../index.ts';
 import { proposals } from '../src/consolidate.ts';
 import { scored } from '../src/memory.ts';
-import { checkClaim, extractClaims, directoryEvidence, searchClaims } from '../src/verify.ts';
+import { checkClaim, extractClaims, directoryEvidence, evidence, searchClaims } from '../src/verify.ts';
 import { tracker, snapshot } from './helpers.ts';
 
 test('review tracker describes the eight documented commands without rewriting history', async () => {
@@ -136,35 +136,38 @@ test('inventory rechecks queued directories before descending after a symlink sw
     return entries;
   }) as typeof read);
   syncBuiltinESMExports();
-  try { assert.ok(!(await directoryEvidence(root)).includes('queued/marker')); }
+  try { await assert.rejects(directoryEvidence(root), { code: 'verify' }); }
   finally { hook.mock.restore(); syncBuiltinESMExports(); }
 });
 
 test('text evidence refuses raced file and directory symlinks outside the root', async t => {
   const { root } = await tracker(t); const outside = await tracker(t);
   await writeFile(join(outside.root, 'secret.ts'), 'externalOnly');
-  await symlink(join(outside.root, 'secret.ts'), join(root, 'file.ts'));
-  await symlink(outside.root, join(root, 'parent'));
-  for (const file of ['file.ts', 'parent/secret.ts']) {
-    const source = { roots: [root], files: [[file]], directories: [[]], suffixes: new Map<string, string>(), matches: new Map<string, boolean | undefined>() };
-    await assert.rejects(searchClaims([{ type: 'symbol', value: 'externalOnly()' }], source), /Source escapes the declared root/);
-    assert.equal(source.matches.get('externalOnly'), false);
+  for (const name of ['file.ts', 'parent']) {
+    const selected = join(root, name);
+    if (name === 'parent') await mkdir(selected);
+    await writeFile(name === 'parent' ? join(selected, 'secret.ts') : selected, 'local');
+    const source = await evidence(root);
+    await rename(selected, join(root, name + '-saved'));
+    await symlink(name === 'parent' ? outside.root : join(outside.root, 'secret.ts'), selected, name === 'parent' ? 'junction' : 'file');
+    await assert.rejects(searchClaims([{ type: 'symbol', value: 'externalOnly()' }], source), { code: 'verify' });
+    assert.equal(source.matches!.get('externalOnly'), false);
   }
 });
 
 test('text evidence opens with no-follow even if a regular file is swapped at open time', async t => {
   const { root } = await tracker(t); const outside = await tracker(t);
   const path = join(root, 'source.ts'); await writeFile(path, 'local'); await writeFile(join(outside.root, 'external.ts'), 'externalOnly');
+  const source = await evidence(root);
   const open = promises.open;
   const hook = t.mock.method(promises, 'open', (input: Parameters<typeof open>[0], options: Parameters<typeof open>[1]) => {
     fs.unlinkSync(path); fs.symlinkSync(join(outside.root, 'external.ts'), path);
     return open(input, options);
   });
   syncBuiltinESMExports();
-  const source = { roots: [root], files: [['source.ts']], directories: [[]], suffixes: new Map<string, string>(), matches: new Map<string, boolean | undefined>() };
   try {
     await assert.rejects(searchClaims([{ type: 'symbol', value: 'externalOnly()' }], source), /could not be read/);
-    assert.equal(source.matches.get('externalOnly'), false);
+    assert.equal(source.matches!.get('externalOnly'), false);
   } finally { hook.mock.restore(); syncBuiltinESMExports(); }
 });
 

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdir, readFile, writeFile, symlink, rm } from 'node:fs/promises';
+import promises, { cp, mkdir, readFile, readdir, rename, truncate, utimes, writeFile, symlink, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { exportDir, importDir, remember, POLICY_MANIFEST } from '../index.ts';
 import type { PortablePolicyManifest } from '../index.ts';
 import { harness, safePath } from '../src/transfer.ts';
 import { Store } from '../src/store.ts';
 import { tracker, snapshot } from './helpers.ts';
+import { MemoryError } from '../src/core.ts';
+import { afterLstat, syncFsMock } from './support/file-observation.ts';
 
 /** A synthetic source directory includes CRLF, BOM, YAML nesting, wiki links and a non-fact index. */
 const FIXTURE: Record<string, string> = {
@@ -87,6 +89,7 @@ test('native memories export portable Claude Code and AGENTS.md files with links
 test('import preflight refuses secrets, malformed data, collisions, unsupported formats and non-regular inputs without writes', async t => {
   const { root, options } = await tracker(t);
   const before = await snapshot(options.workspace);
+  await assert.rejects(importDir('', { ...options, from: 'claude-code' }), { code: 'path' });
   const source = await fixture(root, { 'safe.md': 'Valid harmless note', 'unsafe.md': '---\nname: Pipeline guidance\nmetadata:\n  type: project\n---\nUse api_key=fake0000000000000000 for testing.\n' });
   await assert.rejects(importDir(source, { ...options, from: 'claude-code' }), /Credential/);
   assert.deepEqual(await snapshot(options.workspace), before);
@@ -143,4 +146,121 @@ test('native semantic changes refuse re-import and empty source files round-trip
   await assertNativeConflict(source, { ...options, from: 'claude-code' });
   const revised = join(root, 'native-revised'); await exportDir(revised, { ...options, to: 'claude-code' });
   assert.match(await readFile(join(revised, 'memories/note.md'), 'utf8'), /Changed through another pm surface/);
+});
+
+/** Require a typed import refusal and preserve the original tracker snapshot. */
+async function assertImportRefused(source: string, options: Parameters<typeof importDir>[1], before: Record<string, string>, code = 'path'): Promise<void> {
+  await assert.rejects(importDir(source, options), { constructor: MemoryError, code });
+  assert.deepEqual(await snapshot(options.workspace), before);
+}
+
+for (const ancestor of [false, true]) {
+  test(`import refuses a replaced ${ancestor ? 'ancestor' : 'file'} without changing the tracker`, async t => {
+    const { root, options } = await tracker(t);
+    const source = await fixture(root, { 'nested/note.md': 'Original guidance' });
+    const path = join(source, 'nested', 'note.md');
+    const replaced = ancestor ? join(source, 'nested') : path;
+    const alternate = join(root, 'alternate');
+    if (ancestor) await mkdir(alternate);
+    await writeFile(ancestor ? join(alternate, 'note.md') : alternate, 'Replacement guidance');
+    const before = await snapshot(options.workspace);
+    afterLstat(t, path, async () => {
+      await rename(replaced, join(root, 'detached'));
+      await symlink(alternate, replaced, ancestor ? 'junction' : 'file');
+    });
+    await assertImportRefused(source, { ...options, from: 'claude-code' }, before);
+  });
+}
+
+test('import caps reads at the validated length even when the file grows', async t => {
+  const { root, options } = await tracker(t);
+  const source = await fixture(root, { 'note.md': 'Stable guidance' });
+  const path = join(source, 'note.md');
+  const open = promises.open;
+  const hook = t.mock.method(promises, 'open', async (file: Parameters<typeof open>[0], flags: Parameters<typeof open>[1]) => {
+    const handle = await open(file, flags);
+    if (file !== path) return handle;
+    const read = handle.read.bind(handle);
+    t.mock.method(handle, 'read', async (buffer: Buffer, offset: number, length: number, position: number) => {
+      await truncate(path, 16 * 1024 * 1024 + 1);
+      assert.ok(length <= Buffer.byteLength('Stable guidance'));
+      return read(buffer, offset, length, position);
+    });
+    return handle;
+  });
+  syncFsMock(t, hook);
+  const before = await snapshot(options.workspace);
+  await assertImportRefused(source, { ...options, from: 'claude-code' }, before, 'privacy');
+});
+
+for (const peer of [false, true]) {
+  test(`export refuses a replaced ${peer ? 'peer publication' : 'existing file'} even when its bytes match`, async t => {
+    const { root, options } = await tracker(t);
+    await remember('Stable guidance', { ...options, kind: 'reference', slug: 'note' });
+    const output = join(root, 'output');
+    const original = join(root, 'original');
+    await exportDir(original, { ...options, to: 'claude-code' });
+    const before = await snapshot(original);
+    if (!peer) await cp(original, output, { recursive: true });
+    const path = join(output, 'memories', 'note.md');
+    const trackerBefore = await snapshot(options.workspace);
+    afterLstat(t, path, async () => {
+      await rename(path, join(root, 'detached.md'));
+      await writeFile(path, await readFile(join(original, 'memories', 'note.md')));
+    });
+    await assert.rejects(exportDir(output, { ...options, to: 'claude-code', onStep: async step => {
+      if (peer && step === 'permissions') await cp(original, output, { recursive: true });
+    } }), { constructor: MemoryError, code: 'conflict' });
+    assert.deepEqual(await snapshot(output), before);
+    assert.deepEqual(await snapshot(options.workspace), trackerBefore);
+    assert.ok(!(await readdir(root)).some(name => name.startsWith('.pm-memory-export-')));
+  });
+}
+
+for (const change of ['remove', 'truncate', 'touch'] as const) {
+  test(`import refuses when a validated file changes at open or read (${change})`, async t => {
+    const { root, options } = await tracker(t);
+    const source = await fixture(root, { 'note.md': 'Stable guidance' });
+    const path = join(source, 'note.md');
+    const before = await snapshot(options.workspace);
+    const open = promises.open;
+    const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
+      if (args[0] !== path) return open(...args);
+      if (change === 'remove') await rm(path);
+      if (change === 'touch') await utimes(path, 1, 1);
+      const handle = await open(...args);
+      if (change === 'truncate') {
+        const read = handle.read.bind(handle);
+        t.mock.method(handle, 'read', async (buffer: Buffer, offset: number, length: number, position: number) => {
+          await truncate(path, 0);
+          return read(buffer, offset, length, position);
+        });
+      }
+      return handle;
+    });
+    syncFsMock(t, hook);
+    await assertImportRefused(source, { ...options, from: 'claude-code' }, before);
+  });
+}
+
+test('ordinary import reads bytes through one source handle', async t => {
+  const { root, options } = await tracker(t);
+  const bytes = 'Ordinary guidance with its final newline.\n';
+  const source = await fixture(root, { 'MEMORY.md': '- [Note](note.md)\n', 'note.md': bytes });
+  const path = join(source, 'note.md');
+  const open = promises.open;
+  const hook = t.mock.method(promises, 'open', open);
+  syncFsMock(t, hook);
+  const lstat = promises.lstat;
+  const noFileId = t.mock.method(promises, 'lstat', (async (input, options) => {
+    const observed = await lstat(input, options);
+    if (input === path && typeof observed.ino === 'bigint') observed.ino = 0n;
+    return observed;
+  }) as typeof lstat);
+  syncFsMock(t, noFileId);
+  assert.equal((await importDir(source, { ...options, from: 'claude-code' })).imported, 2);
+  assert.equal(hook.mock.calls.filter(call => call.arguments[0] === path).length, 1);
+  const output = join(root, 'output');
+  await exportDir(output, { ...options, to: 'claude-code' });
+  assert.equal(await readFile(join(output, 'note.md'), 'utf8'), bytes);
 });

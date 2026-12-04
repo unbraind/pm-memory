@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
-import { mkdir, writeFile, symlink, chmod } from 'node:fs/promises';
+import promises, { mkdir, rename, writeFile, symlink, chmod } from 'node:fs/promises';
 import { join, delimiter } from 'node:path';
 import { remember, verify } from '../index.ts';
 import { checkClaim, extractClaims } from '../src/verify.ts';
-import { tracker } from './helpers.ts';
+import { tracker, snapshot } from './helpers.ts';
+import { MemoryError } from '../src/core.ts';
+import { syncFsMock } from './support/file-observation.ts';
 
 test('extractor finds each supported claim type and deduplicates repeated evidence', () => {
   const claims = extractClaims('Use `src/core.ts`, `package.json`, checkClaim(), --json and @scope/example@1.2.3-beta.1; https://example.test/docs. Repeat --json.');
@@ -28,7 +30,7 @@ test('verification differentiates stale, verified and unknown with native audit 
   assert.equal((await store.read()).find(row => row.slug === 'stale')!.verdict, 'stale');
   assert.equal((await verify({ ...options, root, slug: 'verified' })).checked, 1);
   await assert.rejects(verify({ ...options, root, slug: 'absent' }), /does not exist/);
-  await assert.rejects(verify({ ...options, root: join(root, 'src', 'entry.ts') }), /not a directory/);
+  await assert.rejects(verify({ ...options, root: join(root, 'src', 'entry.ts') }), /not a regular directory/);
   assert.equal((await checkClaim({ type: 'file', value: '/absolute/file.ts' }, root, false)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'file', value: '../escape.ts' }, root, false)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'file', value: 'src' }, root, false)).verdict, 'verified');
@@ -58,4 +60,61 @@ test('npm evidence uses safe exact version arguments only with explicit network 
   assert.equal((await checkClaim({ type: 'package', value: 'missing@1.2.3' }, root, true)).verdict, 'stale');
   assert.equal((await checkClaim({ type: 'package', value: 'offline@1.2.3' }, root, true)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'package', value: 'good@1.2.3' }, root, false)).verdict, 'unknown');
+});
+
+/** Run a verification race with unchanged durable tracker evidence. */
+async function assertEvidenceRefused(options: Parameters<typeof verify>[0], before: Record<string, string>): Promise<void> {
+  await assert.rejects(verify(options), { constructor: MemoryError, code: 'verify' });
+  assert.deepEqual(await snapshot(options.workspace), before);
+}
+
+test('verification refuses file replacement after handle validation without writing a verdict', async t => {
+  const { root, options } = await tracker(t);
+  const path = join(root, 'entry.ts');
+  await writeFile(path, 'export function observedSymbol() {}');
+  await remember('Use `entry.ts` observedSymbol()', { ...options, kind: 'project', slug: 'observed' });
+  const before = await snapshot(options.workspace);
+  const open = promises.open;
+  const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
+    const handle = await open(...args);
+    if (args[0] === path) {
+      const stat = handle.stat.bind(handle);
+      let swapped = false;
+      t.mock.method(handle, 'stat', (async (options: Parameters<typeof stat>[0]) => {
+        const observed = await stat(options);
+        if (!swapped) {
+          swapped = true;
+          await rename(path, join(root, 'detached.ts'));
+          await writeFile(path, 'export function observedSymbol() {}');
+        }
+        return observed;
+      }) as typeof stat);
+    }
+    return handle;
+  });
+  syncFsMock(t, hook);
+  await assertEvidenceRefused({ ...options, root }, before);
+});
+
+test('verification refuses an ancestor replaced at enumeration without writing a verdict', async t => {
+  const { root, options } = await tracker(t);
+  const directory = join(root, 'src');
+  await mkdir(directory);
+  await writeFile(join(directory, 'entry.ts'), 'export function observedSymbol() {}');
+  await remember('Use `src/entry.ts` observedSymbol()', { ...options, kind: 'project', slug: 'observed' });
+  const other = await tracker(t);
+  const alternate = join(other.root, 'alternate');
+  await mkdir(alternate);
+  await writeFile(join(alternate, 'entry.ts'), 'export function observedSymbol() {}');
+  const before = await snapshot(options.workspace);
+  const readdir = promises.readdir;
+  const hook = t.mock.method(promises, 'readdir', (async (path: Parameters<typeof readdir>[0], options: { withFileTypes: true }) => {
+    if (path === directory) {
+      await rename(directory, join(other.root, 'detached'));
+      await rename(alternate, directory);
+    }
+    return readdir(path, options);
+  }) as typeof readdir);
+  syncFsMock(t, hook);
+  await assertEvidenceRefused({ ...options, root }, before);
 });
