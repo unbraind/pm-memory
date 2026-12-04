@@ -6,30 +6,36 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-12-04T22:56:01.073Z"
+updated_at: "2026-12-04T23:16:01.209Z"
 author: pm-github
 dependencies[1]{id,kind,created_at,author,source_kind,author_source}:
   pm-memory-github-f33c4a70a040-115,related,"2026-12-04T22:37:42.571Z",codex-sol,"cli:update:dep",detected
-comments[6]{created_at,author,text}:
+comments[9]{created_at,author,text}:
   "2026-12-04T22:30:44.359Z",codex-sol,"Pair with imported item pm-memory-github-f33c4a70a040-115. Both upstream issues were read in full and have no comments. Bind bounded import, both export comparisons, and verification text reads to validated open handles. Revalidate directory identity around enumeration and source reads. Prove refusal and unchanged durable state with deterministic filesystem fixtures."
   "2026-12-04T22:37:46.407Z",codex-sol,Initial baseline failed all seven added checks across transfer and verification. Both named export comparisons now share the bounded reader. A separate SDK-boundary check is tracked in pm-memory-federation-source-binding. The existing c8 advisory remains tracked; the separate minimatch development advisory is in pm-memory-minimatch-audit.
   "2026-12-04T22:44:52.755Z",codex-sol,"The named linked suites passed 38 of 38 and 10 of 10 under pm test with telemetry and Sentry disabled. Replaying only the regression names against origin/main failed all 11 assertions across two runs. Import demonstrated the file and ancestor swaps, bounded growth, truncated read, an open-time disappearance, an in-place timestamp change, and the single-open byte-identical control. Both export comparisons accepted an identical replacement on the baseline. Verification accepted replacement at enumeration and at the handle validation seam on the baseline. The fixed refusals preserve tracker snapshots and existing export files, and remove staging."
   "2026-12-04T22:44:53.836Z",codex-sol,"Typecheck, build, lint, docstrings, duplication and production dependency audit passed. The ordinary source control exercises the file-index fallback by withholding the index from the path observation. Native Windows execution was unavailable. The README documents the metadata and directory-recheck limits. PR 116 separately covers import and remains open."
   "2026-12-04T22:50:58.853Z",codex-sol,"Sourcery flagged four exact-head gaps on dbbd8b1. Reject positive file claims outside the sampled inventory, recheck source evidence before writing verdicts, recheck completed directory snapshots across the walk, and require the ordinary-file test to observe the descriptor read directly."
   "2026-12-04T22:55:58.064Z",codex-sol,"Addressed the four exact-head review findings. Import and verification recheck finished subtrees after traversal. Verification keeps unobserved paths unknown and rechecks searched files and source directories before the first verdict write. The ordinary-file control counts actual handle bytes and refuses a separate pathname read. Linked tests passed 42 of 42 and 10 of 10. Replaying the four new regression cases against dbbd8b1 failed all four. Keeping the validation open but substituting a pathname read also failed the ordinary-file control. Typecheck, build, lint, docstrings, duplication and diff checks passed."
-files[9]{path,scope}:
+  "2026-12-04T23:06:57.813Z",codex-sol,"The shared reader reached 100% statements, branches, functions and lines in focused coverage. While the exact-head release gate runs, checking package-required coverage of the changed publication and inventory error branches with the named suites."
+  "2026-12-04T23:12:38.914Z",codex-sol,"Node 26 on 59619be detected five compatibility failures before its coverage threshold check. Preserve the existing CLI ENOENT on a source that is missing before admission, keep the exact typed peer read failure at the new open boundary, and align delegated error factories with the package cause audit. Added focused controls for same-length different output, unreadable peers, directory-entry type change and removal, and inaccessible or unobserved evidence."
+  "2026-12-04T23:15:57.673Z",codex-sol,"Resolved all five compatibility failures from the Node 26 job. All three linked commands passed with 44, 10 and 5 tests. The two additional directory-entry regressions both failed against origin/main. The focused run reached full coverage of the shared reader and the changed comparison and directory inventory branches. The cause audit now checks that the delegated error factories retain the original cause and that removing their typed rethrow guards is detected."
+files[11]{path,scope}:
   src/filesystem-entry.ts,project
   src/transfer.ts,project
   src/verify.ts,project
+  test/review-boundaries.test.ts,project
   test/review-followup.test.ts,project
   test/review-r1.test.ts,project
   test/round3.test.ts,project
+  test/sdk-final-round.test.ts,project
   test/support/file-observation.ts,project
   test/transfer.test.ts,project
   test/verify.test.ts,project
-tests[2]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+tests[3]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/transfer.test.ts test/verify.test.ts test/review-followup.test.ts test/round3.test.ts,project,codex-sol,"2026-12-04T22:41:10.727Z",local_mutation,fix/pm-memory-65-115-1204
   node --import ./test/support/file-deadline.ts --test --test-concurrency=1 --test-name-pattern 'in-process verification|directory evidence|source search|verification excludes|refused and failed exports|verify classifier|bounded evidence|independent trackers recognize identical export peer|incomplete export peer' test/review-r1.test.ts test/round2.test.ts test/portable.test.ts,project,codex-sol,"2026-12-04T22:41:12.587Z",local_mutation,fix/pm-memory-65-115-1204
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=2 --test-name-pattern 'typed refusal exit codes include|every operational catch translation|removing any direct typed rethrow guard|typed file evidence failures and peer export|operational CLI failures retain their cause' test/commands.test.ts test/review-boundaries.test.ts test/sdk-final-round.test.ts test/sdk-review-r8.test.ts,project,codex-sol,"2026-12-04T23:12:34.984Z",local_mutation,fix/pm-memory-65-115-1204
 docs[1]{path,scope}:
   README.md,project
 github_close_reason: ""

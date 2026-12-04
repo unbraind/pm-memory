@@ -196,21 +196,21 @@ async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
     const entries = source.entries[index];
     const anchor = entries.get('.')!;
     const expected = entries.get(indexed ?? portable);
-    const refuse = (cause?: unknown) => new MemoryError('verify', 'File evidence changed or could not be read', 'Check workspace permissions before verification', { cause });
+    const fileEvidenceRefusal = (cause?: unknown) => new MemoryError('verify', 'File evidence changed or could not be read', 'Check workspace permissions before verification', { cause });
     try {
-      await assertEntry(expected ?? anchor, refuse);
+      await assertEntry(expected ?? anchor, fileEvidenceRefusal);
       const actualRoot = await realpath(root);
       const requested = resolve(root, indexed ?? value);
       const path = await realpath(requested);
       const rel = relative(actualRoot, path);
       if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return { ...claim, verdict: 'unknown', reason: 'Symlink escapes the declared root' };
-      await assertEntry(expected ?? anchor, refuse);
+      await assertEntry(expected ?? anchor, fileEvidenceRefusal);
       if (expected === undefined) return { ...claim, verdict: 'unknown', reason: 'Path was not in the source inventory' };
       return { ...claim, verdict: 'verified' };
     } catch (error) {
       if (error instanceof MemoryError) throw error;
-      await assertEntry(expected ?? anchor, refuse);
-      if (!['ENOENT', 'ENOTDIR'].includes(String((error as NodeJS.ErrnoException).code))) throw refuse(error);
+      await assertEntry(expected ?? anchor, fileEvidenceRefusal);
+      if (!['ENOENT', 'ENOTDIR'].includes(String((error as NodeJS.ErrnoException).code))) throw fileEvidenceRefusal(error);
     }
   }
   if (indexed !== undefined) return { ...claim, verdict: 'unknown', reason: 'Indexed path changed during verification' };

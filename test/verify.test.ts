@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import promises, { mkdir, rename, writeFile, symlink, chmod } from 'node:fs/promises';
 import { join, delimiter } from 'node:path';
 import { remember, verify } from '../index.ts';
@@ -130,10 +131,17 @@ test('verification refuses an ancestor replaced at enumeration without writing a
 
 test('verification keeps paths that appear after inventory unknown', async t => {
   const { root } = await tracker(t);
+  const recorded = join(root, 'recorded.ts');
+  await writeFile(recorded, 'Original source file');
+  if (process.platform !== 'win32') execFileSync('mkfifo', [join(root, 'special')]);
   const observed = await evidence(root);
   await writeFile(join(root, 'late.ts'), 'Late source file');
   const claim = await checkClaim({ type: 'file', value: 'late.ts' }, root, false, observed);
   assert.equal(claim.verdict, 'unknown');
+  await rename(recorded, join(root, 'removed.ts'));
+  await assert.rejects(checkClaim({ type: 'file', value: 'recorded.ts' }, root, false, observed), { code: 'verify' });
+  await symlink('cycle.ts', join(root, 'cycle.ts'), 'file');
+  await assert.rejects(checkClaim({ type: 'file', value: 'cycle.ts' }, root, false), { code: 'verify' });
 });
 
 test('verification refuses late additions to a completed subtree', async t => {
@@ -153,3 +161,23 @@ test('verification refuses late additions to a completed subtree', async t => {
   syncFsMock(t, hook);
   await assert.rejects(directoryEvidence(root), { constructor: MemoryError, code: 'verify' });
 });
+
+for (const replacement of ['directory', 'missing'] as const) {
+  test(`directory evidence refuses when an enumerated file becomes ${replacement}`, async t => {
+    const { root } = await tracker(t);
+    const path = join(root, 'entry.ts');
+    await writeFile(path, 'Original source file');
+    const lstat = promises.lstat;
+    let replaced = false;
+    const hook = t.mock.method(promises, 'lstat', async (...args: Parameters<typeof lstat>) => {
+      if (args[0] === path && !replaced) {
+        replaced = true;
+        await rename(path, join(root, 'detached.ts'));
+        if (replacement === 'directory') await mkdir(path);
+      }
+      return lstat(...args);
+    });
+    syncFsMock(t, hook);
+    await assert.rejects(directoryEvidence(root), { code: 'verify' });
+  });
+}

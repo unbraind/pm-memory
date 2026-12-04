@@ -52,6 +52,7 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
   return { create(context: Rule.RuleContext) {
     const check = (node: NewExpression | CallExpression): void => {
       if (node.callee.type !== 'Identifier') return;
+      const delegated = node.type === 'CallExpression' && ['refuseEntry', 'directoryRefusal', 'fileEvidenceRefusal', 'peerExportRefusal'].includes(node.callee.name);
       let position: number;
       if (node.type === 'NewExpression' && node.callee.name === 'MemoryError') {
         const category = node.arguments[0];
@@ -60,19 +61,22 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
         if (category?.type === 'Literal' && ['privacy', 'format', 'schema'].includes(String(category.value))) return;
         position = 3;
       } else if (node.type === 'CallExpression' && node.callee.name === 'refusal') position = 1;
+      else if (delegated) position = 0;
       else return;
       const clause = context.sourceCode.getAncestors(node).reverse().find(parent => parent.type === 'CatchClause');
       if (clause?.type !== 'CatchClause') return;
       onTranslation();
       const caught = clause.param?.type === 'Identifier' ? clause.param.name : undefined;
       const options = node.arguments[position];
-      const retained = caught !== undefined && options?.type === 'ObjectExpression' && options.properties.some(property => property.type === 'Property' && property.key.type === 'Identifier' && property.key.name === 'cause' && property.value.type === 'Identifier' && property.value.name === caught);
+      const retained = delegated
+        ? options?.type === 'Identifier' && options.name === caught
+        : caught !== undefined && options?.type === 'ObjectExpression' && options.properties.some(property => property.type === 'Property' && property.key.type === 'Identifier' && property.key.name === 'cause' && property.value.type === 'Identifier' && property.value.name === caught);
       if (!retained) context.report({ node, message: 'Operational translation loses the caught error' });
       // Malformed receipt parsers re-diagnose invalid persisted input; helper calls are audited for cause retention.
       // Recovery error identity is exercised against real native generations in merge-receipt.test.ts. Direct typed
       // constructions must additionally rethrow an existing typed error; the guard may be a conditional selecting the
       // caught typed error, a direct `caught instanceof MemoryError` rethrow, or a negated foreign-type test.
-      if (caught === undefined || node.type === 'CallExpression') return;
+      if (caught === undefined || (node.type === 'CallExpression' && !delegated)) return;
       const parent = context.sourceCode.getAncestors(node).at(-1);
       const conditional = parent !== undefined && parent.type === 'ConditionalExpression' && parent.alternate === node && parent.test.type === 'BinaryExpression' && parent.test.operator === 'instanceof' && parent.test.left.type === 'Identifier' && parent.test.left.name === caught && parent.test.right.type === 'Identifier' && parent.test.right.name === 'MemoryError' && parent.consequent.type === 'Identifier' && parent.consequent.name === caught;
       // Only known disjoint classes prove that a MemoryError will take the rethrow branch.

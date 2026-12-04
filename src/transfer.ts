@@ -200,7 +200,7 @@ async function importBoundLegacy(input: readonly { path: string; bytes: Buffer }
 export async function importDir(path: string, options: PortableImportOptions): Promise<{ imported: number; updated: number; unchanged: number; unresolved_links: number } | PortableImportResult> {
   harness(options.from);
   if (path === '') throw importSourceRefusal();
-  const root = await observeEntry(resolve(path)).catch((cause: unknown) => { throw importSourceRefusal(cause); });
+  const root = await observeEntry(resolve(path));
   const inventory: ImportInventory = { bytes: 0, entries: [] };
   const input = await sources(root, inventory);
   await assertEntries(inventory.entries, importSourceRefusal);
@@ -375,6 +375,22 @@ async function compareExport(root: FilesystemEntry, outputs: Map<string, Buffer>
   return compared.length === outputs.size;
 }
 
+/** Preserve the conflict category when a concurrent publisher's output cannot be accepted. */
+function peerExportRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('conflict', 'A peer published different or incomplete export files', 'Choose a new empty export directory', { cause });
+}
+
+/** Accept a peer publication only when all planned files can be compared. */
+async function comparePeerPublication(root: string, parent: FilesystemEntry | undefined, outputs: Map<string, Buffer>): Promise<void> {
+  try {
+    const peer = await exportRoot(root, parent);
+    if (peer === undefined || !await compareExport(peer, outputs, peerExportRefusal)) throw peerExportRefusal();
+  } catch (cause) {
+    if (cause instanceof MemoryError) throw cause;
+    throw peerExportRefusal(cause);
+  }
+}
+
 /** Publish a fully planned directory with one rename; failed staging leaves the destination intact. */
 async function publish(root: string, outputs: Map<string, Buffer>, onStep?: (step: string) => void | Promise<void>): Promise<void> {
   const parent = await exportParents(dirname(root));
@@ -400,11 +416,7 @@ async function publish(root: string, outputs: Map<string, Buffer>, onStep?: (ste
     try { await rename(staging, root); }
     catch (error) {
       if (!['ENOTEMPTY', 'EEXIST'].includes(String((error as NodeJS.ErrnoException).code))) throw error;
-      const peerConflict = (cause?: unknown) => new MemoryError('conflict', 'A peer published different or incomplete export files', 'Choose a new empty export directory', { cause });
-      try {
-        const peer = await exportRoot(root, parent);
-        if (peer === undefined || !await compareExport(peer, outputs, peerConflict)) throw peerConflict();
-      } catch (cause) { if (cause instanceof MemoryError) throw cause; throw peerConflict(cause); }
+      await comparePeerPublication(root, parent, outputs);
     }
     await onStep?.('published');
   } finally { await rm(staging, { recursive: true, force: true }); }

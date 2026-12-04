@@ -127,7 +127,7 @@ test('export refuses symlink roots, symlink parents and files rather than overwr
   assert.deepEqual(await snapshot(outside), outsideBefore);
   const out = join(root, 'out'); await mkdir(out); await symlink(outside, join(out, 'memories'));
   await assert.rejects(exportDir(out, { ...options, to: 'agents-md' }), /regular directory/);
-  await rm(join(out, 'memories')); await mkdir(join(out, 'native.md'));
+  await rm(join(out, 'memories')); await mkdir(join(out, 'memories', 'native.md'), { recursive: true });
   await assert.rejects(exportDir(out, { ...options, to: 'claude-code' }), /overwrite/);
   const item = (await store.read())[0]; await store.fields(item.id, { kind: 'reference', source: 'claude-code:relative-file', original: Buffer.from(item.body).toString('base64'), edited: false, path: '../escape.md' });
   await assert.rejects(exportDir(join(root, 'unsafe'), { ...options, to: 'claude-code' }), /Unsafe source/);
@@ -201,8 +201,17 @@ for (const peer of [false, true]) {
     const original = join(root, 'original');
     await exportDir(original, { ...options, to: 'claude-code' });
     const before = await snapshot(original);
-    if (!peer) await cp(original, output, { recursive: true });
-    const path = join(output, 'memories', 'note.md');
+    const note = join('memories', 'note.md');
+    if (!peer) {
+      await cp(original, output, { recursive: true });
+      const bytes = await readFile(join(original, note));
+      const different = Buffer.from(bytes);
+      different[0] ^= 1;
+      await writeFile(join(output, note), different);
+      await assert.rejects(exportDir(output, { ...options, to: 'claude-code' }), { code: 'conflict' });
+      await writeFile(join(output, note), bytes);
+    }
+    const path = join(output, note);
     const trackerBefore = await snapshot(options.workspace);
     afterLstat(t, path, async () => {
       await rename(path, join(root, 'detached.md'));
@@ -214,6 +223,19 @@ for (const peer of [false, true]) {
     assert.deepEqual(await snapshot(output), before);
     assert.deepEqual(await snapshot(options.workspace), trackerBefore);
     assert.ok(!(await readdir(root)).some(name => name.startsWith('.pm-memory-export-')));
+    if (peer) {
+      const unreadable = join(root, 'unreadable-peer');
+      const lstat = promises.lstat;
+      const hook = t.mock.method(promises, 'lstat', async (...args: Parameters<typeof lstat>) => {
+        if (args[0] === join(unreadable, POLICY_MANIFEST)) throw Object.assign(new Error('Synthetic permission failure'), { code: 'EACCES' });
+        return lstat(...args);
+      });
+      syncFsMock(t, hook);
+      await assert.rejects(exportDir(unreadable, { ...options, to: 'claude-code', onStep: async step => {
+        if (step === 'permissions') await cp(original, unreadable, { recursive: true });
+      } }), { constructor: MemoryError, code: 'conflict' });
+      assert.deepEqual(await snapshot(unreadable), before);
+    }
   });
 }
 
