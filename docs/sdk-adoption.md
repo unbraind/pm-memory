@@ -129,8 +129,26 @@ backtracking matcher independently of wall-clock timing.
 
 Imports and exports have a separate 16 MiB total wire-inventory limit, including
 policy and legacy-origin companions. Oversized inventories refuse with a remedy
-to split the batch. Aggregate identifier work also has a separate 32,000,000
-ceiling and a split-and-simplify remedy. Companions use that budget while decoded metadata,
+to split the batch. The importer validates each opened regular file and reads at
+most its validated length through that same handle. A zero-size report needs room
+for a one-byte check. If the check sees data, copy the contents to an ordinary file
+before retrying. Where Linux procfs provides descriptor-relative lookups,
+directory listings and child opens use verified parent descriptors. The walk
+closes those handles before visiting descendants, so their number does not grow
+with directory depth. On systems without descriptor paths, directory imports
+resolve the selected entry to its physical path and use that path for enumeration
+and file opens, so a caller symlink cannot redirect a lookup. They recheck symlink
+change stamps and the physical parent around enumeration and before reading each
+validated file handle. A restored symlink retarget or parent rename refuses without
+admitting the other tree. Both modes recheck the selected tree
+before writing and restore policy manifests and bodies together. Portable name
+validation applies to imported regular files, including their relative parent
+segments. An empty directory contributes no import path. If a source
+changes, retry against a stable copy. Filesystem diagnostics retain the system
+error code without the source operand.
+
+Aggregate identifier work also has a separate 32,000,000 ceiling and a
+split-and-simplify remedy. Companions use that budget while decoded metadata,
 original documents and emitted body files retain complete per-value inspection
 and the 1 MiB limit. The regression inventory contains 220 benign 4 KiB files and
 round-trips through both supported export harnesses.

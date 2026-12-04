@@ -2,7 +2,10 @@ import { packageManagerInvocation } from './support/package-manager.ts';
 /** Verify actual packed documentation in the release acceptance tier. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { join, sep } from 'node:path';
+import { consumerFixture, installConsumer, execute } from './consumer-helpers.ts';
+import { decodeToon } from '@unbrained/pm-cli/sdk/testing';
 import { devNull } from 'node:os';
 import { test } from 'node:test';
 import { testTime } from './support/time.ts';
@@ -23,4 +26,40 @@ test('published documentation includes credential policy and preserves the exist
     assert.equal(file.size, (await readFile(path)).length);
   }
   assert.ok(packed[0].files.every(file => !file.path.startsWith('.agents/') && !file.path.startsWith('test/')));
+});
+
+test('one shipped archive imports regular files and redacts path refusals in npm and Bun', async t => {
+  const fixture = consumerFixture(t);
+  for (const manager of ['npm', 'bun']) {
+    const cwd = installConsumer(fixture, manager);
+    const env = { ...fixture.env, PM_PATH: join(cwd, 'tracker') };
+    const exe = manager === 'npm' ? 'npx' : 'bunx';
+    const args = manager === 'npm' ? ['--no-install', 'pm'] : ['--bun', '--no-install', 'pm'];
+    execute(cwd, [...args, 'init', '--prefix', 'consumer', '--defaults', '--agent-guidance', 'skip'], exe, env);
+    execute(cwd, [...args, 'package', 'install', join(fixture.scratch, fixture.packed[0].filename)], exe, env);
+    const alias = 'inert-import-link.md';
+    await symlink('absent', join(cwd, alias));
+    const source = 'regular-source';
+    await mkdir(join(cwd, source));
+    if (sep === '/') await mkdir(join(cwd, source, 'empty\\scratch'));
+    await writeFile(join(cwd, 'regular.md'), 'Café\r\n');
+    await writeFile(join(cwd, source, 'nested.md'), 'Directory input');
+    for (const json of [true, false]) {
+      const flags = ['--from', 'agents-md', ...(json ? ['--json'] : [])];
+      const refused = execute(cwd, [...args, 'memory', 'import', alias, ...flags], exe, env, 2);
+      assert.ok(!refused.includes(alias), 'The source operand must stay out of recovery output');
+      const decode = json ? JSON.parse : decodeToon;
+      if (json) assert.equal(JSON.parse(refused).code, 'path');
+      else assert.match(refused, /memory path: Non-regular import source refused/);
+      const invalid = source + '/nested.md/..';
+      const unavailable = execute(cwd, [...args, 'memory', 'import', invalid, ...flags], exe, env, 2);
+      assert.ok(!unavailable.includes(invalid), 'The invalid operand must stay out of I/O recovery output');
+      if (json) assert.equal(JSON.parse(unavailable).code, 'sdk');
+      else assert.match(unavailable, /memory sdk: Memory operation could not complete/);
+      for (const operand of ['regular.md', source]) {
+        const receipt = decode(execute(cwd, [...args, 'memory', 'import', operand, ...flags], exe, env));
+        assert.deepEqual(receipt, { imported: json ? 1 : 0, updated: 0, unchanged: json ? 0 : 1, unresolved_links: 0 });
+      }
+    }
+  }
 });
