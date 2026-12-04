@@ -1,7 +1,7 @@
 import { createPmCliExpectedError, isPmCliExpectedError, OutputEnvelopeFitError } from '@unbrained/pm-cli/sdk';
 import { defineCommand } from '@unbrained/pm-cli/sdk/authoring';
 import type { CommandHandlerContext, ExtensionApi, FlagDefinition } from '@unbrained/pm-cli/sdk/authoring';
-import { kind, MemoryError, text } from './core.ts';
+import { credentialRefusal, kind, MemoryError, text } from './core.ts';
 import { remember, recall, index, get } from './memory.ts';
 import { recallTask } from './task-recall.ts';
 import { recallTaskFromSelectors } from './task-federation.ts';
@@ -31,7 +31,7 @@ function sdkSecretRefusal(error: unknown): boolean {
 }
 /** Keep typed domain refusals and give the SDK's read errors CLI-specific remedies. */
 function commandRefusal(error: unknown): MemoryError {
-  if (sdkSecretRefusal(error)) return new MemoryError('privacy', 'Credential-shaped memory refused', 'Remove credentials and reference a secret manager instead');
+  if (sdkSecretRefusal(error)) return credentialRefusal('$', 'mutation_secret_guard_blocked');
   if (error instanceof MemoryError) return error;
   if (error instanceof OutputEnvelopeFitError) return new MemoryError('budget', 'Task recall could not fit a verified packet', 'Use a budget that can hold the receipt, or inspect a known slug with pm memory get', { cause: error });
   if (isPmCliExpectedError(error) && error.code === 'unknown_context_intent') return new MemoryError('intent', 'Unknown task recall intent', 'Use --for resume, or --for resume-evidence for single-tracker recall', { cause: error });
@@ -71,7 +71,9 @@ export async function runCommand(command: string, ctx: CommandHandlerContext): P
     const refusal = commandRefusal(error);
     // Privacy refusals must also replace the host's default argv recovery bundle,
     // which otherwise echoes refused operands and flag values in every output format.
-    throw createPmCliExpectedError(`memory ${refusal.code}: ${refusal.message}. Remedy: ${refusal.remedy}`, { ...(refusal.code === 'privacy' ? {} : { cause: error }), exitCode: refusal.code === 'privacy' ? 4 : refusal.code === 'duplicate' || refusal.code === 'conflict' ? 3 : 2, context: { code: refusal.code, required: refusal.remedy, ...(refusal.code === 'privacy' ? { recovery: { attempted_command: `pm memory ${command} [redacted]`, normalized_args: ['memory', command], provided_fields: [] } } : {}) } });
+    const locations = refusal.credentialFindings?.map(({ path, rule }) => `${path} (${rule})`).join(', ');
+    const diagnostic = locations === undefined ? refusal.message : `${refusal.message} at ${locations}`;
+    throw createPmCliExpectedError(`memory ${refusal.code}: ${diagnostic}. Remedy: ${refusal.remedy}`, { ...(refusal.code === 'privacy' ? {} : { cause: error }), exitCode: refusal.code === 'privacy' ? 4 : refusal.code === 'duplicate' || refusal.code === 'conflict' ? 3 : 2, context: { code: refusal.code, required: refusal.remedy, ...(refusal.code === 'privacy' ? { recovery: { attempted_command: `pm memory ${command} [redacted]`, normalized_args: ['memory', command], provided_fields: [] } } : {}) } });
   }
 }
 /** Normalize repeated native selector operands. */

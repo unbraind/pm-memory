@@ -7,15 +7,28 @@ import type { LiteralVerdict } from './assignment.ts';
 import { KINDS } from './types.ts';
 import type { MemoryKind, Packet } from './types.ts';
 
+/** Location and rule for a credential refusal, with no user-controlled text. */
+interface CredentialFinding {
+  readonly path: string;
+  readonly rule: string;
+}
+
+interface MemoryErrorOptions extends ErrorOptions {
+  credentialFindings?: readonly CredentialFinding[];
+}
+
 /** Typed refusal with a safe, actionable remedy; offending content is never echoed. */
 export class MemoryError extends Error {
   /** Machine-readable refusal category. */
   readonly code: string;
   /** Safe next action for callers. */
   readonly remedy: string;
+  /** Scanner rule IDs and package-owned paths for credential refusals. */
+  declare readonly credentialFindings?: readonly CredentialFinding[];
   /** Bind a safe diagnostic and an explicit remedy. */
-  constructor(code: string, message: string, remedy: string, options?: ErrorOptions) {
+  constructor(code: string, message: string, remedy: string, options?: MemoryErrorOptions) {
     super(message, options); this.code = code; this.remedy = remedy;
+    if (options?.credentialFindings !== undefined) this.credentialFindings = options.credentialFindings;
   }
 }
 /** Validate nonblank string input without coercing structured data. */
@@ -53,22 +66,29 @@ function privacySize(value: string, aggregate = false): void {
     if (!aggregate && work > 2_000_000) throw new MemoryError('privacy', 'Memory privacy scan size limit exceeded', 'Use at most 1 MiB per inspected value and simplify excessively long dotted or hyphenated identifiers');
   }
 }
-/** Refuse the union of complete SDK credential findings and complete local-policy matches before persistence. */
-export function privacy(value: string, allowEmail = false): void { inspectPrivacy(value, allowEmail, false); }
+/** Refuse SDK credentials and stricter memory-only matches before persistence. */
+export function privacy(value: string, allowEmail = false, path = '$'): void { inspectPrivacy(value, allowEmail, false, path); }
 /** Bound the complete wire inventory independently of each decoded memory value. */
 export function aggregateSize(bytes: number): void {
   if (bytes > 16 * 1024 * 1024) throw new MemoryError('privacy', 'Memory aggregate size limit exceeded', 'Split the import or export into inventories of at most 16 MiB including companion manifests');
 }
 /** Inspect a bounded wire companion without imposing the decoded-value byte ceiling. */
-export function aggregatePrivacy(value: string, allowEmail = false): void { inspectPrivacy(value, allowEmail, true); }
+export function aggregatePrivacy(value: string, allowEmail = false): void { inspectPrivacy(value, allowEmail, true, '$'); }
 /** Preserve complete credential and email policy under the appropriate resource budget. */
-function inspectPrivacy(value: string, allowEmail: boolean, aggregate: boolean): void {
+function inspectPrivacy(value: string, allowEmail: boolean, aggregate: boolean, path: string): void {
   privacySize(value, aggregate);
-  for (const view of credentialViews(value)) {
+  const views = credentialViews(value);
+  for (const view of views) {
     privacySize(view, aggregate);
-    if (sharedSecret(view) || supplementalCredential(view)) throw new MemoryError('privacy', 'Credential-shaped memory refused', 'Remove credentials and reference a secret manager instead');
+    const rule = sharedCredentialRule(view);
+    if (rule !== undefined) throw credentialRefusal(path, rule);
   }
+  if (views.some(view => supplementalCredential(view, path))) throw credentialRefusal(path, 'memory_credential_policy');
   if (!allowEmail && value.includes('@') && /\b[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9.-]{1,253}\.[a-z]{2,63}\b/i.test(value)) throw new MemoryError('privacy', 'Email address refused', 'Remove addresses or explicitly use --allow-email');
+}
+/** Attach a package-owned path because SDK paths can contain original property names. */
+export function credentialRefusal(path: string, rule: string): MemoryError {
+  return new MemoryError('privacy', 'Credential-shaped memory refused', 'Remove credentials and reference a secret manager instead', { credentialFindings: [{ path, rule }] });
 }
 /** Return the preserved privacy refusal, rethrowing any failure that is not one so defects never masquerade as policy. */
 export function privacyRefusal(error: unknown): MemoryError {
@@ -85,10 +105,10 @@ const SDK_FINDING_POLICY = {
 } satisfies Partial<Record<SecretGuardFinding['rule'], boolean>>;
 const SDK_FINDINGS = new Map<string, boolean>(Object.entries(SDK_FINDING_POLICY));
 /** Apply the shared credential findings while leaving identity/path policy local. */
-function sharedSecret(value: string): boolean {
-  return scanMutationSecrets(value).some(finding => SDK_FINDINGS.get(finding.rule) ?? true);
+function sharedCredentialRule(value: string): SecretGuardFinding['rule'] | undefined {
+  return scanMutationSecrets(value).find(finding => SDK_FINDINGS.get(finding.rule) ?? true)?.rule;
 }
-/** Bounded transport decoding supplements the SDK, which normalizes paths but scans credential rules literally. */
+/** Supply bounded transport views for encodings beyond the SDK normalization rules. */
 function credentialViews(value: string): string[] {
   const views = [value];
   for (let pass = 0; pass < 4; pass++) {
@@ -101,24 +121,30 @@ function credentialViews(value: string): string[] {
   return views;
 }
 /** Apply literal assignment policy after decoding JSON strings, preserving explicit references. */
-function credentialLiteral(name: string, value: string): LiteralVerdict {
+function memoryLiteral(name: string, value: string, path: string): LiteralVerdict {
   const normalized = credentialViews(value).at(-1)!;
   // Only recognizable placeholder shapes are exempt: letter-only words joined by separators.
   // Bracketed digits, symbols or credential material fall through to the full policy below.
   const trimmed = normalized.trim();
   if (isCompletePlaceholder(trimmed)) return 'placeholder';
   if (isCompleteReference(trimmed)) return false;
-  return value.length >= 8 || normalized.length >= 8 || sharedSecret((name.toLowerCase() === '_authtoken' ? '_authToken' : name) + '=' + normalized);
+  if (value.length >= 8 || normalized.length >= 8) return true;
+  // The SDK recognizes short npm assignments only in its flat configuration spelling.
+  if (name.toLowerCase() === '_authtoken') {
+    const rule = sharedCredentialRule('_authToken=' + normalized);
+    if (rule !== undefined) throw credentialRefusal(path, rule);
+  }
+  return false;
 }
-/** Inspect quoted scalar keys and bounded JSON string wrappers without copying SDK provider grammars. */
-function assignmentCredential(value: string, depth = 0): boolean {
+/** Apply memory-only aliases and literal floors to SDK-negative assignments. */
+function memoryAssignment(value: string, path: string, depth = 0): boolean {
   const signal = new RegExp(String.raw`${CREDENTIAL_KEY}(?:\\*["'])?\s*[=:]`, 'i');
   if (!signal.test(value)) return false;
   /** Decode only credential-bearing string copies, within the finite wrapper budget. */
   const nested = (text: string): boolean => {
     if (!signal.test(text)) return false;
     if (depth === 4) throw new MemoryError('privacy', 'Memory normalization limit exceeded', 'Replace repeatedly encoded content with plain text and secret-manager references');
-    return assignmentCredential(text, depth + 1);
+    return memoryAssignment(text, path, depth + 1);
   };
   let parsed: unknown; let valid = false;
   const names = new Map<string, string>();
@@ -153,9 +179,9 @@ function assignmentCredential(value: string, depth = 0): boolean {
     while (pending.length > 0) {
       const row = pending.pop()!;
       if (typeof row.value === 'string') {
-        if (row.name !== undefined && credentialLiteral(row.name, row.value) === true || nested(row.value)) return true;
+        if (row.name !== undefined && memoryLiteral(row.name, row.value, path) === true || nested(row.value)) return true;
       } else if (typeof row.value === 'number') {
-        if (row.name !== undefined && credentialLiteral(row.name, String(row.value)) === true) return true;
+        if (row.name !== undefined && memoryLiteral(row.name, String(row.value), path) === true) return true;
       } else if (Array.isArray(row.value)) {
         for (const child of row.value) pending.push({ name: row.name, value: child });
       } else if (row.value !== null && typeof row.value === 'object') {
@@ -168,7 +194,7 @@ function assignmentCredential(value: string, depth = 0): boolean {
     }
     return false;
   }
-  if (fallbackAssignments(value, doubleQuotes, credentialLiteral)) return true;
+  if (fallbackAssignments(value, doubleQuotes, (name, literal) => memoryLiteral(name, literal, path))) return true;
   if (!value.includes('\\')) return false;
   // Inspect each adjacent unescaped quote pair, including a previous closing quote
   // as the next opening quote. Each span is scanned once, even after stray prose quotes.
@@ -192,11 +218,11 @@ function assignmentCredential(value: string, depth = 0): boolean {
   return false;
 }
 /** Stronger memory policy: shorter/legacy keys, generic literal assignments, auth headers, URL passwords and short JWT signatures. */
-function supplementalCredential(value: string): boolean {
+function supplementalCredential(value: string, path: string): boolean {
   const legacy = /\b(?:sk|pk|rk)-(?:proj-)?[a-z0-9_-]{16,}|\b(?:gh[pousr]_[a-z0-9]{16,19}|github_pat_[a-z0-9_]{16,19})\b|\bauthorization\s*:\s*(?:bearer|basic)\s+\S+/i;
   // Shared findings already returned above; this fallback retains mixed-case and long markers.
   const privateKey = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/i.test(value);
-  return assignmentCredential(value) || legacy.test(value) || privateKey || credentialJwt(value) || credentialUrl(value);
+  return memoryAssignment(value, path) || legacy.test(value) || privateKey || credentialJwt(value) || credentialUrl(value);
 }
 /** Scan complete JWT segments linearly while retaining the stronger eight-character signature floor. */
 function credentialJwt(value: string): boolean {

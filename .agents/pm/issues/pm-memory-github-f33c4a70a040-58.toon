@@ -6,8 +6,42 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#58","github_author:unbraind"
 created_at: "2026-11-10T12:01:53Z"
-updated_at: "2026-11-19T11:45:45.518Z"
+updated_at: "2026-12-04T21:00:58.408Z"
 author: pm-github
+comments[9]{created_at,author,text}:
+  "2026-12-04T20:31:58.699Z",codex-sol,"Read the issue and all comments. Compare the installed SDK scanner with the memory write guards, retain the typed refusals, and verify the shared behavior through remember, import and portable transfer with synthetic fixtures."
+  "2026-12-04T20:34:34.420Z",codex-sol,"The published 2026.12.3 SDK detects the tested escaped JSON wrappers and numeric descendants. The SDK only reports the containing field for raw JSON, and structured paths can contain user-controlled keys. Filed unbraind/pm-cli#1816 for value-free nested locations. Use the SDK rule and a package-owned containing path while retaining stricter memory-only policy."
+  "2026-12-04T20:39:06.245Z",codex-sol,"Implementation revert proof: ran the updated sdk-structured-secret.test.ts against the origin/main source with the same 2026.12.3 SDK. All 11 table rows failed because the old refusal had no SDK rule and path; the separate command output test failed because it lacked the redacted field and rule diagnostic. The pre-existing allow control passed. All fixture values were synthetic."
+  "2026-12-04T20:42:47.690Z",codex-sol,"Typecheck, lint, docstring, duplication, production audit and pack dry-run passed. Strict tracked health passed without global extensions. The ordinary local health check reports the pre-existing global pm-github host version skew; the package does not change global extensions."
+  "2026-12-04T20:50:02.134Z",codex-sol,"The 2026.12.3 trial passed the linked tests and packed npm/Bun tests on Bun 1.4.5, while Bun 1.3.5 hit an archive-install error. The 2026.12.1 release has the required shared scanner behavior and passed a local archive-install probe on Bun 1.3.5. Pinning the package floor and development host to 2026.12.1 and rerunning the package tests. The later SDK/Bun compatibility is tracked in pm-memory-7jhz."
+  "2026-12-04T20:51:16.619Z",codex-sol,Final SDK floor and development pin are 2026.12.3. The audit of the 2026.12.1 candidate reported a high-severity bundled tar dependency. On 2026.12.3 the linked named files passed via pm test and the packed consumer test passed with npm and Bun 1.4.5. Bun 1.3.5 archive installation remains tracked in pm-memory-7jhz. Production npm audit reported zero advisories.
+  "2026-12-04T20:56:14.543Z",codex-sol,Review of the first pushed head identified the architecture guide minimum and asked about details on native host refusals and overlap in the local assignment supplement. Verify the SDK refusal contract and retain the independent memory-only policy where the raw SDK scan has gaps.
+  "2026-12-04T21:00:54.340Z",codex-sol,"Review follow-up updates the architecture SDK floor, reports the stable host guard code at the mutation root for native refusals, and limits the local assignment supplement to memory-specific behavior. The native SDK error has no structured findings, recorded upstream in pm-cli#1816. The existing nested short npm case fails if its SDK bridge is removed. The bridge now applies only to that member and keeps the SDK rule ID, tracked in pm-cli#1817 and pm-memory-ixwc."
+  "2026-12-04T21:00:56.016Z",codex-sol,"All 67 review-targeted assertions passed through pm test. Replaying the updated SDK review and refusal tests on the first pushed source failed five assertions: three native refusal paths lacked the safe guard diagnostic, the architecture showed the old host floor, and the short nested npm case lacked its SDK rule ID. Typecheck, lint, docstring, duplication, and build passed."
+files[12]{path,scope}:
+  CHANGELOG.md,project
+  manifest.json,project
+  package-lock.json,project
+  package.json,project
+  src/commands.ts,project
+  src/core.ts,project
+  src/memory.ts,project
+  src/transfer.ts,project
+  test/assignment-grammar.test.ts,project
+  test/sdk-review-r5.test.ts,project
+  test/sdk-secret-refusal.test.ts,project
+  test/sdk-structured-secret.test.ts,project
+tests[3]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  env PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 PM_TEST_DEPTH=quick node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/sdk-structured-secret.test.ts test/sdk-secret-refusal.test.ts test/full-value-privacy.test.ts test/source-refusal-remedies.test.ts test/sdk-review-r5.test.ts test/assignment-grammar.test.ts test/compound-credentials.test.ts test/reference-suffix-scanner.test.ts,project,codex-sol,"2026-12-04T20:39:08.436Z",local_mutation,fix/sdk-memory-scanner-58
+  env PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 PM_TEST_DEPTH=quick node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/reference-suffix-consumer.acceptance.ts,project,codex-sol,"2026-12-04T20:50:13.451Z",local_mutation,fix/sdk-memory-scanner-58
+  env PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 PM_TEST_DEPTH=quick node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/sdk-secret-refusal.test.ts test/sdk-review-r5.test.ts test/assignment-grammar.test.ts test/reference-suffix-scanner.test.ts test/reference-suffix.test.ts,project,codex-sol,"2026-12-04T20:59:39.365Z",local_mutation,fix/sdk-memory-scanner-58
+docs[6]{path,scope}:
+  .agents/pm/tasks/pm-memory-2mvc.toon,project
+  .agents/pm/tasks/pm-memory-7jhz.toon,project
+  .agents/pm/tasks/pm-memory-ixwc.toon,project
+  ARCHITECTURE.md,project
+  docs/sdk-adoption.md,project
+  README.md,project
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-11-10T12:01:53Z"

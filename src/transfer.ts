@@ -117,17 +117,19 @@ function diagnosticPath(path: string): string {
 /** Validate all represented raw bytes, including unknown frontmatter, before target writes. */
 function sourcePrivacy(input: readonly { path: string; bytes: Buffer }[], allowEmail?: boolean): void {
   const offenses: string[] = []; const remedies = new Set<string>();
+  const credentialFindings: NonNullable<MemoryError['credentialFindings']>[number][] = [];
   for (const source of input) {
     const content = source.bytes.toString('utf8');
     try { privacy(content, allowEmail); }
     catch (error) {
       const failure = privacyRefusal(error);
       remedies.add(failure.remedy);
+      credentialFindings.push(...failure.credentialFindings ?? []);
       offenses.push(`${diagnosticPath(source.path)}:${content.includes('\n') ? 'multiline' : 'line 1'} (${failure.message})`);
     }
   }
   if (offenses.length > 1) remedies.add(MULTI_FILE_REMEDY);
-  if (offenses.length > 0) throw new MemoryError('privacy', `Import refused: ${offenses.join('; ')}`, [...remedies].join('; '));
+  if (offenses.length > 0) throw new MemoryError('privacy', `Import refused: ${offenses.join('; ')}`, [...remedies].join('; '), credentialFindings.length === 0 ? undefined : { credentialFindings });
 }
 /** Validate an immutable legacy snapshot before reading any target state. */
 export function parseLegacyOrigins(value: unknown, from: Harness): LegacyOriginRecord[] {
@@ -389,8 +391,8 @@ function exportPrivacy(item: Memory): void {
   ]);
   if (item.document !== undefined) fields.set('document.original', Buffer.from(item.document.original, 'base64').toString('utf8'));
   for (const [field, value] of fields) {
-    try { privacy(value, true); }
-    catch (error) { const refusal = privacyRefusal(error); throw new MemoryError('privacy', `Export refused for record ${diagnosticPath(item.id)}, field ${field}: ${refusal.message}`, refusal.remedy, { cause: refusal }); }
+    try { privacy(value, true, `$.${field}`); }
+    catch (error) { const refusal = privacyRefusal(error); throw new MemoryError('privacy', `Export refused for record ${diagnosticPath(item.id)}, field ${field}: ${refusal.message}`, refusal.remedy, { cause: refusal, credentialFindings: refusal.credentialFindings }); }
   }
 }
 /** Export exact imported bytes when semantically unchanged, with conflict-safe native generation otherwise. */
