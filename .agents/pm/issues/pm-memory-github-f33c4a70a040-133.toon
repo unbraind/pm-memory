@@ -1,0 +1,31 @@
+id: pm-memory-github-f33c4a70a040-133
+title: "Refusal audit precision: nested-function returns and thrown const selections in .catch callbacks"
+description: "GH issue #133: https://github.com/unbraind/pm-memory/issues/133 · author @unbraind · created 2026-12-05T07:24:38Z · updated 2026-12-05T07:25:10Z"
+type: Issue
+status: open
+priority: 2
+tags[2]: "gh:unbraind/pm-memory#133","github_author:unbraind"
+created_at: "2026-12-05T07:24:38Z"
+updated_at: "2026-12-05T09:16:05.229Z"
+author: pm-github
+comments[3]{created_at,author,text}:
+  "2026-12-05T09:14:31.785Z",codex-sol,Scope is the refusal audit and its fixtures. Require the nearest function to be the promise catch callback for returned rejections. Recognize an immutable typed-error selection when the callback directly exits with that exact binding. Keep synchronous catch behavior unchanged.
+  "2026-12-05T09:15:33.210Z",codex-sol,"Node 26 revert proof: with both fixtures present and the original audit rule, the targeted run exited 1 with two independent failures. Nested-function return produced no diagnostic instead of re-codes an existing typed error. The unchanged const thrown from the callback incorrectly produced that diagnostic instead of none. Reapplying both rule changes made the same two tests pass."
+  "2026-12-05T09:16:02.662Z",codex-sol,"Node 26 targeted PM replay passed all 15 tests, no skips. Typecheck, lint, docstring and duplication gates passed. No source or coverage policy changes. The audit checks lexical binding identity and disallows writes after initialization, shadowing, fulfilled returns, bare rejections, and returns within nested functions."
+files[1]{path,scope}:
+  test/review-boundaries.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test test/review-boundaries.test.ts,project,codex-sol,"2026-12-05T09:15:36.908Z",local_mutation,fix/refusal-audit-callback-carriers
+docs[1]{path,scope,note}:
+  docs/sdk-adoption.md,project,SDK error and boundary contract
+github_close_reason: ""
+github_closed_at: ""
+github_created_at: "2026-12-05T07:24:38Z"
+github_link_only: false
+github_number: 133
+github_release: ""
+github_state: open
+github_state_reason: unspecified
+github_updated_at: "2026-12-05T07:25:10Z"
+github_url: "https://github.com/unbraind/pm-memory/issues/133"
+body: "Two precision gaps in the delegated-refusal audit for promise `.catch(...)` callbacks (`test/review-boundaries.test.ts`). Each needs a fixture that fails on revert.\n\n1. **A return inside a nested function is accepted** (around line 128): `conditionalRejection` accepts `operation().catch(cause => { function inner() { return cause instanceof MemoryError ? Promise.reject(cause) : Promise.reject(refuseEntry(cause)); } inner(); })`, although the callback itself fulfils with `undefined`. Require the `return` to belong to the `.catch` callback's own body (nearest enclosing function is the callback).\n2. **A thrown immutable conditional selection is rejected** (around line 136): `operation().catch(cause => { const failure = cause instanceof MemoryError ? cause : refuseEntry(cause); throw failure; })` preserves the typed error, and the earlier rule accepted it, but the new carrier check rejects it because the conditional sits in a `VariableDeclarator`. Accept a `const` binding initialized by such a conditional when the callback throws or rejects with that binding and nothing reassigns it."
