@@ -6,12 +6,14 @@ status: open
 priority: 2
 tags[1]: "gh:unbraind/pm-memory#130"
 created_at: "2026-12-05T05:51:24.156Z"
-updated_at: "2026-12-05T06:03:03.253Z"
+updated_at: "2026-12-05T06:11:30.434Z"
 author: codex-sol
-comments[3]{created_at,author,text}:
+comments[5]{created_at,author,text}:
   "2026-12-05T05:51:29.680Z",codex-sol,"Scope: audit and fixtures only. Keep synchronous catch handling unchanged. Exercise returning the bare typed error, throwing it, and returning a rejected promise. Prove the returning fixture fails with the audit change reverted."
   "2026-12-05T06:02:50.379Z",codex-sol,"Revert proof: restoring only the original audit rule while keeping the new fixtures made the filtered delegated refusals test exit 1. The callback returning a bare MemoryError value produced no diagnostics instead of the expected re-coding diagnostic. Restoring the rule passed the focused file, typecheck and lint."
   "2026-12-05T06:02:54.869Z",codex-sol,No files under src or coverage settings changed. The full coverage gate is linked and runs locally and on the Node 26 release lane. The unchanged development advisories are already tracked by pm-memory-minimatch-audit and pm-memory-c8-glob-advisory.
+  "2026-12-05T06:06:34.255Z",codex-sol,"Review follow-up on the initial head: resolve the original callback parameter and package MemoryError bindings, and allow a returned conditional rejection. A direct MemoryError check is sufficient on either side of OR because it makes the guard true for a typed error. Exercise that rule alongside guards that can fall through."
+  "2026-12-05T06:11:22.449Z",codex-sol,"Review revert proofs all exited 1: matching MemoryError only by name missed a shadowed constructor, matching cause only by name missed a shadowed catch parameter, removing conditional rejection support rejected a valid returned Promise.reject branch, and treating an AND as sufficient allowed a typed error to fall through. The original returned-error proof still failed with the original audit. Restored gates passed: 12 focused tests with no skips, typecheck, and lint."
 files[1]{path,scope}:
   test/review-boundaries.test.ts,project
 tests[4]:
