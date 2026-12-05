@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
-import type { NewExpression, CallExpression, Node } from 'estree';
+import type { NewExpression, CallExpression, Node, CatchClause, ArrowFunctionExpression, FunctionExpression } from 'estree';
 import parser from '@babel/eslint-parser';
 import { readItemTransaction, readWorkspaceTransaction } from '@unbrained/pm-cli/sdk';
 import { MemoryError } from '../src/core.ts';
@@ -63,10 +63,20 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
       } else if (node.type === 'CallExpression' && node.callee.name === 'refusal') position = 1;
       else if (delegated) position = 0;
       else return;
-      const clause = context.sourceCode.getAncestors(node).reverse().find(parent => parent.type === 'CatchClause');
-      if (clause?.type !== 'CatchClause') return;
+      const ancestors = context.sourceCode.getAncestors(node);
+      const handler = ancestors.findLast((candidate, index): candidate is CatchClause | ArrowFunctionExpression | FunctionExpression => {
+        if (candidate.type === 'CatchClause') return true;
+        if (candidate.type !== 'ArrowFunctionExpression' && candidate.type !== 'FunctionExpression') return false;
+        const call = ancestors[index - 1];
+        return call?.type === 'CallExpression' && call.arguments[0] === candidate && call.callee.type === 'MemberExpression'
+          && (call.callee.computed
+            ? call.callee.property.type === 'Literal' && call.callee.property.value === 'catch'
+            : call.callee.property.type === 'Identifier' && call.callee.property.name === 'catch');
+      });
+      if (handler === undefined) return;
       onTranslation();
-      const caught = clause.param?.type === 'Identifier' ? clause.param.name : undefined;
+      const parameter = handler.type === 'CatchClause' ? handler.param : handler.params[0];
+      const caught = parameter?.type === 'Identifier' ? parameter.name : undefined;
       const options = node.arguments[position];
       const retained = delegated
         ? options?.type === 'Identifier' && options.name === caught
@@ -77,7 +87,7 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
       // constructions must additionally rethrow an existing typed error; the guard may be a conditional selecting the
       // caught typed error, a direct `caught instanceof MemoryError` rethrow, or a negated foreign-type test.
       if (caught === undefined || (node.type === 'CallExpression' && !delegated)) return;
-      const parent = context.sourceCode.getAncestors(node).at(-1);
+      const parent = ancestors.at(-1);
       const conditional = parent !== undefined && parent.type === 'ConditionalExpression' && parent.alternate === node && parent.test.type === 'BinaryExpression' && parent.test.operator === 'instanceof' && parent.test.left.type === 'Identifier' && parent.test.left.name === caught && parent.test.right.type === 'Identifier' && parent.test.right.name === 'MemoryError' && parent.consequent.type === 'Identifier' && parent.consequent.name === caught;
       // Only known disjoint classes prove that a MemoryError will take the rethrow branch.
       // Error itself includes MemoryError, and an arbitrary constructor may do so too.
@@ -85,7 +95,7 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
       const guardTest = (test: Node): boolean => test.type === 'BinaryExpression' && test.operator === 'instanceof' && test.left.type === 'Identifier' && test.left.name === caught && test.right.type === 'Identifier' && test.right.name === 'MemoryError'
         || test.type === 'LogicalExpression' && test.operator === '||' && (guardTest(test.left) || guardTest(test.right))
         || test.type === 'UnaryExpression' && test.operator === '!' && negatedForeign(test.argument);
-      const rethrowsTyped = conditional || clause.body.body.some(statement => {
+      const rethrowsTyped = conditional || handler.body.type === 'BlockStatement' && handler.body.body.some(statement => {
         if (statement.type !== 'IfStatement' || statement.range![1] > node.range![0]) return false;
         if (!guardTest(statement.test)) return false;
         const consequent = statement.consequent;
@@ -176,6 +186,21 @@ test('the cause audit reports variable categories, bare catches and typed re-cod
   assert.equal(reported("import { MemoryError } from './core.ts';\nfunction translate() { try { JSON.parse('{'); } catch (error) { if (!(error instanceof SyntaxError) || error.message !== 'conflict') throw error; throw new MemoryError('conflict', 'Typed refusal', 'Remedy', { cause: error }); } }"), false, 'A negated foreign-type guard that rethrows the caught error must stay silent');
   for (const category of ['privacy', 'format', 'schema']) {
     assert.equal(reported(`import { MemoryError } from './core.ts';\nfunction translate() { try { JSON.parse('{'); } catch { throw new MemoryError('${category}', 'Established re-diagnosis', 'Remedy'); } }`), false, `The established ${category} exclusion must stay silent`);
+  }
+});
+
+test('the cause audit checks delegated refusals in promise catch callbacks', () => {
+  const cases = [
+    ['operation().catch((cause: unknown) => { throw refuseEntry(); });', ['loses the caught error', 're-codes an existing typed error']],
+    ["operation()['catch'](function (cause) { throw directoryRefusal(cause); });", ['re-codes an existing typed error']],
+    ['operation().catch(cause => { if (cause instanceof MemoryError) throw cause; throw fileEvidenceRefusal(cause); });', []],
+    ['operation().catch(cause => cause instanceof MemoryError ? cause : refuseEntry(cause));', []],
+    ['operation().then(cause => refuseEntry(cause));', []],
+    ['try { operation(); } catch (outer) { retry().catch(inner => { throw refuseEntry(outer); }); }', ['loses the caught error', 're-codes an existing typed error']],
+  ] as const;
+  for (const [source, expected] of cases) {
+    const actual = auditSource('synthetic-promise-cause.ts', source).map(message => message.message);
+    assert.deepEqual(actual, expected.map(message => `Operational translation ${message}`), source);
   }
 });
 

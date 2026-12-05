@@ -68,9 +68,11 @@ function privacySize(value: string, aggregate = false): void {
 }
 /** Refuse SDK credentials and stricter memory-only matches before persistence. */
 export function privacy(value: string, allowEmail = false, path = '$'): void { inspectPrivacy(value, allowEmail, false, path); }
+/** Maximum bytes in a complete wire inventory. */
+export const MAX_AGGREGATE_BYTES = 16 * 1024 * 1024;
 /** Bound the complete wire inventory independently of each decoded memory value. */
 export function aggregateSize(bytes: number): void {
-  if (bytes > 16 * 1024 * 1024) throw new MemoryError('privacy', 'Memory aggregate size limit exceeded', 'Split the import or export into inventories of at most 16 MiB including companion manifests');
+  if (bytes > MAX_AGGREGATE_BYTES) throw new MemoryError('privacy', 'Memory aggregate size limit exceeded', 'Split the import or export into inventories of at most 16 MiB including companion manifests');
 }
 /** Inspect a bounded wire companion without imposing the decoded-value byte ceiling. */
 export function aggregatePrivacy(value: string, allowEmail = false): void { inspectPrivacy(value, allowEmail, true, '$'); }

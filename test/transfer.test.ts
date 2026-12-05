@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import promises, { cp, mkdir, readFile, readdir, rename, truncate, utimes, writeFile, symlink, rm } from 'node:fs/promises';
+import promises, { cp, lstat as namedLstat, mkdir, readFile, readdir, rename, truncate, utimes, writeFile, symlink, rm } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { exportDir, importDir, remember, POLICY_MANIFEST } from '../index.ts';
 import type { PortablePolicyManifest } from '../index.ts';
@@ -8,7 +8,7 @@ import { harness, safePath } from '../src/transfer.ts';
 import { Store } from '../src/store.ts';
 import { tracker, snapshot } from './helpers.ts';
 import { MemoryError } from '../src/core.ts';
-import { afterLstat, syncFsMock } from './support/file-observation.ts';
+import { afterLstat, measureFileReads, reportZeroSize, syncFsMock } from './support/file-observation.ts';
 
 /** A synthetic source directory includes CRLF, BOM, YAML nesting, wiki links and a non-fact index. */
 const FIXTURE: Record<string, string> = {
@@ -173,6 +173,17 @@ test('import preserves missing/../note.md for the filesystem lookup', async t =>
   assert.equal(hook.mock.calls[0].arguments[0], path);
 });
 
+test('missing relative import operands never disclose the working directory', async t => {
+  const { root, options } = await tracker(t);
+  const operand = relative(process.cwd(), root) + sep + ['missing', '..', 'note.md'].join(sep);
+  await assert.rejects(importDir(operand, { ...options, from: 'claude-code' }), (error: NodeJS.ErrnoException) => {
+    assert.equal(error.code, 'ENOENT');
+    assert.ok(error.message.includes(operand));
+    assert.ok(!String(error).includes(process.cwd()));
+    return true;
+  });
+});
+
 test('import walks a relative directory operand with a trailing separator', async t => {
   const { root, options } = await tracker(t);
   const source = await fixture(root, { 'note.md': 'Stable guidance' });
@@ -220,48 +231,53 @@ test('import caps reads at the validated length even when the file grows', async
 });
 
 for (const peer of [false, true]) {
-  test(`export refuses a replaced ${peer ? 'peer publication' : 'existing file'} even when its bytes match`, async t => {
-    const { root, options } = await tracker(t);
-    await remember('Stable guidance', { ...options, kind: 'reference', slug: 'note' });
-    const output = join(root, 'output');
-    const original = join(root, 'original');
-    await exportDir(original, { ...options, to: 'claude-code' });
-    const before = await snapshot(original);
-    const note = join('memories', 'note.md');
-    if (!peer) {
-      await cp(original, output, { recursive: true });
-      const bytes = await readFile(join(original, note));
-      const different = Buffer.from(bytes);
-      different[0] ^= 1;
-      await writeFile(join(output, note), different);
-      await assert.rejects(exportDir(output, { ...options, to: 'claude-code' }), { code: 'conflict' });
-      await writeFile(join(output, note), bytes);
-    }
-    const path = join(output, note);
-    const trackerBefore = await snapshot(options.workspace);
-    afterLstat(t, path, async () => {
-      await rename(path, join(root, 'detached.md'));
-      await writeFile(path, await readFile(join(original, 'memories', 'note.md')));
-    });
-    await assert.rejects(exportDir(output, { ...options, to: 'claude-code', onStep: async step => {
-      if (peer && step === 'permissions') await cp(original, output, { recursive: true });
-    } }), { constructor: MemoryError, code: 'conflict' });
-    assert.deepEqual(await snapshot(output), before);
-    assert.deepEqual(await snapshot(options.workspace), trackerBefore);
-    assert.ok(!(await readdir(root)).some(name => name.startsWith('.pm-memory-export-')));
-    if (peer) {
-      const unreadable = join(root, 'unreadable-peer');
-      const lstat = promises.lstat;
-      const hook = t.mock.method(promises, 'lstat', async (...args: Parameters<typeof lstat>) => {
-        if (args[0] === join(unreadable, POLICY_MANIFEST)) throw Object.assign(new Error('Synthetic permission failure'), { code: 'EACCES' });
-        return lstat(...args);
+  test(`export refuses a replaced ${peer ? 'peer publication' : 'existing file'} even when its bytes match`, { concurrency: false }, async owner => {
+    const originalLstat = promises.lstat;
+    await owner.test('comparison and nested mock teardown', async t => {
+      const { root, options } = await tracker(t);
+      await remember('Stable guidance', { ...options, kind: 'reference', slug: 'note' });
+      const output = join(root, 'output');
+      const original = join(root, 'original');
+      await exportDir(original, { ...options, to: 'claude-code' });
+      const before = await snapshot(original);
+      const note = join('memories', 'note.md');
+      if (!peer) {
+        await cp(original, output, { recursive: true });
+        const bytes = await readFile(join(original, note));
+        const different = Buffer.from(bytes);
+        different[0] ^= 1;
+        await writeFile(join(output, note), different);
+        await assert.rejects(exportDir(output, { ...options, to: 'claude-code' }), { code: 'conflict' });
+        await writeFile(join(output, note), bytes);
+      }
+      const path = join(output, note);
+      const trackerBefore = await snapshot(options.workspace);
+      afterLstat(t, path, async () => {
+        await rename(path, join(root, 'detached.md'));
+        await writeFile(path, await readFile(join(original, 'memories', 'note.md')));
       });
-      syncFsMock(t, hook);
-      await assert.rejects(exportDir(unreadable, { ...options, to: 'claude-code', onStep: async step => {
-        if (step === 'permissions') await cp(original, unreadable, { recursive: true });
+      await assert.rejects(exportDir(output, { ...options, to: 'claude-code', onStep: async step => {
+        if (peer && step === 'permissions') await cp(original, output, { recursive: true });
       } }), { constructor: MemoryError, code: 'conflict' });
-      assert.deepEqual(await snapshot(unreadable), before);
-    }
+      assert.deepEqual(await snapshot(output), before);
+      assert.deepEqual(await snapshot(options.workspace), trackerBefore);
+      assert.ok(!(await readdir(root)).some(name => name.startsWith('.pm-memory-export-')));
+      if (peer) await t.test('unreadable peer restores its mock before the outer mock', async sub => {
+        const unreadable = join(root, 'unreadable-peer');
+        const lstat = promises.lstat;
+        const hook = sub.mock.method(promises, 'lstat', async (...args: Parameters<typeof lstat>) => {
+          if (args[0] === join(unreadable, POLICY_MANIFEST)) throw Object.assign(new Error('Synthetic permission failure'), { code: 'EACCES' });
+          return lstat(...args);
+        });
+        syncFsMock(sub, hook);
+        await assert.rejects(exportDir(unreadable, { ...options, to: 'claude-code', onStep: async step => {
+          if (step === 'permissions') await cp(original, unreadable, { recursive: true });
+        } }), { constructor: MemoryError, code: 'conflict' });
+        assert.deepEqual(await snapshot(unreadable), before);
+      });
+    });
+    assert.equal(promises.lstat, originalLstat);
+    assert.equal(namedLstat, originalLstat);
   });
 }
 
@@ -301,43 +317,52 @@ test('import refuses a late change to a completed subtree', async t => {
   await assertImportRefused(source, { ...options, from: 'claude-code' }, before);
 });
 
-test('ordinary import reads bytes through one source handle', async t => {
-  const { root, options } = await tracker(t);
-  const bytes = 'Ordinary guidance with its final newline.\n';
-  const source = await fixture(root, { 'MEMORY.md': '- [Note](note.md)\n', 'note.md': bytes });
-  const path = join(source, 'note.md');
-  const open = promises.open;
-  let bytesRead = 0;
-  const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
-    const handle = await open(...args);
-    if (args[0] === path) {
-      const read = handle.read.bind(handle);
-      t.mock.method(handle, 'read', async (buffer: Buffer, offset: number, length: number, position: number) => {
-        const result = await read(buffer, offset, length, position);
-        bytesRead += result.bytesRead;
-        return result;
-      });
+for (const zeroSize of [false, true]) {
+  test(zeroSize ? 'zero-size regular import reads bytes through EOF' : 'ordinary import reads bytes through one source handle', async t => {
+    const { root, options } = await tracker(t);
+    const bytes = 'Ordinary guidance with its final newline.\n';
+    const source = await fixture(root, { 'MEMORY.md': '- [Note](note.md)\n', 'note.md': bytes });
+    const path = join(source, 'note.md');
+    const output = join(root, 'output');
+    const exportedPath = join(output, 'note.md');
+    const open = promises.open;
+    let sourceBytes = () => 0;
+    const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
+      const handle = await open(...args);
+      if (args[0] === path || zeroSize && args[0] === exportedPath) {
+        if (zeroSize) reportZeroSize(t, handle);
+        const measured = measureFileReads(t, handle, zeroSize ? 7 : Infinity);
+        if (args[0] === path) sourceBytes = measured;
+      }
+      return handle;
+    });
+    syncFsMock(t, hook);
+    const ordinaryRead = promises.readFile;
+    const byName = t.mock.method(promises, 'readFile', async (...args: Parameters<typeof ordinaryRead>) => {
+      if (args[0] === path) assert.fail('Source bytes must come from the validated file handle');
+      return ordinaryRead(...args);
+    });
+    syncFsMock(t, byName);
+    const lstat = promises.lstat;
+    const sourceStat = t.mock.method(promises, 'lstat', (async (input, options) => {
+      const observed = await lstat(input, options);
+      if ((input === path || zeroSize && input === exportedPath) && typeof observed.ino === 'bigint') {
+        observed.ino = 0n;
+        if (zeroSize) observed.size = 0n;
+      }
+      return observed;
+    }) as typeof lstat);
+    syncFsMock(t, sourceStat);
+    assert.equal((await importDir(source, { ...options, from: 'claude-code' })).imported, 2);
+    assert.equal(hook.mock.calls.filter(call => call.arguments[0] === path).length, 1);
+    assert.equal(sourceBytes(), Buffer.byteLength(bytes));
+    await exportDir(output, { ...options, to: 'claude-code' });
+    assert.equal(await readFile(exportedPath, 'utf8'), bytes);
+    if (zeroSize) {
+      // The zero-size stat hint must not reject an existing export that has matching bytes.
+      await exportDir(output, { ...options, to: 'claude-code' });
+      await writeFile(exportedPath, bytes + 'Extra content');
+      await assert.rejects(exportDir(output, { ...options, to: 'claude-code' }), { code: 'conflict' });
     }
-    return handle;
   });
-  syncFsMock(t, hook);
-  const ordinaryRead = promises.readFile;
-  const byName = t.mock.method(promises, 'readFile', async (...args: Parameters<typeof ordinaryRead>) => {
-    if (args[0] === path) assert.fail('Source bytes must come from the validated file handle');
-    return ordinaryRead(...args);
-  });
-  syncFsMock(t, byName);
-  const lstat = promises.lstat;
-  const noFileId = t.mock.method(promises, 'lstat', (async (input, options) => {
-    const observed = await lstat(input, options);
-    if (input === path && typeof observed.ino === 'bigint') observed.ino = 0n;
-    return observed;
-  }) as typeof lstat);
-  syncFsMock(t, noFileId);
-  assert.equal((await importDir(source, { ...options, from: 'claude-code' })).imported, 2);
-  assert.equal(hook.mock.calls.filter(call => call.arguments[0] === path).length, 1);
-  assert.equal(bytesRead, Buffer.byteLength(bytes));
-  const output = join(root, 'output');
-  await exportDir(output, { ...options, to: 'claude-code' });
-  assert.equal(await readFile(join(output, 'note.md'), 'utf8'), bytes);
-});
+}
