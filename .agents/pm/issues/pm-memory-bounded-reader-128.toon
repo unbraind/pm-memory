@@ -2,13 +2,18 @@ id: pm-memory-bounded-reader-128
 title: Bounded reader follow-ups
 description: "Preserve bounded reads, portable errors, explicit path evidence and structural audit integrity."
 type: Issue
-status: open
+status: closed
 priority: 1
 tags[1]: "gh:unbraind/pm-memory#128"
 created_at: "2026-12-05T03:27:20.093Z"
-updated_at: "2026-12-05T03:49:54.914Z"
+updated_at: "2026-12-05T11:34:46.529Z"
+closed_at: "2026-12-05T11:34:46.500Z"
+completed_at: "2026-12-05T11:34:46.500Z"
 author: codex-sol
 acceptance_criteria: All six findings have independent failing revert controls and passing named regressions.
+resolution: "Fixed by unbraind/pm-memory#129, merged as b084748."
+expected_result: "The fix for GitHub issue #128 lands with regressions that fail on revert, and exact-head CI passes."
+actual_result: unbraind/pm-memory#129 merged as b084748 with exact-head CI green and the evidence recorded on this item; issue #128 is closed.
 comments[6]{created_at,author,text}:
   "2026-12-05T03:27:23.228Z",codex-sol,"Confirmed no imported item matches the GitHub issue. Plan: keep single-handle reads bounded, track path identities separately from searched bytes, and test the promise catch audit and mock teardown on the supported runtime floor."
   "2026-12-05T03:36:00.225Z",codex-sol,"Independent revert proofs, with all other fixes and regressions present (each command exited 1):\n1. Skip the EOF continuation when stat reports zero. The zero-size import regression in test/transfer.test.ts observed 0 of 42 bytes from the validated handle.\n2. Observe the absolute anchored name first again. The missing relative operand regression in test/transfer.test.ts failed its diagnostic assertion for exposing the working directory.\n3. Drop special entries during inventory. The explicit FIFO/socket regression in test/verify.test.ts got unknown instead of verified.\n4. Remove the final explicit path check. Each workspace race in test/verify.test.ts failed with a missing rejection: removal, inode replacement, device change, type change and symlink retargeting.\n5. Restrict structural audit to lexical catches. The promise catch corpus in test/review-boundaries.test.ts got no diagnostic where it expected both lost-cause and typed re-code findings.\n6. Install the peer lstat mock on the enclosing test again. Node 22.18.0 passed the peer case but failed the subsequent original-lstat identity assertion in test/transfer.test.ts.\n\nThe first five controls ran on Node 26.13.0, using node --import ./test/support/file-deadline.ts --test --test-name-pattern with the corresponding named test file. The sixth selected both the peer case and the subsequent identity assertion on Node 22.18.0."
@@ -30,4 +35,7 @@ tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/transfer.test.ts test/verify.test.ts test/review-boundaries.test.ts test/review-followup.test.ts,project,codex-sol,"2026-12-05T03:32:50.229Z",local_mutation,fix/bounded-reader-128
 docs[1]{path,scope}:
   ARCHITECTURE.md,project
+close_reason: Merged in unbraind/pm-memory#129 (b084748); GitHub issue #128 closed by that PR. github_url linked so the gated importer updates this item instead of creating a duplicate mirror.
+github_number: 128
+github_url: "https://github.com/unbraind/pm-memory/issues/128"
 body: ""
