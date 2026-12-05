@@ -5,7 +5,7 @@ import { isCanceled } from './lifecycle.ts';
 import { mkdir, writeFile, mkdtemp, rename, rm, access, chmod } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type { BigIntStats, Stats } from 'node:fs';
-import { basename, dirname, join, parse, resolve, sep } from 'node:path';
+import { basename, dirname, format, join, parse, resolve, sep } from 'node:path';
 import { certifyCompleteListResult, readSettings, resolveAuthorIdentity, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
 import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
 import type { FilesystemEntry } from './filesystem-entry.ts';
@@ -71,8 +71,8 @@ interface ImportInventory {
 
 /** Extend the inspected path without collapsing components the filesystem must resolve. */
 function importChildPath(path: string, name: string): string {
-  if (path.endsWith(sep) || (sep === '\\' && (path.endsWith('/') || /^[a-z]:$/i.test(path)))) return path + name;
-  return `${path}${sep}${name}`;
+  const root = path.endsWith('/') || path.endsWith(sep) ? path : parse(path).root;
+  return format({ dir: path, root, base: name });
 }
 
 /** Read regular source files recursively and verify each directory after its children. */

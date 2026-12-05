@@ -34,6 +34,7 @@ test('verification differentiates stale, verified and unknown with native audit 
   await assert.rejects(verify({ ...options, root: join(root, 'src', 'entry.ts') }), /not a regular directory/);
   assert.equal((await checkClaim({ type: 'file', value: '/absolute/file.ts' }, root, false)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'file', value: '../escape.ts' }, root, false)).verdict, 'unknown');
+  assert.equal((await checkClaim({ type: 'file', value: '.' }, root, false)).verdict, 'verified');
   assert.equal((await checkClaim({ type: 'file', value: 'src' }, root, false)).verdict, 'verified');
   assert.equal((await checkClaim({ type: 'file', value: 'src/entry.ts/missing.ts' }, root, false)).verdict, 'stale');
   const outside = await tracker(t); await writeFile(join(outside.root, 'outside.ts'), 'outside');
@@ -151,6 +152,31 @@ test('verification follows a stable in-root directory alias to its inventoried t
   await writeFile(join(directory, 'entry.ts'), 'Inventoried source');
   await symlink(directory, join(root, 'alias'), 'junction');
   assert.equal((await checkClaim({ type: 'file', value: 'alias/entry.ts' }, root, false)).verdict, 'verified');
+});
+
+test('verification refuses an in-root directory alias that changes during resolution', async t => {
+  const { root } = await tracker(t);
+  const alias = join(root, 'alias');
+  const entry = join(alias, 'entry.ts');
+  for (const name of ['src', 'alternate']) {
+    await mkdir(join(root, name));
+    await writeFile(join(root, name, 'entry.ts'), 'Inventoried source');
+  }
+  await symlink(join(root, 'src'), alias, 'junction');
+  const observed = await evidence(root);
+  const realpath = promises.realpath;
+  let moved = false;
+  const hook = t.mock.method(promises, 'realpath', (async (path: Parameters<typeof realpath>[0]) => {
+    const resolved = await realpath(path);
+    if (path === entry && !moved) {
+      moved = true;
+      await rename(alias, join(root, 'previous'));
+      await symlink(join(root, 'alternate'), alias, 'junction');
+    }
+    return resolved;
+  }) as typeof realpath);
+  syncFsMock(t, hook);
+  await assert.rejects(checkClaim({ type: 'file', value: 'alias/entry.ts' }, root, false, observed), { code: 'verify', message: /File evidence changed/ });
 });
 
 test('verification keeps paths that appear after inventory unknown', async t => {

@@ -6,11 +6,11 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-12-05T00:01:03.573Z"
+updated_at: "2026-12-05T00:29:20.560Z"
 author: pm-github
 dependencies[1]{id,kind,created_at,author,source_kind,author_source}:
   pm-memory-github-f33c4a70a040-115,related,"2026-12-04T22:37:42.571Z",codex-sol,"cli:update:dep",detected
-comments[14]{created_at,author,text}:
+comments[16]{created_at,author,text}:
   "2026-12-04T22:30:44.359Z",codex-sol,"Pair with imported item pm-memory-github-f33c4a70a040-115. Both upstream issues were read in full and have no comments. Bind bounded import, both export comparisons, and verification text reads to validated open handles. Revalidate directory identity around enumeration and source reads. Prove refusal and unchanged durable state with deterministic filesystem fixtures."
   "2026-12-04T22:37:46.407Z",codex-sol,Initial baseline failed all seven added checks across transfer and verification. Both named export comparisons now share the bounded reader. A separate SDK-boundary check is tracked in pm-memory-federation-source-binding. The existing c8 advisory remains tracked; the separate minimatch development advisory is in pm-memory-minimatch-audit.
   "2026-12-04T22:44:52.755Z",codex-sol,"The named linked suites passed 38 of 38 and 10 of 10 under pm test with telemetry and Sentry disabled. Replaying only the regression names against origin/main failed all 11 assertions across two runs. Import demonstrated the file and ancestor swaps, bounded growth, truncated read, an open-time disappearance, an in-place timestamp change, and the single-open byte-identical control. Both export comparisons accepted an identical replacement on the baseline. Verification accepted replacement at enumeration and at the handle validation seam on the baseline. The fixed refusals preserve tracker snapshots and existing export files, and remove staging."
@@ -25,6 +25,8 @@ comments[14]{created_at,author,text}:
   "2026-12-05T00:00:11.429Z",codex-sol,"PRRT_kwDOVPw2oc6_9T6n revert proofs: return unknown at the first no-inventory result and the two-root regression in test/verify.test.ts exits 1 (unknown instead of verified). Independently remove the confined canonical inventory lookup and the stable in-root alias regression also exits 1 (unknown instead of verified). With both changes restored, a single excluded target stays unknown and a later or canonically inventoried target verifies."
   "2026-12-05T00:00:12.691Z",codex-sol,"PRRT_kwDOVPw2oc6_9T6u revert proof: remove only O_NOFOLLOW from the shared reader open flags and the open-time swap regression in test/review-followup.test.ts exits 1 at source open must include O_NOFOLLOW (mask 0, expected 131072 on Linux). Restored the flag and retained the typed refusal and unused replacement assertions."
   "2026-12-05T00:01:01.392Z",codex-sol,"Restored branch verification: pm test --run --progress --only-last ran the linked transfer, verify and review-followup suites, 43 passed with zero failed or skipped. Typecheck, lint, docstring and duplication gates passed. The review follow-up stays on PR #127 and the item returns to open for orchestrator verification."
+  "2026-12-05T00:26:57.990Z",codex-sol,"Exact-head CI at 720f03c passed Node 22 and 1028 Node 26 tests. The Node 26 release gate reported 99.92% branch coverage against 100% required, with gaps at transfer.ts:74 and verify.ts:209,217. Cover the changed path and alias behavior within the original three-file test budget and keep the coverage threshold."
+  "2026-12-05T00:29:17.588Z",codex-sol,"Coverage follow-up: path.format appends the child without normalizing the operand, and tests exercise a trailing separator, the verification root itself, and an alias retarget during resolution. Removing the alias identity guard fails the targeted test with Missing expected rejection. Restored code: 45 passed with no failures or skips through the linked command on Node 26. The named-suite c8 run covers all branches reported missing by CI. Typecheck, lint, docstring and duplication gates passed."
 files[11]{path,scope}:
   src/filesystem-entry.ts,project
   src/transfer.ts,project

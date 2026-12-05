@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import promises, { cp, mkdir, readFile, readdir, rename, truncate, utimes, writeFile, symlink, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { exportDir, importDir, remember, POLICY_MANIFEST } from '../index.ts';
 import type { PortablePolicyManifest } from '../index.ts';
 import { harness, safePath } from '../src/transfer.ts';
@@ -171,6 +171,13 @@ test('import preserves missing/../note.md for the filesystem lookup', async t =>
     assert.deepEqual(await snapshot(options.workspace), before);
   }
   assert.equal(hook.mock.calls[0].arguments[0], path);
+});
+
+test('import walks a relative directory operand with a trailing separator', async t => {
+  const { root, options } = await tracker(t);
+  const source = await fixture(root, { 'note.md': 'Stable guidance' });
+  const path = relative(process.cwd(), source) + sep;
+  assert.equal((await importDir(path, { ...options, from: 'claude-code' })).imported, 1);
 });
 
 for (const ancestor of [false, true]) {
