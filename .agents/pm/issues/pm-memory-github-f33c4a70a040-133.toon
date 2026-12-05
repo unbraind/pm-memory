@@ -1,12 +1,14 @@
 id: pm-memory-github-f33c4a70a040-133
 title: "Refusal audit precision: nested-function returns and thrown const selections in .catch callbacks"
-description: "GH issue #133: https://github.com/unbraind/pm-memory/issues/133 · author @unbraind · created 2026-12-05T07:24:38Z · updated 2026-12-05T07:25:10Z"
+description: "GH issue #133: https://github.com/unbraind/pm-memory/issues/133 · author @unbraind · state reason completed · created 2026-12-05T07:24:38Z · updated 2026-12-05T11:42:10Z"
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#133","github_author:unbraind"
 created_at: "2026-12-05T07:24:38Z"
-updated_at: "2026-12-05T09:16:05.229Z"
+updated_at: "2026-12-05T12:07:31.141Z"
+closed_at: "2026-12-05T11:42:10Z"
+completed_at: "2026-12-05T11:42:10Z"
 author: pm-github
 comments[3]{created_at,author,text}:
   "2026-12-05T09:14:31.785Z",codex-sol,Scope is the refusal audit and its fixtures. Require the nearest function to be the promise catch callback for returned rejections. Recognize an immutable typed-error selection when the callback directly exits with that exact binding. Keep synchronous catch behavior unchanged.
@@ -18,14 +20,15 @@ tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --import ./test/support/file-deadline.ts --test test/review-boundaries.test.ts,project,codex-sol,"2026-12-05T09:15:36.908Z",local_mutation,fix/refusal-audit-callback-carriers
 docs[1]{path,scope,note}:
   docs/sdk-adoption.md,project,SDK error and boundary contract
-github_close_reason: ""
-github_closed_at: ""
+close_reason: "Closed on GitHub as completed on 2026-12-05T11:42:10Z; closing PR https://github.com/unbraind/pm-memory/pull/136 (\"Refusal audit precision for nested returns and const selections\")"
+github_close_reason: "Closed on GitHub as completed on 2026-12-05T11:42:10Z; closing PR https://github.com/unbraind/pm-memory/pull/136 (\"Refusal audit precision for nested returns and const selections\")"
+github_closed_at: "2026-12-05T11:42:10Z"
 github_created_at: "2026-12-05T07:24:38Z"
 github_link_only: false
 github_number: 133
 github_release: ""
-github_state: open
-github_state_reason: unspecified
-github_updated_at: "2026-12-05T07:25:10Z"
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-05T11:42:10Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/133"
-body: "Two precision gaps in the delegated-refusal audit for promise `.catch(...)` callbacks (`test/review-boundaries.test.ts`). Each needs a fixture that fails on revert.\n\n1. **A return inside a nested function is accepted** (around line 128): `conditionalRejection` accepts `operation().catch(cause => { function inner() { return cause instanceof MemoryError ? Promise.reject(cause) : Promise.reject(refuseEntry(cause)); } inner(); })`, although the callback itself fulfils with `undefined`. Require the `return` to belong to the `.catch` callback's own body (nearest enclosing function is the callback).\n2. **A thrown immutable conditional selection is rejected** (around line 136): `operation().catch(cause => { const failure = cause instanceof MemoryError ? cause : refuseEntry(cause); throw failure; })` preserves the typed error, and the earlier rule accepted it, but the new carrier check rejects it because the conditional sits in a `VariableDeclarator`. Accept a `const` binding initialized by such a conditional when the callback throws or rejects with that binding and nothing reassigns it."
+body: "Two precision gaps in the delegated-refusal audit for promise `.catch(...)` callbacks (`test/review-boundaries.test.ts`). Each needs a fixture that fails on revert.\n\n1. **A return inside a nested function is accepted** (around line 128): `conditionalRejection` accepts `operation().catch(cause => { function inner() { return cause instanceof MemoryError ? Promise.reject(cause) : Promise.reject(refuseEntry(cause)); } inner(); })`, although the callback itself fulfils with `undefined`. Require the `return` to belong to the `.catch` callback's own body (nearest enclosing function is the callback).\n2. **A thrown immutable conditional selection is rejected** (around line 136): `operation().catch(cause => { const failure = cause instanceof MemoryError ? cause : refuseEntry(cause); throw failure; })` preserves the typed error, and the earlier rule accepted it, but the new carrier check rejects it because the conditional sits in a `VariableDeclarator`. Accept a `const` binding initialized by such a conditional when the callback throws or rejects with that binding and nothing reassigns it.\n\n\n---\n\n### GitHub comments (1)\n\n> **@coderabbitai[bot]** (2026-12-05T07:25:09Z)\n>\n> <!-- coderabbit-ai-generated:v1 -->\n> \n> <!-- This is an auto-generated issue plan by CodeRabbit -->\n> <details>\n> <summary>🔗 Related PRs</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> unbraind/pm-memory#129 - Finish bounded filesystem reader and evidence checks [closed]\n> </dd>\n> </dl>\n> </details>\n> \n> ---\n> <details>\n> <summary>📝 Issue Planner</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> <sub>Check the box below or use the `@coderabbitai plan` command to generate an implementation plan and prompts that you can use with your favorite coding assistant.</sub>\n> \n> - [ ] <!-- {\"checkboxId\":\"8d4f2b9c-3e1a-4f7c-a9b2-d5e8f1c4a7b9\"} --> Create Plan\n> </dd>\n> </dl>\n> </details>\n> \n> \n> ---\n> <details>\n> <summary> 🧪 Issue enrichment is currently in open beta.</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> \n> You can configure auto-planning by selecting labels in the issue_enrichment configuration.\n> \n> To disable automatic issue enrichment, add the following to your `.coderabbit.yaml`:\n> ```yaml\n> issue_enrichment:\n>   auto_enrich:\n>     enabled: false\n> ```\n> </dd>\n> </dl>\n> </details>\n> \n> 💬 Have feedback or questions? Drop into our [discord](https://discord.gg/coderabbit)!"

@@ -4,9 +4,17 @@
 
 ### Fixed
 
+- Refusal audit precision: nested-function returns and thrown const selections in .catch callbacks ([pm-memory-github-f33c4a70a040-133](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-133.toon))
 - Define a resource budget for portable import inventories ([pm-memory-import-inventory-budget](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-import-inventory-budget.toon))
 - Refusal audit accepts a returned error in .catch callbacks as a typed rethrow ([pm-memory-refusal-audit-130](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-refusal-audit-130.toon))
 - Bounded reader follow-ups ([pm-memory-bounded-reader-128](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-bounded-reader-128.toon))
+- Avoid argument-list limits in recovery and file enumeration ([pm-memory-github-f33c4a70a040-117](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-117.toon))
+- Import reads a source by path after validating it, so a concurrent replacement can escape the directory or the size bound ([pm-memory-github-f33c4a70a040-65](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-65.toon))
+- Refuse credentials under quoted keys and nested JSON values through the SDK scanner instead of a local parser ([pm-memory-github-f33c4a70a040-58](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-58.toon))
+
+### Closed
+
+- Closed: Bind export comparisons and evidence reads to the filesystem entries they validate ([pm-memory-github-f33c4a70a040-115](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-115.toon))
 
 ### Dependencies
 
