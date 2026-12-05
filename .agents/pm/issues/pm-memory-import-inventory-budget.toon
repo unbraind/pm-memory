@@ -1,0 +1,14 @@
+id: pm-memory-import-inventory-budget
+title: Define a resource budget for portable import inventories
+description: ""
+type: Issue
+status: open
+priority: 2
+tags[2]: import,performance
+created_at: "2026-12-05T06:54:57.135Z"
+updated_at: "2026-12-05T06:54:58.696Z"
+author: codex-sol
+files[2]{path,scope,note}:
+  src/filesystem-entry.ts,project,Bound reads and pre-admission revalidation
+  src/transfer.ts,project,Portable import inventory and admission
+body: "Sourcery flagged a remaining resource risk on pm-memory PR #132 (review comment 4809631064). Source inspection at base b084748 confirms that import already retained one FilesystemEntry per traversed entry and one record per source file until final revalidation and admission. Its aggregate byte ceiling does not bound that metadata when files are empty or very small. No out-of-memory event was reproduced.\n\nThe argument-count fix in pm-memory-github-f33c4a70a040-117 removes recursive array spreading without adding a file-count refusal. Design an explicit inventory resource budget or an incremental approach that bounds retained state while preserving sorted traversal, bound-file identity checks, whole-inventory admission, and the final pre-write revalidation. Define supported width and test behavior at its boundary before choosing a cutoff."
