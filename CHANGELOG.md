@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Dependencies
+
+- Bump pm-changelog ([#126](https://github.com/unbraind/pm-memory/pull/126))
+
 ## 2026.12.4 - 2026-12-04
 
 ### Fixed

@@ -9,7 +9,7 @@ import { basename, dirname, format, join, parse, resolve, sep } from 'node:path'
 import { certifyCompleteListResult, readSettings, resolveAuthorIdentity, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
 import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
 import type { FilesystemEntry } from './filesystem-entry.ts';
-import { digest, MemoryError, privacy, privacyRefusal, aggregateSize, aggregatePrivacy } from './core.ts';
+import { digest, MemoryError, privacy, privacyRefusal, aggregateSize, aggregatePrivacy, MAX_AGGREGATE_BYTES } from './core.ts';
 import { metadata, Store } from './store.ts';
 import { POLICY_MANIFEST, importPolicy, policyRecord, policyBody, policyContent, policyPayload, policyParts, ownedMemories, readImportSnapshot, closeSkips, appendImportSkips, parsePolicy, guidanceOrigin } from './portable.ts';
 import type { PortableImportOptions, PortablePolicyManifest, PortableImportResult, PortableExportResult, PortableGuidance, PortableRelationship, LegacyPortableSource } from './portable.ts';
@@ -80,7 +80,7 @@ async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefi
   inventory.entries.push(entry);
   if (entry.stats.isFile()) {
     const name = safePath(prefix || basename(entry.path));
-    const bytes = await readBoundFile(entry, length => {
+    const bytes = await readBoundFile(entry, MAX_AGGREGATE_BYTES - inventory.bytes, length => {
       aggregateSize(inventory.bytes + length);
       return length;
     }, importSourceRefusal);
@@ -206,7 +206,10 @@ async function importBoundLegacy(input: readonly { path: string; bytes: Buffer }
 export async function importDir(path: string, options: PortableImportOptions): Promise<{ imported: number; updated: number; unchanged: number; unresolved_links: number } | PortableImportResult> {
   harness(options.from);
   if (path === '') throw importSourceRefusal();
-  const root = await observeEntry(parse(path).root === '' ? importChildPath(process.cwd(), path) : path);
+  const anchored = parse(path).root === '' ? importChildPath(process.cwd(), path) : path;
+  // Let the first lookup diagnose the operand as given. Later rechecks use the captured cwd.
+  const root = await observeEntry(path);
+  root.path = anchored;
   const inventory: ImportInventory = { bytes: 0, entries: [] };
   const input = await sources(root, inventory);
   await assertEntries(inventory.entries, importSourceRefusal);
@@ -369,8 +372,8 @@ async function compareExport(root: FilesystemEntry, outputs: Map<string, Buffer>
     const target = directory === undefined ? undefined : await observeDestination(join(directory.path, leaf), directory);
     if (target === undefined) continue;
     if (!target.stats.isFile()) throw refuse();
-    const actual = await readBoundFile(target, length => {
-      if (length !== bytes.length) throw refuse();
+    const actual = await readBoundFile(target, bytes.length, length => {
+      if (length > bytes.length) throw refuse();
       return length;
     }, refuse);
     if (!actual.equals(bytes)) throw refuse();
