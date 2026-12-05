@@ -8,7 +8,7 @@ import { Linter } from 'eslint';
 import type { Rule } from 'eslint';
 import type { NewExpression, CallExpression, Node, CatchClause, ArrowFunctionExpression, FunctionExpression } from 'estree';
 import parser from '@babel/eslint-parser';
-import { readItemTransaction, readWorkspaceTransaction } from '@unbrained/pm-cli/sdk';
+import { readItemTransaction, readWorkspaceTransaction, WorkspaceTransactionInterruptedError } from '@unbrained/pm-cli/sdk';
 import { MemoryError } from '../src/core.ts';
 import { importIdentity, planError } from '../src/portable-plan.ts';
 import { readTrackerOrigin } from '../src/portable-origin.ts';
@@ -217,6 +217,26 @@ test('domain causes preserve arbitrary thrown values without entering serialized
       return true;
     });
   }
+});
+
+test('wide aggregate recovery retains the cause and selects the first interruption breadth-first', () => {
+  const ordinary = new Error('Synthetic forward-write failure');
+  const children = Array<Error>(150_000).fill(ordinary);
+  const wrapped = new AggregateError(children);
+  assert.throws(() => planError(wrapped), error => {
+    assert.ok(error instanceof MemoryError, String(error));
+    assert.equal(error.code, 'transaction');
+    assert.equal(error.cause, wrapped);
+    return true;
+  });
+
+  const deep = new WorkspaceTransactionInterruptedError();
+  const first = new WorkspaceTransactionInterruptedError();
+  const later = new WorkspaceTransactionInterruptedError();
+  children[0] = new AggregateError([deep]);
+  children[children.length - 2] = first;
+  children[children.length - 1] = later;
+  assert.throws(() => planError(new AggregateError(children)), error => error === first);
 });
 
 test('all namespace readers retain typed SDK errors and leave malformed non-git receipts intact', async t => {

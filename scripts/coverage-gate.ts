@@ -168,16 +168,14 @@ function loadConfiguration(root: string): { config: CoverageGateConfig; threshol
  * Recursively collect the authored TypeScript files below one directory,
  * pruning skipped directory names and declaration files.
  */
-function walkDirectory(root: string, directory: string, skipped: ReadonlySet<string>): string[] {
-  const found: string[] = [];
+function walkDirectory(root: string, directory: string, skipped: ReadonlySet<string>, found: string[]): void {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!skipped.has(entry.name)) found.push(...walkDirectory(root, join(directory, entry.name), skipped));
+      if (!skipped.has(entry.name)) walkDirectory(root, join(directory, entry.name), skipped, found);
     } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) {
       found.push(relative(root, join(directory, entry.name)).split(sep).join("/"));
     }
   }
-  return found;
 }
 
 /**
@@ -200,7 +198,7 @@ function inventorySources(root: string, config: CoverageGateConfig, skipped: Rea
     }
     if (statSync(target).isDirectory()) {
       include.push(name === "." ? "**/*.ts" : `${name}/**/*.ts`);
-      required.push(...walkDirectory(root, target, skipped));
+      walkDirectory(root, target, skipped, required);
     } else {
       if (!target.endsWith(".ts") || target.endsWith(".d.ts")) {
         throw new CoverageGateFailure(

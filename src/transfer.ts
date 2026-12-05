@@ -67,6 +67,7 @@ function importSourceRefusal(cause?: unknown): MemoryError {
 interface ImportInventory {
   bytes: number;
   entries: FilesystemEntry[];
+  files: { path: string; bytes: Buffer }[];
 }
 
 /** Extend the inspected path without collapsing components the filesystem must resolve. */
@@ -76,7 +77,7 @@ function importChildPath(path: string, name: string): string {
 }
 
 /** Read regular source files recursively and verify each directory after its children. */
-async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefix = ''): Promise<{ path: string; bytes: Buffer }[]> {
+async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefix = ''): Promise<void> {
   inventory.entries.push(entry);
   if (entry.stats.isFile()) {
     const name = safePath(prefix || basename(entry.path));
@@ -85,17 +86,16 @@ async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefi
       return length;
     }, importSourceRefusal);
     inventory.bytes += bytes.length;
-    return [{ path: name, bytes }];
+    inventory.files.push({ path: name, bytes });
+    return;
   }
   if (!entry.stats.isDirectory()) throw importSourceRefusal();
-  const result: { path: string; bytes: Buffer }[] = [];
   const names = (await readDirectory(entry, importSourceRefusal)).map(child => child.name).sort();
   for (const name of names) {
     const child = await observeEntry(importChildPath(entry.path, name), entry).catch((cause: unknown) => { throw importSourceRefusal(cause); });
-    result.push(...await sources(child, inventory, prefix ? `${prefix}/${name}` : name));
+    await sources(child, inventory, prefix ? `${prefix}/${name}` : name);
   }
   await assertEntry(entry, importSourceRefusal, true);
-  return result;
 }
 /** Original bytes must reproduce all portable fields, including implicit legacy defaults. */
 function sameContent(item: Memory, source: Source): boolean {
@@ -152,7 +152,7 @@ function sourcePrivacy(input: readonly { path: string; bytes: Buffer }[], allowE
     catch (error) {
       const failure = privacyRefusal(error);
       remedies.add(failure.remedy);
-      credentialFindings.push(...failure.credentialFindings ?? []);
+      for (const finding of failure.credentialFindings ?? []) credentialFindings.push(finding);
       offenses.push(`${diagnosticPath(source.path)}:${content.includes('\n') ? 'multiline' : 'line 1'} (${failure.message})`);
     }
   }
@@ -210,9 +210,10 @@ export async function importDir(path: string, options: PortableImportOptions): P
   // Let the first lookup diagnose the operand as given. Later rechecks use the captured cwd.
   const root = await observeEntry(path);
   root.path = anchored;
-  const inventory: ImportInventory = { bytes: 0, entries: [] };
-  const input = await sources(root, inventory);
+  const inventory: ImportInventory = { bytes: 0, entries: [], files: [] };
+  await sources(root, inventory);
   await assertEntries(inventory.entries, importSourceRefusal);
+  const input = inventory.files;
   if (input.some(file => file.path === POLICY_MANIFEST)) return importPolicy(input, options);
   if (input.some(file => file.path === LEGACY_ORIGINS)) return importBoundLegacy(input, options);
   if (input.some(file => file.bytes.includes('pm-memory-policy:v1'))) throw new MemoryError('validity', 'Portable policy manifest is missing', 'Keep pm-memory-policy.json with every exported body file and import the complete directory');

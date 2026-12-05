@@ -93,7 +93,7 @@ export async function hybridScored(memories: readonly Memory[], query: string, o
     const available = vectors.filter(vector => vector !== undefined);
     validateVectors([...available, queryVector], available.length + 1);
     const unit = vectors.map(vector => vector === undefined ? undefined : unitVector(vector)); const queryUnit = unitVector(queryVector);
-    const maximum = Math.max(...rows.map(row => row.lexical));
+    const maximum = rows.reduce((max, row) => Math.max(max, row.lexical), -Infinity);
     const positions = new Map(memories.map((item, index) => [item.slug, index]));
     return { ...(available.length < vectors.length ? { incompleteVectors: true as const, note: INCOMPLETE_EMBEDDINGS } : {}), rows: rows.map(({ item, lexical, prior }) => {
       const cosine = unitCosine(unit[positions.get(item.slug)!] ?? [], queryUnit);
@@ -105,7 +105,7 @@ export async function hybridScored(memories: readonly Memory[], query: string, o
 function excerpt(item: Memory, query: string, size: number): string {
   const source = [item.body, item.why, item.how].filter(Boolean).join('\n');
   const match = [...words(query)].map(term => source.toLowerCase().indexOf(term)).filter(index => index >= 0);
-  const start = Math.max(0, (match.length === 0 ? 0 : Math.min(...match)) - 100);
+  const start = Math.max(0, (match.length === 0 ? 0 : match.reduce((min, index) => Math.min(min, index), Infinity)) - 100);
   return source.slice(start, start + size).toWellFormed();
 }
 /** Compare corpus snapshots independently of ordering and concurrent recall counters. */

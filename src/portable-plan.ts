@@ -102,7 +102,12 @@ export interface ImportPlan {
 export function planError(error: unknown): never {
   if (error instanceof MemoryError || error instanceof WorkspaceTransactionInterruptedError) throw error;
   const pending = [error];
-  while (pending.length > 0) { const failure = pending.shift(); if (failure instanceof WorkspaceTransactionInterruptedError) throw failure; if (failure instanceof AggregateError) pending.push(...failure.errors); }
+  // Read the queue in breadth-first order without shifting or spreading its children.
+  for (let index = 0; index < pending.length; index++) {
+    const failure = pending[index];
+    if (failure instanceof WorkspaceTransactionInterruptedError) throw failure;
+    if (failure instanceof AggregateError) for (const child of failure.errors) pending.push(child);
+  }
   throw new MemoryError('transaction', 'Portable import interrupted after zero or more forward writes', 'Rerun the input; completed items are retained and current native conflicts are reported', { cause: error });
 }
 /** Resolve only this package's private runtime slot. */
@@ -249,7 +254,7 @@ export async function applyImport(store: Store, plan: ImportPlan, options: Porta
     await commitPortableBatch(store, plan, plan.transactionId, 'data', plan.mutations, options);
     await options.onStep?.('readback'); await options.onStep?.('published');
     plan.result = forwardResult(plan);
-    if (!await removeIntent(store, plan)) plan.result.skipped.push(...foreignIntentResult().skipped);
+    if (!await removeIntent(store, plan)) for (const skip of foreignIntentResult().skipped) plan.result.skipped.push(skip);
     return plan.result;
   } catch (error) { if (error instanceof MemoryError && error.code === 'foreign_intent') return { ...forwardResult(plan), skipped: [...plan.result.skipped, ...foreignIntentResult().skipped] }; return planError(error); }
 }
