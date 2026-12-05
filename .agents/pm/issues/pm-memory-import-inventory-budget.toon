@@ -4,11 +4,29 @@ description: ""
 type: Issue
 status: open
 priority: 2
-tags[2]: import,performance
+tags[3]: "gh:unbraind/pm-memory#134",import,performance
 created_at: "2026-12-05T06:54:57.135Z"
-updated_at: "2026-12-05T06:54:58.696Z"
+updated_at: "2026-12-05T09:13:08.889Z"
 author: codex-sol
-files[2]{path,scope,note}:
-  src/filesystem-entry.ts,project,Bound reads and pre-admission revalidation
-  src/transfer.ts,project,Portable import inventory and admission
+comments[3]{created_at,author,text}:
+  "2026-12-05T09:10:31.866Z",codex-sol,"Reusing this item for GitHub #134. The byte ceiling cannot bound zero-byte files or directory records. Count the root and reserve each child during directory enumeration, before retaining its name. Preserve sorted descent and the existing file-handle and final observation checks. Prove refusal before accumulation, and successful import at the entry ceiling."
+  "2026-12-05T09:12:09.540Z",codex-sol,"Revert proof on origin/main with the new over-limit fixture: Node 26 exited 1, reporting validity (missing manifest) instead of import_entry_limit. The fixed fixture counts 10,000 admitted names plus root in total, only two observed records, and zero opened files for the 10,001-entry input. The real filesystem fixture also checks the configured exact boundary and unchanged target on refusal."
+  "2026-12-05T09:13:06.896Z",codex-sol,"Node 26 targeted PM replay passed all 27 tests with no skips. Typecheck, lint, docstring and duplication gates passed, and the production audit found no vulnerabilities. The default is 10,000 logical entries including the root. Local testing was restricted to the two affected files; exact-head Node 26 CI is the full coverage gate."
+files[5]:
+  - path: src/filesystem-entry.ts
+    scope: project
+    note: Bound reads and pre-admission revalidation
+  - path: src/transfer.ts
+    scope: project
+    note: Portable import inventory and admission
+  - path: test/support/wide-import-inventory.ts
+    scope: project
+  - path: test/transfer-width.test.ts
+    scope: project
+  - path: test/transfer.test.ts
+    scope: project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test test/transfer-width.test.ts test/transfer.test.ts,project,codex-sol,"2026-12-05T09:12:12.583Z",local_mutation,fix/portable-import-entry-limit
+docs[1]{path,scope}:
+  README.md,project
 body: "Sourcery flagged a remaining resource risk on pm-memory PR #132 (review comment 4809631064). Source inspection at base b084748 confirms that import already retained one FilesystemEntry per traversed entry and one record per source file until final revalidation and admission. Its aggregate byte ceiling does not bound that metadata when files are empty or very small. No out-of-memory event was reproduced.\n\nThe argument-count fix in pm-memory-github-f33c4a70a040-117 removes recursive array spreading without adding a file-count refusal. Design an explicit inventory resource budget or an incremental approach that bounds retained state while preserving sorted traversal, bound-file identity checks, whole-inventory admission, and the final pre-write revalidation. Define supported width and test behavior at its boundary before choosing a cutoff."

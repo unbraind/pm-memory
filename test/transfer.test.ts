@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import promises, { cp, lstat as namedLstat, mkdir, readFile, readdir, rename, truncate, utimes, writeFile, symlink, rm } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { exportDir, importDir, remember, POLICY_MANIFEST } from '../index.ts';
@@ -32,6 +32,50 @@ async function fixture(root: string, files = FIXTURE): Promise<string> {
 async function assertNativeConflict(source: string, options: Parameters<typeof importDir>[1]): Promise<void> {
   const result = await importDir(source, options); assert.ok('skipped' in result); assert.ok(result.skipped.some(row => row.conflict?.code === 'import_conflict'));
 }
+
+/** Restore the caller's entry limit when the test ends. */
+function restoreEntryLimit(t: TestContext): void {
+  const previous = process.env.PM_MEMORY_IMPORT_MAX_ENTRIES;
+  t.after(() => {
+    if (previous === undefined) delete process.env.PM_MEMORY_IMPORT_MAX_ENTRIES;
+    else process.env.PM_MEMORY_IMPORT_MAX_ENTRIES = previous;
+  });
+}
+
+test('portable import counts files, directories and the root at the configured entry limit', async t => {
+  restoreEntryLimit(t);
+  const { root, options, store } = await tracker(t);
+  const source = await fixture(root, { 'one.md': 'One memory', 'nested/two.md': 'Two memories' });
+  const run = () => importDir(source, { ...options, from: 'claude-code' });
+  for (const invalid of ['0', '1.5', 'not-a-number']) {
+    process.env.PM_MEMORY_IMPORT_MAX_ENTRIES = invalid;
+    await assert.rejects(run(), { constructor: MemoryError, code: 'invalid', message: 'Invalid portable import entry limit' });
+  }
+  process.env.PM_MEMORY_IMPORT_MAX_ENTRIES = '3';
+  const before = await snapshot(options.workspace);
+  await assert.rejects(run(), { constructor: MemoryError, code: 'import_entry_limit', message: 'Portable import exceeds the 3-entry limit' });
+  assert.deepEqual(await snapshot(options.workspace), before);
+
+  process.env.PM_MEMORY_IMPORT_MAX_ENTRIES = '4';
+  assert.equal((await run()).imported, 2);
+  assert.deepEqual((await store.read()).map(memory => memory.body.trim()).sort(), ['One memory', 'Two memories']);
+});
+
+test('portable import wraps a raw directory enumeration error without exposing its path', async t => {
+  restoreEntryLimit(t);
+  process.env.PM_MEMORY_IMPORT_MAX_ENTRIES = '4';
+  const { root, options } = await tracker(t);
+  const source = await fixture(root, {});
+  const opendir = promises.opendir;
+  const fault = new Error('injected enumeration failure');
+  syncFsMock(t, t.mock.method(promises, 'opendir', async (...args: Parameters<typeof opendir>) => {
+    if (args[0] === source) throw fault;
+    return opendir(...args);
+  }));
+  await assert.rejects(importDir(source, { ...options, from: 'claude-code' }), {
+    constructor: MemoryError, code: 'path', message: 'Non-regular or changed import source refused', cause: fault,
+  });
+});
 
 test('Claude Code import is idempotent and exports every original file byte-identically after recall and verify metadata changes', async t => {
   const { root, options, store } = await tracker(t); const source = await fixture(root);
