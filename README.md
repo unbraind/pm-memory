@@ -327,6 +327,23 @@ Verification extracts delimited paths, `fn()` calls, `--flags`, exact `package@v
 
 Consolidation changes nothing without `--apply`. Applied duplicate merges retain old content in the surviving item, link the originals and cancel the duplicate with a reason. Supersession recognizes overlapping headings/slug tokens with explicit opposite guidance (`enable/disable`, `always/never`, `required/forbidden`); it normalizes toggle negations and requires exclusive opposing signals with matching subjects. Always/never requires the same remaining guidance. It adds a native `supersedes` edge and a comment. It is a lexical proposal, so review the dry run before applying. Archive proposals require stale status with a persisted confident reason, zero recalls, no pin, and `memory_changed_at` content age of at least 30 days. Use `--min-age-days 60` to change the threshold. Recall and verify leave content age unchanged. Legacy memories fall back to creation time. Merge targets remain active; durable merge receipts let retries finish without appending content twice. An intervening native edit causes a conflict even when its content returns to the old value. Older pending receipts without revision proofs require reconciliation or clearing of the reported `memory_merge` field through an audited update before retrying. Original items remain readable and exportable, with their history retained.
 
+### Filesystem safety
+
+Import, export comparison and verification read bounded bytes from the same
+regular-file handle they validate. They check the file and observed directory
+identities after traversal. Verification rechecks the searched files before writing
+verdicts. A detected replacement leaves imported items, verification verdicts
+and existing export files intact.
+
+Windows does not expose POSIX inode numbers or `O_NOFOLLOW`. pm-memory uses the
+device and file index exposed by Node when available, with creation time as a
+fallback for filesystems that provide no file index. File size and modification
+and change times also have to agree. Metadata with limited precision can miss a
+replacement with matching values. Directory checks use pathname observations
+before and after enumeration, so a change restored between checks can go
+undetected. Use directories that other processes cannot modify while running
+these operations.
+
 ## Outcome-linked utility
 
 Recall now returns a `recall` receipt, counted within its token budget. Each emitted memory retains that receipt, its content hash and exposure time in native audited metadata. Counter-only legacy recalls remain visible as `legacy_exposures`; they cannot receive retrospective feedback without a receipt. Receipts are not proof that the agent used the guidance.

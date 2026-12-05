@@ -4,7 +4,7 @@ import { mkdir, writeFile, chmod, symlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, delimiter, relative, basename } from 'node:path';
 import { remember, verify } from '../index.ts';
-import { checkClaim, extractClaims, suffixIndex } from '../src/verify.ts';
+import { checkClaim, evidence, extractClaims, suffixIndex } from '../src/verify.ts';
 import { tracker } from './helpers.ts';
 
 test('round three classifies complete tokens with positive and negative fixtures for every path rule', () => {
@@ -84,7 +84,8 @@ test('round three never treats repository or package-subpath claims as local fil
 
 test('round three indexed paths that disappear remain unknown', async t => {
   const { root } = await tracker(t);
-  const source = { roots: [root], files: [[]], directories: [[]], suffixes: new Map([['src/raced.ts', 'src/raced.ts']]) };
+  const source = await evidence(root);
+  source.suffixes.set('src/raced.ts', 'src/raced.ts');
   const result = await checkClaim({ type: 'file', value: 'src/raced.ts' }, root, false, source);
   assert.equal(result.verdict, 'unknown'); assert.equal(result.reason, 'Indexed path changed during verification');
 });

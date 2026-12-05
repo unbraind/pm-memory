@@ -2,11 +2,13 @@ import { assertNativeHost } from './native-host.ts';
 import { contentRevision } from './content.ts';
 import { importConflict } from './portable-write.ts';
 import { isCanceled } from './lifecycle.ts';
-import { lstat, readdir, readFile, mkdir, writeFile, mkdtemp, rename, rm, access, chmod } from 'node:fs/promises';
+import { mkdir, writeFile, mkdtemp, rename, rm, access, chmod } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import type { Stats } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import type { BigIntStats, Stats } from 'node:fs';
+import { basename, dirname, format, join, parse, resolve, sep } from 'node:path';
 import { certifyCompleteListResult, readSettings, resolveAuthorIdentity, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
+import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
+import type { FilesystemEntry } from './filesystem-entry.ts';
 import { digest, MemoryError, privacy, privacyRefusal, aggregateSize, aggregatePrivacy } from './core.ts';
 import { metadata, Store } from './store.ts';
 import { POLICY_MANIFEST, importPolicy, policyRecord, policyBody, policyContent, policyPayload, policyParts, ownedMemories, readImportSnapshot, closeSkips, appendImportSkips, parsePolicy, guidanceOrigin } from './portable.ts';
@@ -56,17 +58,43 @@ export function harness(value: unknown, exporting = false): Harness {
   if (!['claude-code', 'agents-md', ...(exporting ? [] : ['cursor'])].includes(String(value))) throw new MemoryError('format', 'Unsupported memory format', 'Use claude-code or agents-md; cursor is import-only');
   return value as Harness;
 }
-/** Read regular source files recursively; symlinks and special files fail closed. */
-async function sources(path: string, prefix = '', size = { bytes: 0 }): Promise<{ path: string; bytes: Buffer }[]> {
-  const stat = await lstat(path);
-  if (stat.isFile()) {
-    aggregateSize(size.bytes + stat.size);
-    const bytes = await readFile(path); size.bytes += bytes.length; aggregateSize(size.bytes);
-    return [{ path: safePath(prefix || basename(path)), bytes }];
+/** Report an unsafe or changed import source without exposing its path. */
+function importSourceRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('path', 'Non-regular or changed import source refused', 'Copy regular memory files to a dedicated import directory', { cause });
+}
+
+/** Retain the initial filesystem observations until the full import inventory has been read. */
+interface ImportInventory {
+  bytes: number;
+  entries: FilesystemEntry[];
+}
+
+/** Extend the inspected path without collapsing components the filesystem must resolve. */
+function importChildPath(path: string, name: string): string {
+  const root = path.endsWith('/') || path.endsWith(sep) ? path : parse(path).root;
+  return format({ dir: path, root, base: name });
+}
+
+/** Read regular source files recursively and verify each directory after its children. */
+async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefix = ''): Promise<{ path: string; bytes: Buffer }[]> {
+  inventory.entries.push(entry);
+  if (entry.stats.isFile()) {
+    const name = safePath(prefix || basename(entry.path));
+    const bytes = await readBoundFile(entry, length => {
+      aggregateSize(inventory.bytes + length);
+      return length;
+    }, importSourceRefusal);
+    inventory.bytes += bytes.length;
+    return [{ path: name, bytes }];
   }
-  if (!stat.isDirectory()) throw new MemoryError('path', 'Non-regular import source refused', 'Copy regular memory files to a dedicated import directory');
+  if (!entry.stats.isDirectory()) throw importSourceRefusal();
   const result: { path: string; bytes: Buffer }[] = [];
-  for (const entry of (await readdir(path)).sort()) result.push(...await sources(join(path, entry), prefix ? `${prefix}/${entry}` : entry, size));
+  const names = (await readDirectory(entry, importSourceRefusal)).map(child => child.name).sort();
+  for (const name of names) {
+    const child = await observeEntry(importChildPath(entry.path, name), entry).catch((cause: unknown) => { throw importSourceRefusal(cause); });
+    result.push(...await sources(child, inventory, prefix ? `${prefix}/${name}` : name));
+  }
+  await assertEntry(entry, importSourceRefusal, true);
   return result;
 }
 /** Original bytes must reproduce all portable fields, including implicit legacy defaults. */
@@ -177,7 +205,11 @@ async function importBoundLegacy(input: readonly { path: string; bytes: Buffer }
 /** Import regular harness files idempotently, resolving wiki references into native links. */
 export async function importDir(path: string, options: PortableImportOptions): Promise<{ imported: number; updated: number; unchanged: number; unresolved_links: number } | PortableImportResult> {
   harness(options.from);
-  const input = await sources(path);
+  if (path === '') throw importSourceRefusal();
+  const root = await observeEntry(parse(path).root === '' ? importChildPath(process.cwd(), path) : path);
+  const inventory: ImportInventory = { bytes: 0, entries: [] };
+  const input = await sources(root, inventory);
+  await assertEntries(inventory.entries, importSourceRefusal);
   if (input.some(file => file.path === POLICY_MANIFEST)) return importPolicy(input, options);
   if (input.some(file => file.path === LEGACY_ORIGINS)) return importBoundLegacy(input, options);
   if (input.some(file => file.bytes.includes('pm-memory-policy:v1'))) throw new MemoryError('validity', 'Portable policy manifest is missing', 'Keep pm-memory-policy.json with every exported body file and import the complete directory');
@@ -289,46 +321,92 @@ export async function importDir(path: string, options: PortableImportOptions): P
     const { skipped: refusals, ...counts } = await applyImport(store, plan, options); return refusals.length === 0 ? counts : { ...counts, skipped: refusals };
   });
 }
-/** Inspect destination parents without creating directories or following symlinks. */
-async function destination(root: string, name: string): Promise<string> {
-  const target = resolve(root, safePath(name));
-  let current = root;
-  for (const part of name.split('/').slice(0, -1)) {
-    current = join(current, part);
-    try {
-      if (!(await lstat(current)).isDirectory()) throw new MemoryError('path', 'Export parent is not a regular directory', 'Choose an empty export directory');
-    } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+/** Report an invalid or changed export ancestor without exposing its path. */
+function exportParentRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('path', 'Export parent is not a regular directory or has changed', 'Choose an empty export directory', { cause });
+}
+
+/** Observe a destination name that may legitimately be absent before publication. */
+async function observeDestination(path: string, parent?: FilesystemEntry): Promise<FilesystemEntry | undefined> {
+  try { return await observeEntry(path, parent); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
   }
-  return target;
 }
+
 /** Permit directory ancestors and POSIX root-owned system links, never destination links. */
-export function exportAncestor(stat: Stats, platform = process.platform): boolean {
-  return stat.isDirectory() || (stat.isSymbolicLink() && platform !== 'win32' && stat.uid === 0);
+export function exportAncestor(stat: Pick<Stats | BigIntStats, 'isDirectory' | 'isSymbolicLink' | 'uid'>, platform = process.platform): boolean {
+  return stat.isDirectory() || (stat.isSymbolicLink() && platform !== 'win32' && Number(stat.uid) === 0);
 }
+
+/** Retain each observed ancestor, including permitted root-owned links. */
+async function exportParents(path: string): Promise<FilesystemEntry | undefined> {
+  const parent = path === dirname(path) ? undefined : await exportParents(dirname(path));
+  const entry = await observeDestination(path, parent);
+  if (entry !== undefined && !exportAncestor(entry.stats)) throw exportParentRefusal();
+  return entry;
+}
+
+/** Observe the publication root before checking any contents. */
+async function exportRoot(path: string, parent?: FilesystemEntry): Promise<FilesystemEntry | undefined> {
+  const entry = await observeDestination(path, parent);
+  if (entry !== undefined && !entry.stats.isDirectory()) throw exportParentRefusal();
+  return entry;
+}
+
+/** Compare one publication without reopening validated output names by path. */
+async function compareExport(root: FilesystemEntry, outputs: Map<string, Buffer>, refuse: (cause?: unknown) => MemoryError): Promise<boolean> {
+  const compared: FilesystemEntry[] = [];
+  for (const [name, bytes] of outputs) {
+    const parts = safePath(name).split('/');
+    const leaf = parts.pop()!;
+    let directory: FilesystemEntry | undefined = root;
+    for (const part of parts) {
+      directory = await exportRoot(join(directory.path, part), directory);
+      if (directory === undefined) break;
+    }
+    const target = directory === undefined ? undefined : await observeDestination(join(directory.path, leaf), directory);
+    if (target === undefined) continue;
+    if (!target.stats.isFile()) throw refuse();
+    const actual = await readBoundFile(target, length => {
+      if (length !== bytes.length) throw refuse();
+      return length;
+    }, refuse);
+    if (!actual.equals(bytes)) throw refuse();
+    compared.push(target);
+  }
+  for (const target of compared) await assertEntry(target, refuse, true);
+  await assertEntry(root, refuse);
+  return compared.length === outputs.size;
+}
+
+/** Preserve the conflict category when a concurrent publisher's output cannot be accepted. */
+function peerExportRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('conflict', 'A peer published different or incomplete export files', 'Choose a new empty export directory', { cause });
+}
+
+/** Accept a peer publication only when all planned files can be compared. */
+async function comparePeerPublication(root: string, parent: FilesystemEntry | undefined, outputs: Map<string, Buffer>): Promise<void> {
+  try {
+    const peer = await exportRoot(root, parent);
+    if (peer === undefined || !await compareExport(peer, outputs, peerExportRefusal)) throw peerExportRefusal();
+  } catch (cause) {
+    if (cause instanceof MemoryError) throw cause;
+    throw peerExportRefusal(cause);
+  }
+}
+
 /** Publish a fully planned directory with one rename; failed staging leaves the destination intact. */
 async function publish(root: string, outputs: Map<string, Buffer>, onStep?: (step: string) => void | Promise<void>): Promise<void> {
-  for (let parent = dirname(root); ; parent = dirname(parent)) {
-    try {
-      if (!exportAncestor(await lstat(parent))) throw new MemoryError('path', 'Export ancestor is not a regular directory', 'Choose a destination with regular directory ancestors');
-    } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-    if (parent === dirname(parent)) break;
+  const parent = await exportParents(dirname(root));
+  const existing = await exportRoot(root, parent);
+  const conflict = (cause?: unknown) => new MemoryError('conflict', 'Export would overwrite an existing file or the destination changed', 'Choose an empty export directory', { cause });
+  if (existing !== undefined) {
+    await access(root, constants.W_OK).catch((cause: unknown) => { throw conflict(cause); });
+    if (await compareExport(existing, outputs, conflict)) return;
+    if ((await readDirectory(existing, conflict)).length > 0) throw new MemoryError('conflict', 'Export would overwrite a nonempty directory', 'Choose an empty export directory');
   }
-  await destination(dirname(root), `${basename(root)}/placeholder`);
-  let existing = false;
-  try {
-    await lstat(root);
-    existing = true;
-    await access(root, constants.W_OK);
-  } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-  let identical = existing;
-  for (const [name, bytes] of outputs) {
-    const target = await destination(root, name);
-    try {
-      if (!(await lstat(target)).isFile() || !(await readFile(target)).equals(bytes)) throw new MemoryError('conflict', 'Export would overwrite an existing file', 'Choose an empty export directory');
-    } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; identical = false; }
-  }
-  if (identical) return;
-  if (existing && (await readdir(root)).length > 0) throw new MemoryError('conflict', 'Export would overwrite a nonempty directory', 'Choose an empty export directory');
   await mkdir(dirname(root), { recursive: true });
   const staging = await mkdtemp(join(dirname(root), '.pm-memory-export-'));
   try {
@@ -344,12 +422,7 @@ async function publish(root: string, outputs: Map<string, Buffer>, onStep?: (ste
     try { await rename(staging, root); }
     catch (error) {
       if (!['ENOTEMPTY', 'EEXIST'].includes(String((error as NodeJS.ErrnoException).code))) throw error;
-      try {
-        for (const [name, bytes] of outputs) {
-          const target = await destination(root, name);
-          if (!(await lstat(target)).isFile() || !(await readFile(target)).equals(bytes)) throw new Error('Incomplete peer output');
-        }
-      } catch (cause) { if (cause instanceof MemoryError) throw cause; throw new MemoryError('conflict', 'A peer published different or incomplete export files', 'Choose a new empty export directory', { cause }); }
+      await comparePeerPublication(root, parent, outputs);
     }
     await onStep?.('published');
   } finally { await rm(staging, { recursive: true, force: true }); }
