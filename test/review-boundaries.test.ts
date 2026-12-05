@@ -87,21 +87,41 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
       // constructions must additionally rethrow an existing typed error; the guard may be a conditional selecting the
       // caught typed error, a direct `caught instanceof MemoryError` rethrow, or a negated foreign-type test.
       if (caught === undefined || (node.type === 'CallExpression' && !delegated)) return;
+      const isCaught = (value: Node | null | undefined): boolean => value?.type === 'Identifier' && value.name === caught;
+      const memoryGuard = (test: Node): boolean => test.type === 'BinaryExpression' && test.operator === 'instanceof'
+        && isCaught(test.left) && test.right.type === 'Identifier' && test.right.name === 'MemoryError';
+      const rejected = (value: Node | null | undefined): Node | undefined => {
+        if (value?.type !== 'CallExpression' || value.optional || value.arguments.length !== 1) return undefined;
+        const callee = value.callee;
+        if (callee.type !== 'MemberExpression' || callee.computed || callee.optional
+          || callee.object.type !== 'Identifier' || callee.object.name !== 'Promise'
+          || !context.sourceCode.isGlobalReference(callee.object)
+          || callee.property.type !== 'Identifier' || callee.property.name !== 'reject') return undefined;
+        return value.arguments[0];
+      };
+      const returned = (value: Node, container: Node | undefined): boolean => handler.body === value
+        || (container?.type === 'ReturnStatement' && container.argument === value);
       const parent = ancestors.at(-1);
-      const conditional = parent !== undefined && parent.type === 'ConditionalExpression' && parent.alternate === node && parent.test.type === 'BinaryExpression' && parent.test.operator === 'instanceof' && parent.test.left.type === 'Identifier' && parent.test.left.name === caught && parent.test.right.type === 'Identifier' && parent.test.right.name === 'MemoryError' && parent.consequent.type === 'Identifier' && parent.consequent.name === caught;
+      const carrier = ancestors.at(-2);
+      // Selecting the typed error only preserves a promise rejection if the
+      // callback throws that selection or returns a rejection carrying it.
+      const conditional = parent?.type === 'ConditionalExpression' && parent.alternate === node && memoryGuard(parent.test)
+        && isCaught(parent.consequent) && (handler.type === 'CatchClause'
+          || (carrier?.type === 'ThrowStatement' && carrier.argument === parent)
+          || (carrier !== undefined && rejected(carrier) === parent && returned(carrier, ancestors.at(-3))));
       // Only known disjoint classes prove that a MemoryError will take the rethrow branch.
       // Error itself includes MemoryError, and an arbitrary constructor may do so too.
       const negatedForeign = (argument: Node): boolean => argument.type === 'BinaryExpression' && argument.operator === 'instanceof' && argument.left.type === 'Identifier' && argument.left.name === caught && argument.right.type === 'Identifier' && ['SyntaxError', 'PmCliError'].includes(argument.right.name);
-      const guardTest = (test: Node): boolean => test.type === 'BinaryExpression' && test.operator === 'instanceof' && test.left.type === 'Identifier' && test.left.name === caught && test.right.type === 'Identifier' && test.right.name === 'MemoryError'
+      const guardTest = (test: Node): boolean => memoryGuard(test)
         || test.type === 'LogicalExpression' && test.operator === '||' && (guardTest(test.left) || guardTest(test.right))
         || test.type === 'UnaryExpression' && test.operator === '!' && negatedForeign(test.argument);
       const rethrowsTyped = conditional || handler.body.type === 'BlockStatement' && handler.body.body.some(statement => {
         if (statement.type !== 'IfStatement' || statement.range![1] > node.range![0]) return false;
         if (!guardTest(statement.test)) return false;
         const consequent = statement.consequent;
-        const rethrow = consequent.type === 'ThrowStatement' ? consequent : consequent.type === 'BlockStatement' && consequent.body.length === 1 ? consequent.body[0] : undefined;
-        const thrown = rethrow?.type === 'ThrowStatement' ? rethrow.argument : undefined;
-        return thrown?.type === 'Identifier' && thrown.name === caught;
+        const rethrow = consequent.type === 'BlockStatement' && consequent.body.length === 1 ? consequent.body[0] : consequent;
+        if (rethrow?.type === 'ThrowStatement') return isCaught(rethrow.argument);
+        return handler.type !== 'CatchClause' && rethrow?.type === 'ReturnStatement' && isCaught(rejected(rethrow.argument));
       });
       if (!rethrowsTyped) context.report({ node, message: 'Operational translation re-codes an existing typed error' });
     };
@@ -194,7 +214,14 @@ test('the cause audit checks delegated refusals in promise catch callbacks', () 
     ['operation().catch((cause: unknown) => { throw refuseEntry(); });', ['loses the caught error', 're-codes an existing typed error']],
     ["operation()['catch'](function (cause) { throw directoryRefusal(cause); });", ['re-codes an existing typed error']],
     ['operation().catch(cause => { if (cause instanceof MemoryError) throw cause; throw fileEvidenceRefusal(cause); });', []],
-    ['operation().catch(cause => cause instanceof MemoryError ? cause : refuseEntry(cause));', []],
+    ['operation().catch(cause => { return cause instanceof MemoryError ? cause : refuseEntry(cause); });', ['re-codes an existing typed error']],
+    ['operation().catch(cause => cause instanceof MemoryError ? cause : refuseEntry(cause));', ['re-codes an existing typed error']],
+    ['operation().catch(cause => { if (cause instanceof MemoryError) return cause; throw refuseEntry(cause); });', ['re-codes an existing typed error']],
+    ['operation().catch(cause => { if (cause instanceof MemoryError) return Promise.resolve(cause); throw refuseEntry(cause); });', ['re-codes an existing typed error']],
+    ['operation().catch(cause => { if (cause instanceof MemoryError) { return Promise.reject(cause); } throw refuseEntry(cause); });', []],
+    ['operation().catch(cause => { throw cause instanceof MemoryError ? cause : refuseEntry(cause); });', []],
+    ['operation().catch(cause => Promise.reject(cause instanceof MemoryError ? cause : refuseEntry(cause)));', []],
+    ['function run(Promise) { operation().catch(cause => { if (cause instanceof MemoryError) return Promise.reject(cause); throw refuseEntry(cause); }); }', ['re-codes an existing typed error']],
     ['operation().then(cause => refuseEntry(cause));', []],
     ['try { operation(); } catch (outer) { retry().catch(inner => { throw refuseEntry(outer); }); }', ['loses the caught error', 're-codes an existing typed error']],
   ] as const;
