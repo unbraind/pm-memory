@@ -6,16 +6,20 @@ status: open
 priority: 1
 tags[1]: "gh:unbraind/pm-memory#128"
 created_at: "2026-12-05T03:27:20.093Z"
-updated_at: "2026-12-05T03:38:10.017Z"
+updated_at: "2026-12-05T03:49:54.914Z"
 author: codex-sol
 acceptance_criteria: All six findings have independent failing revert controls and passing named regressions.
-comments[3]{created_at,author,text}:
+comments[6]{created_at,author,text}:
   "2026-12-05T03:27:23.228Z",codex-sol,"Confirmed no imported item matches the GitHub issue. Plan: keep single-handle reads bounded, track path identities separately from searched bytes, and test the promise catch audit and mock teardown on the supported runtime floor."
   "2026-12-05T03:36:00.225Z",codex-sol,"Independent revert proofs, with all other fixes and regressions present (each command exited 1):\n1. Skip the EOF continuation when stat reports zero. The zero-size import regression in test/transfer.test.ts observed 0 of 42 bytes from the validated handle.\n2. Observe the absolute anchored name first again. The missing relative operand regression in test/transfer.test.ts failed its diagnostic assertion for exposing the working directory.\n3. Drop special entries during inventory. The explicit FIFO/socket regression in test/verify.test.ts got unknown instead of verified.\n4. Remove the final explicit path check. Each workspace race in test/verify.test.ts failed with a missing rejection: removal, inode replacement, device change, type change and symlink retargeting.\n5. Restrict structural audit to lexical catches. The promise catch corpus in test/review-boundaries.test.ts got no diagnostic where it expected both lost-cause and typed re-code findings.\n6. Install the peer lstat mock on the enclosing test again. Node 22.18.0 passed the peer case but failed the subsequent original-lstat identity assertion in test/transfer.test.ts.\n\nThe first five controls ran on Node 26.13.0, using node --import ./test/support/file-deadline.ts --test --test-name-pattern with the corresponding named test file. The sixth selected both the peer case and the subsequent identity assertion on Node 22.18.0."
   "2026-12-05T03:38:07.708Z",codex-sol,"The linked Node 26 command passed 73 tests with no failures or skips. The Node 22.18.0 peer publication and teardown control passed all 3 tests. Scoped c8 reports 100% in all dimensions for src/filesystem-entry.ts and no uncovered added source statements or branches in the other changed source files. The full 100% package gate remains an exact-head CI check. Typecheck, lint, duplication, docstring and build passed. Strict tracker health passed with extensions disabled; the shared host global pm-github installation reports runtime skew with the pinned CLI, which does not change repository state."
-files[8]{path,scope}:
+  "2026-12-05T03:45:20.498Z",codex-sol,Sourcery on the first pushed head found that the batch evidence check does not protect later per-memory commits and that registration can run before an evident refusal. Move initial evidence checks before registration and recheck each record that uses path evidence at the SDK pre-write boundary. Nest the complete peer scenario and assert lstat restoration in its owner.
+  "2026-12-05T03:48:46.307Z",codex-sol,"Sourcery findings addressed: check source evidence before registration, carry distinct path proofs with each planned verdict, and recheck them inside the SDK pre-write hook. Preserve the typed evidence refusal across SDK wrapping. The Node 22 peer mock teardown is checked by the owning test after its comparison subtest finishes. Independent controls each exited 1: removing the pre-write check allowed a second verdict after removal; moving registration ahead of refusal called registration once; moving peer mock ownership back to its enclosing comparison again failed the original lstat identity assertion."
+  "2026-12-05T03:49:52.575Z",codex-sol,"After the review fixes, the four named Node 26 files passed 75 tests with no failures or skips. The scoped verification coverage run passed 28 tests and executed the added pre-write refusal and success paths. The original-lstat check passed inside its owning test on Node 22.18.0. Typecheck, lint, duplication, docstring and build passed."
+files[9]{path,scope}:
   src/core.ts,project
   src/filesystem-entry.ts,project
+  src/native-revision.ts,project
   src/transfer.ts,project
   src/verify.ts,project
   test/review-boundaries.test.ts,project

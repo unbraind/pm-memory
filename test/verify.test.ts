@@ -316,6 +316,12 @@ for (const change of ['remove', 'replace inode', 'replace device', 'replace type
     const claim = { type: 'file', value: operand } as const;
     assert.equal((await checkClaim(claim, root, false)).verdict, 'verified');
     await remember(`Use \`${operand}\` for current guidance`, { ...options, kind: 'project', slug: 'path-proof' });
+    let registrations = 0;
+    const register = Store.prototype.register;
+    t.mock.method(Store.prototype, 'register', async function (this: Store, ...args: Parameters<typeof register>) {
+      registrations++;
+      await register.apply(this, args);
+    });
     const read = Store.prototype.read;
     let finalRead = false;
     t.mock.method(Store.prototype, 'read', async function (this: Store, ...args: Parameters<typeof read>) {
@@ -345,9 +351,28 @@ for (const change of ['remove', 'replace inode', 'replace device', 'replace type
     syncFsMock(t, hook);
     await assert.rejects(verify({ ...options, root }), { code: 'verify', message: /File evidence changed/ });
     assert.ok(finalRead);
+    assert.equal(registrations, 0, 'Unusable evidence must be refused before registration');
     assert.equal((await store.read()).find(row => row.slug === 'path-proof')!.verdict, 'unknown');
   });
 }
+
+test('the native pre-write hook rejects explicit evidence lost between verdict commits', async t => {
+  const { root, options, store, workspace } = await tracker(t);
+  const path = join(workspace, 'checked.ts');
+  await writeFile(path, 'Independent path evidence');
+  const operand = relative(root, path).split(sep).join('/');
+  await remember(`Build guidance uses \`${operand}\``, { ...options, kind: 'project', slug: 'first-path-proof' });
+  await remember(`Review policy uses \`${operand}\``, { ...options, kind: 'project', slug: 'second-path-proof', forceNew: true });
+  const fence = Store.prototype.fence;
+  let commits = 0;
+  t.mock.method(Store.prototype, 'fence', async function (this: Store, publish: () => Promise<unknown>) {
+    if (++commits === 2) await rm(path);
+    return fence.call(this, publish);
+  });
+  await assert.rejects(verify({ ...options, root }), /File evidence changed/);
+  assert.equal(commits, 2);
+  assert.deepEqual((await store.read()).map(row => row.verdict).sort(), ['unknown', 'verified']);
+});
 
 test('verification refuses late additions to a completed subtree', async t => {
   const { root } = await tracker(t);

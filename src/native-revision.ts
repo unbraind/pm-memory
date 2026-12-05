@@ -28,11 +28,13 @@ export function installStandaloneGuard(run: BeforeMutationHook, name: string): v
 /** Publish native evidence only for the exact saved SDK revision, including the SDK no-op path.
  * Additional certified items are rechecked against their saved immutable history inside the same admission hook,
  * so a receipt step that writes one item cannot certify a stale position of any other item it names.
- * A prepared receipt checks the SDK proposal and uses its exact fields on both paths. */
-export async function commitNativeFields(store: Store, id: string, expected: NativeProof, options: Record<string, unknown>, message = 'Verify unchanged native memory snapshot', certify?: ReadonlyMap<string, NativeProof>, matchesPrepared?: (proposal: ItemDocument) => Promise<boolean>): Promise<boolean> {
+ * A prepared receipt checks the SDK proposal and uses its exact fields on both paths.
+ * Verification can recheck filesystem evidence in the same locked pre-write hook. */
+export async function commitNativeFields(store: Store, id: string, expected: NativeProof, options: Record<string, unknown>, message = 'Verify unchanged native memory snapshot', certify?: ReadonlyMap<string, NativeProof>, matchesPrepared?: (proposal: ItemDocument) => Promise<boolean>, recheckEvidence?: () => Promise<void>): Promise<boolean> {
   /** Preserve the host scope for injected clients; isolate only the default SDK path. */
   const publish = async () => {
     let moved = false;
+    let evidenceRefusal: { cause: unknown } | undefined;
     /** Read and normalize the native revision through the same path used during capture. */
     const matches = async () => sameNativeProof((await nativeState(store, id)).proof, expected);
     /** Recheck every additionally certified item at its saved immutable history position. */
@@ -46,6 +48,12 @@ export async function commitNativeFields(store: Store, id: string, expected: Nat
         moved = true;
         throw new MemoryError('conflict', 'Native verification revision changed', 'Retry verification against the current native item; existing fields were retained');
       }
+      try { await recheckEvidence?.(); }
+      catch (cause) {
+        // The SDK wraps hook throws. Keep the original refusal for the verifier.
+        evidenceRefusal = { cause };
+        throw cause;
+      }
     };
     if (store.hostClient === undefined) installStandaloneGuard(guard, 'pm-memory-verification-revision');
     const base = await nativeState(store, id);
@@ -57,7 +65,11 @@ export async function commitNativeFields(store: Store, id: string, expected: Nat
       }
       const result = store.hostClient !== undefined ? await guardedHostUpdate(store, store.hostClient, id, guard, fields, matchesPrepared !== undefined) : await update(id, fields, { pmRoot: store.workspace });
       return result.changed_fields.length > 0 || matchesPrepared === undefined && await matches() && await certified();
-    } catch (error) { if (moved) return false; throw error; }
+    } catch (error) {
+      if (moved) return false;
+      if (evidenceRefusal !== undefined) throw evidenceRefusal.cause;
+      throw error;
+    }
   };
   return store.hostClient !== undefined ? publish() : store.fence(() => runWithActiveExtensions({ path: store.workspace, noExtensions: true }, publish));
 }

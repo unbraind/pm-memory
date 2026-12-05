@@ -230,58 +230,56 @@ test('import caps reads at the validated length even when the file grows', async
   await assertImportRefused(source, { ...options, from: 'claude-code' }, before, 'privacy');
 });
 
-const originalLstat = promises.lstat;
-
 for (const peer of [false, true]) {
-  test(`export refuses a replaced ${peer ? 'peer publication' : 'existing file'} even when its bytes match`, async t => {
-    const { root, options } = await tracker(t);
-    await remember('Stable guidance', { ...options, kind: 'reference', slug: 'note' });
-    const output = join(root, 'output');
-    const original = join(root, 'original');
-    await exportDir(original, { ...options, to: 'claude-code' });
-    const before = await snapshot(original);
-    const note = join('memories', 'note.md');
-    if (!peer) {
-      await cp(original, output, { recursive: true });
-      const bytes = await readFile(join(original, note));
-      const different = Buffer.from(bytes);
-      different[0] ^= 1;
-      await writeFile(join(output, note), different);
-      await assert.rejects(exportDir(output, { ...options, to: 'claude-code' }), { code: 'conflict' });
-      await writeFile(join(output, note), bytes);
-    }
-    const path = join(output, note);
-    const trackerBefore = await snapshot(options.workspace);
-    afterLstat(t, path, async () => {
-      await rename(path, join(root, 'detached.md'));
-      await writeFile(path, await readFile(join(original, 'memories', 'note.md')));
-    });
-    await assert.rejects(exportDir(output, { ...options, to: 'claude-code', onStep: async step => {
-      if (peer && step === 'permissions') await cp(original, output, { recursive: true });
-    } }), { constructor: MemoryError, code: 'conflict' });
-    assert.deepEqual(await snapshot(output), before);
-    assert.deepEqual(await snapshot(options.workspace), trackerBefore);
-    assert.ok(!(await readdir(root)).some(name => name.startsWith('.pm-memory-export-')));
-    if (peer) await t.test('unreadable peer restores its mock before the outer mock', async sub => {
-      const unreadable = join(root, 'unreadable-peer');
-      const lstat = promises.lstat;
-      const hook = sub.mock.method(promises, 'lstat', async (...args: Parameters<typeof lstat>) => {
-        if (args[0] === join(unreadable, POLICY_MANIFEST)) throw Object.assign(new Error('Synthetic permission failure'), { code: 'EACCES' });
-        return lstat(...args);
+  test(`export refuses a replaced ${peer ? 'peer publication' : 'existing file'} even when its bytes match`, { concurrency: false }, async owner => {
+    const originalLstat = promises.lstat;
+    await owner.test('comparison and nested mock teardown', async t => {
+      const { root, options } = await tracker(t);
+      await remember('Stable guidance', { ...options, kind: 'reference', slug: 'note' });
+      const output = join(root, 'output');
+      const original = join(root, 'original');
+      await exportDir(original, { ...options, to: 'claude-code' });
+      const before = await snapshot(original);
+      const note = join('memories', 'note.md');
+      if (!peer) {
+        await cp(original, output, { recursive: true });
+        const bytes = await readFile(join(original, note));
+        const different = Buffer.from(bytes);
+        different[0] ^= 1;
+        await writeFile(join(output, note), different);
+        await assert.rejects(exportDir(output, { ...options, to: 'claude-code' }), { code: 'conflict' });
+        await writeFile(join(output, note), bytes);
+      }
+      const path = join(output, note);
+      const trackerBefore = await snapshot(options.workspace);
+      afterLstat(t, path, async () => {
+        await rename(path, join(root, 'detached.md'));
+        await writeFile(path, await readFile(join(original, 'memories', 'note.md')));
       });
-      syncFsMock(sub, hook);
-      await assert.rejects(exportDir(unreadable, { ...options, to: 'claude-code', onStep: async step => {
-        if (step === 'permissions') await cp(original, unreadable, { recursive: true });
+      await assert.rejects(exportDir(output, { ...options, to: 'claude-code', onStep: async step => {
+        if (peer && step === 'permissions') await cp(original, output, { recursive: true });
       } }), { constructor: MemoryError, code: 'conflict' });
-      assert.deepEqual(await snapshot(unreadable), before);
+      assert.deepEqual(await snapshot(output), before);
+      assert.deepEqual(await snapshot(options.workspace), trackerBefore);
+      assert.ok(!(await readdir(root)).some(name => name.startsWith('.pm-memory-export-')));
+      if (peer) await t.test('unreadable peer restores its mock before the outer mock', async sub => {
+        const unreadable = join(root, 'unreadable-peer');
+        const lstat = promises.lstat;
+        const hook = sub.mock.method(promises, 'lstat', async (...args: Parameters<typeof lstat>) => {
+          if (args[0] === join(unreadable, POLICY_MANIFEST)) throw Object.assign(new Error('Synthetic permission failure'), { code: 'EACCES' });
+          return lstat(...args);
+        });
+        syncFsMock(sub, hook);
+        await assert.rejects(exportDir(unreadable, { ...options, to: 'claude-code', onStep: async step => {
+          if (step === 'permissions') await cp(original, unreadable, { recursive: true });
+        } }), { constructor: MemoryError, code: 'conflict' });
+        assert.deepEqual(await snapshot(unreadable), before);
+      });
     });
+    assert.equal(promises.lstat, originalLstat);
+    assert.equal(namedLstat, originalLstat);
   });
 }
-
-test('export peer publication restores the original lstat after the test', () => {
-  assert.equal(promises.lstat, originalLstat);
-  assert.equal(namedLstat, originalLstat);
-});
 
 for (const change of ['remove', 'truncate', 'touch'] as const) {
   test(`import refuses when a validated file changes at open or read (${change})`, async t => {
