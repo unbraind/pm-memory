@@ -1,0 +1,21 @@
+id: pm-memory-github-f33c4a70a040-138
+title: Refusal audit accepts a throw that a try/catch inside the .catch callback swallows
+description: "GH issue #138: https://github.com/unbraind/pm-memory/issues/138 · author @unbraind · created 2026-12-05T11:41:46Z · updated 2026-12-05T11:42:19Z"
+type: Issue
+status: open
+priority: 2
+tags[2]: "gh:unbraind/pm-memory#138","github_author:unbraind"
+created_at: "2026-12-05T11:41:46Z"
+updated_at: "2026-12-05T12:07:31.375Z"
+author: pm-github
+github_close_reason: ""
+github_closed_at: ""
+github_created_at: "2026-12-05T11:41:46Z"
+github_link_only: false
+github_number: 138
+github_release: ""
+github_state: open
+github_state_reason: unspecified
+github_updated_at: "2026-12-05T11:42:19Z"
+github_url: "https://github.com/unbraind/pm-memory/issues/138"
+body: "The delivered-refusal audit for promise `.catch(...)` callbacks (`test/review-boundaries.test.ts`, `exitsWithConst`) accepts a `throw` that an enclosing `try`/`catch` inside the callback consumes:\n\n```ts\noperation().catch(cause => {\n  try {\n    const failure = cause instanceof MemoryError ? cause : refuseEntry(cause);\n    throw failure;\n  } catch {}\n});\n```\n\nThe callback fulfils with `undefined`, yet the audit treats the throw as a typed rethrow. Require the `throw` (or `return Promise.reject(...)`) to escape the callback: no enclosing `try` with a `catch` clause between it and the callback body. Add this fixture (must be flagged) next to the plain thrown-const fixture (must pass).\n\nLow priority: this audit is a test-side guard, and the last three reviews each found one more construct. If a fourth appears, replace the syntactic rule with a small control-flow walk (one function deciding \"does a typed rejection escape this callback\") instead of adding cases.\n\n\n---\n\n### GitHub comments (1)\n\n> **@coderabbitai[bot]** (2026-12-05T11:42:19Z)\n>\n> <!-- coderabbit-ai-generated:v1 -->\n> \n> <!-- This is an auto-generated issue plan by CodeRabbit -->\n> <details>\n> <summary>🔗 Related PRs</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> unbraind/pm-memory#131 - Require a real typed rethrow in promise catch callbacks [merged]\n> unbraind/pm-memory#129 - Finish bounded filesystem reader and evidence checks [merged]\n> </dd>\n> </dl>\n> </details>\n> \n> ---\n> <details>\n> <summary>📝 Issue Planner</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> <sub>Check the box below or use the `@coderabbitai plan` command to generate an implementation plan and prompts that you can use with your favorite coding assistant.</sub>\n> \n> - [ ] <!-- {\"checkboxId\":\"8d4f2b9c-3e1a-4f7c-a9b2-d5e8f1c4a7b9\"} --> Create Plan\n> </dd>\n> </dl>\n> </details>\n> \n> \n> ---\n> <details>\n> <summary> 🧪 Issue enrichment is currently in open beta.</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> \n> You can configure auto-planning by selecting labels in the issue_enrichment configuration.\n> \n> To disable automatic issue enrichment, add the following to your `.coderabbit.yaml`:\n> ```yaml\n> issue_enrichment:\n>   auto_enrich:\n>     enabled: false\n> ```\n> </dd>\n> </dl>\n> </details>\n> \n> 💬 Have feedback or questions? Drop into our [discord](https://discord.gg/coderabbit)!"

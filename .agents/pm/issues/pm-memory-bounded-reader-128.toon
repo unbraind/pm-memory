@@ -6,8 +6,8 @@ status: closed
 priority: 1
 tags[1]: "gh:unbraind/pm-memory#128"
 created_at: "2026-12-05T03:27:20.093Z"
-updated_at: "2026-12-05T11:34:46.529Z"
-closed_at: "2026-12-05T11:34:46.500Z"
+updated_at: "2026-12-05T12:07:30.933Z"
+closed_at: "2026-12-05T04:53:36Z"
 completed_at: "2026-12-05T11:34:46.500Z"
 author: codex-sol
 acceptance_criteria: All six findings have independent failing revert controls and passing named regressions.
@@ -36,6 +36,14 @@ tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
 docs[1]{path,scope}:
   ARCHITECTURE.md,project
 close_reason: Merged in unbraind/pm-memory#129 (b084748); GitHub issue #128 closed by that PR. github_url linked so the gated importer updates this item instead of creating a duplicate mirror.
+github_close_reason: "Closed on GitHub as completed on 2026-12-05T04:53:36Z; closing PR https://github.com/unbraind/pm-memory/pull/129 (\"Finish bounded filesystem reader and evidence checks\")"
+github_closed_at: "2026-12-05T04:53:36Z"
+github_created_at: "2026-12-05T01:52:53Z"
+github_link_only: false
 github_number: 128
+github_release: ""
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-05T04:53:36Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/128"
 body: ""
