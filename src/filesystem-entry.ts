@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import type { BigIntStats } from 'node:fs';
-import { lstat, open, readdir } from 'node:fs/promises';
+import { lstat, open, opendir, readdir } from 'node:fs/promises';
 import { MemoryError } from './core.ts';
 
 const READ_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -50,6 +50,24 @@ export async function assertEntries(entries: Iterable<FilesystemEntry>, refuseEn
 export async function readDirectory(entry: FilesystemEntry, refuseEntry: Refusal) {
   await assertEntry(entry, refuseEntry, true);
   const names = await readdir(entry.path, { withFileTypes: true }).catch((cause: unknown) => { if (cause instanceof MemoryError) throw cause; throw refuseEntry(cause); });
+  await assertEntry(entry, refuseEntry, true);
+  return names;
+}
+
+/** Bound retained directory names before collecting them for sorted traversal. */
+export async function readDirectoryNames(entry: FilesystemEntry, refuseEntry: Refusal, admit: () => void): Promise<string[]> {
+  await assertEntry(entry, refuseEntry, true);
+  const names: string[] = [];
+  try {
+    const directory = await opendir(entry.path);
+    for await (const child of directory) {
+      admit();
+      names.push(child.name);
+    }
+  } catch (error) {
+    if (error instanceof MemoryError) throw error;
+    throw refuseEntry(error);
+  }
   await assertEntry(entry, refuseEntry, true);
   return names;
 }

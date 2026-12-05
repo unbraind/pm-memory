@@ -7,7 +7,7 @@ import { constants } from 'node:fs';
 import type { BigIntStats, Stats } from 'node:fs';
 import { basename, dirname, format, join, parse, resolve, sep } from 'node:path';
 import { certifyCompleteListResult, readSettings, resolveAuthorIdentity, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
-import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
+import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory, readDirectoryNames } from './filesystem-entry.ts';
 import type { FilesystemEntry } from './filesystem-entry.ts';
 import { digest, MemoryError, privacy, privacyRefusal, aggregateSize, aggregatePrivacy, MAX_AGGREGATE_BYTES } from './core.ts';
 import { metadata, Store } from './store.ts';
@@ -63,9 +63,22 @@ function importSourceRefusal(cause?: unknown): MemoryError {
   return new MemoryError('path', 'Non-regular or changed import source refused', 'Copy regular memory files to a dedicated import directory', { cause });
 }
 
+/** Bound per-entry overhead independently of the aggregate byte ceiling. */
+const MAX_IMPORT_ENTRIES = 10_000;
+const IMPORT_ENTRY_SETTING = 'PM_MEMORY_IMPORT_MAX_ENTRIES';
+
+/** Resolve one positive entry ceiling for the entire traversal. */
+function importEntryLimit(): number {
+  const limit = Number(process.env[IMPORT_ENTRY_SETTING] ?? MAX_IMPORT_ENTRIES);
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new MemoryError('invalid', 'Invalid portable import entry limit', `Set ${IMPORT_ENTRY_SETTING} to a positive safe integer or unset it`);
+  return limit;
+}
+
 /** Retain the initial filesystem observations until the full import inventory has been read. */
 interface ImportInventory {
   bytes: number;
+  entryLimit: number;
+  remainingEntries: number;
   entries: FilesystemEntry[];
   files: { path: string; bytes: Buffer }[];
 }
@@ -90,8 +103,14 @@ async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefi
     return;
   }
   if (!entry.stats.isDirectory()) throw importSourceRefusal();
-  const names = (await readDirectory(entry, importSourceRefusal)).map(child => child.name).sort();
-  for (const name of names) {
+  // Reserve slots for queued siblings as well as visited entries, before retaining any name.
+  const names = await readDirectoryNames(entry, importSourceRefusal, () => {
+    if (inventory.remainingEntries === 0) throw new MemoryError('import_entry_limit', `Portable import exceeds the ${inventory.entryLimit}-entry limit`, `Use a smaller inventory or raise ${IMPORT_ENTRY_SETTING}`);
+    inventory.remainingEntries--;
+  });
+  names.sort().reverse();
+  while (names.length > 0) {
+    const name = names.pop()!;
     const child = await observeEntry(importChildPath(entry.path, name), entry).catch((cause: unknown) => { throw importSourceRefusal(cause); });
     await sources(child, inventory, prefix ? `${prefix}/${name}` : name);
   }
@@ -207,10 +226,11 @@ export async function importDir(path: string, options: PortableImportOptions): P
   harness(options.from);
   if (path === '') throw importSourceRefusal();
   const anchored = parse(path).root === '' ? importChildPath(process.cwd(), path) : path;
+  const entryLimit = importEntryLimit();
   // Let the first lookup diagnose the operand as given. Later rechecks use the captured cwd.
   const root = await observeEntry(path);
   root.path = anchored;
-  const inventory: ImportInventory = { bytes: 0, entries: [], files: [] };
+  const inventory: ImportInventory = { bytes: 0, entryLimit, remainingEntries: entryLimit - 1, entries: [], files: [] };
   await sources(root, inventory);
   await assertEntries(inventory.entries, importSourceRefusal);
   const input = inventory.files;

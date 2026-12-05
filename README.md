@@ -469,6 +469,14 @@ party that rewrites both the manifest and its markers can author a different pol
 
 ### Imports and recovery
 
+Portable import accepts up to 10,000 filesystem entries, including the source
+root, subdirectories, empty files, and companion manifests. The traversal checks
+this limit before it retains another entry. Ten thousand leaves room for thousands
+of guidance files while bounding metadata that the separate 16 MiB byte ceiling
+cannot measure. If a larger trusted inventory needs to stay together, set
+`PM_MEMORY_IMPORT_MAX_ENTRIES` to a higher positive safe integer before running
+`pm memory import`. This does not raise the byte ceiling.
+
 Import applies the complete desired state of each source-owned field. Removing a
 previously carried directive or wiki link removes that owned value through the SDK;
 native-only metadata and links absent from the portable ownership baseline survive.
