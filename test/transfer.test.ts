@@ -154,6 +154,25 @@ async function assertImportRefused(source: string, options: Parameters<typeof im
   assert.deepEqual(await snapshot(options.workspace), before);
 }
 
+test('import preserves missing/../note.md for the filesystem lookup', async t => {
+  const { root, options } = await tracker(t);
+  const source = await fixture(root, { 'note.md': 'Stable guidance' });
+  const path = `${source}/missing/../note.md`;
+  const before = await snapshot(options.workspace);
+  const lstat = promises.lstat;
+  const failure = await lstat(path).then(() => undefined, (error: NodeJS.ErrnoException) => error.code);
+  const hook = t.mock.method(promises, 'lstat', lstat);
+  syncFsMock(t, hook);
+  const result = importDir(path, { ...options, from: 'claude-code' });
+  // Windows can resolve dot segments during the native lookup.
+  if (process.platform === 'win32' && failure === undefined) assert.equal((await result).imported, 1);
+  else {
+    await assert.rejects(result, { code: 'ENOENT' });
+    assert.deepEqual(await snapshot(options.workspace), before);
+  }
+  assert.equal(hook.mock.calls[0].arguments[0], path);
+});
+
 for (const ancestor of [false, true]) {
   test(`import refuses a replaced ${ancestor ? 'ancestor' : 'file'} without changing the tracker`, async t => {
     const { root, options } = await tracker(t);

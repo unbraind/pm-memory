@@ -161,12 +161,21 @@ test('text evidence opens with no-follow even if a regular file is swapped at op
   const source = await evidence(root);
   const open = promises.open;
   const hook = t.mock.method(promises, 'open', (input: Parameters<typeof open>[0], options: Parameters<typeof open>[1]) => {
-    fs.unlinkSync(path); fs.symlinkSync(join(outside.root, 'external.ts'), path);
+    if (input === path) {
+      fs.unlinkSync(path); fs.symlinkSync(join(outside.root, 'external.ts'), path);
+    }
     return open(input, options);
   });
   syncBuiltinESMExports();
   try {
     await assert.rejects(searchClaims([{ type: 'symbol', value: 'externalOnly()' }], source), /could not be read/);
+    const sourceOpen = hook.mock.calls.find(call => call.arguments[0] === path);
+    assert.ok(sourceOpen);
+    if (fs.constants.O_NOFOLLOW !== undefined) {
+      const flags = sourceOpen.arguments[1];
+      assert.ok(typeof flags === 'number');
+      assert.equal(flags & fs.constants.O_NOFOLLOW, fs.constants.O_NOFOLLOW, 'source open must include O_NOFOLLOW');
+    }
     assert.equal(source.matches!.get('externalOnly'), false);
   } finally { hook.mock.restore(); syncBuiltinESMExports(); }
 });

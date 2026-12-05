@@ -129,6 +129,30 @@ test('verification refuses an ancestor replaced at enumeration without writing a
   await assertEvidenceRefused({ ...options, root }, before);
 });
 
+test('verification checks later roots when an earlier alias resolves outside the inventory', async t => {
+  const first = await tracker(t);
+  const second = await tracker(t);
+  const excluded = join(first.root, 'dist');
+  const included = join(second.root, 'alias');
+  await mkdir(excluded);
+  await mkdir(included);
+  await writeFile(join(excluded, 'entry.ts'), 'Excluded output');
+  await writeFile(join(included, 'entry.ts'), 'Inventoried source');
+  await symlink(excluded, join(first.root, 'alias'), 'junction');
+  const claim = { type: 'file', value: 'alias/entry.ts' } as const;
+  assert.deepEqual(await checkClaim(claim, first.root, false), { ...claim, verdict: 'unknown', reason: 'Path was not in the source inventory' });
+  assert.equal((await checkClaim(claim, [first.root, second.root], false)).verdict, 'verified');
+});
+
+test('verification follows a stable in-root directory alias to its inventoried target', async t => {
+  const { root } = await tracker(t);
+  const directory = join(root, 'src');
+  await mkdir(directory);
+  await writeFile(join(directory, 'entry.ts'), 'Inventoried source');
+  await symlink(directory, join(root, 'alias'), 'junction');
+  assert.equal((await checkClaim({ type: 'file', value: 'alias/entry.ts' }, root, false)).verdict, 'verified');
+});
+
 test('verification keeps paths that appear after inventory unknown', async t => {
   const { root } = await tracker(t);
   const recorded = join(root, 'recorded.ts');

@@ -5,7 +5,7 @@ import { isCanceled } from './lifecycle.ts';
 import { mkdir, writeFile, mkdtemp, rename, rm, access, chmod } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type { BigIntStats, Stats } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, parse, resolve, sep } from 'node:path';
 import { certifyCompleteListResult, readSettings, resolveAuthorIdentity, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
 import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
 import type { FilesystemEntry } from './filesystem-entry.ts';
@@ -69,6 +69,12 @@ interface ImportInventory {
   entries: FilesystemEntry[];
 }
 
+/** Extend the inspected path without collapsing components the filesystem must resolve. */
+function importChildPath(path: string, name: string): string {
+  if (path.endsWith(sep) || (sep === '\\' && (path.endsWith('/') || /^[a-z]:$/i.test(path)))) return path + name;
+  return `${path}${sep}${name}`;
+}
+
 /** Read regular source files recursively and verify each directory after its children. */
 async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefix = ''): Promise<{ path: string; bytes: Buffer }[]> {
   inventory.entries.push(entry);
@@ -85,7 +91,7 @@ async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefi
   const result: { path: string; bytes: Buffer }[] = [];
   const names = (await readDirectory(entry, importSourceRefusal)).map(child => child.name).sort();
   for (const name of names) {
-    const child = await observeEntry(join(entry.path, name), entry).catch((cause: unknown) => { throw importSourceRefusal(cause); });
+    const child = await observeEntry(importChildPath(entry.path, name), entry).catch((cause: unknown) => { throw importSourceRefusal(cause); });
     result.push(...await sources(child, inventory, prefix ? `${prefix}/${name}` : name));
   }
   await assertEntry(entry, importSourceRefusal, true);
@@ -200,7 +206,7 @@ async function importBoundLegacy(input: readonly { path: string; bytes: Buffer }
 export async function importDir(path: string, options: PortableImportOptions): Promise<{ imported: number; updated: number; unchanged: number; unresolved_links: number } | PortableImportResult> {
   harness(options.from);
   if (path === '') throw importSourceRefusal();
-  const root = await observeEntry(resolve(path));
+  const root = await observeEntry(parse(path).root === '' ? importChildPath(process.cwd(), path) : path);
   const inventory: ImportInventory = { bytes: 0, entries: [] };
   const input = await sources(root, inventory);
   await assertEntries(inventory.entries, importSourceRefusal);

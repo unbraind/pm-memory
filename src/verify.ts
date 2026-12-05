@@ -192,6 +192,7 @@ async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
   if (isAbsolute(value) || value.split('/').some(part => part === '..' || EXCLUDED.has(part))) return { ...claim, verdict: 'unknown', reason: 'Absolute, excluded or escaping path lacks portable context' };
   const portable = posix.normalize(value).replace(/^\.\//, '').replace(/\/$/, '');
   const indexed = source.suffixes.get(portable);
+  let outsideInventory = false;
   for (const [index, root] of source.roots.entries()) {
     const entries = source.entries[index];
     const anchor = entries.get('.')!;
@@ -205,7 +206,16 @@ async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
       const rel = relative(actualRoot, path);
       if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return { ...claim, verdict: 'unknown', reason: 'Symlink escapes the declared root' };
       await assertEntry(expected ?? anchor, fileEvidenceRefusal);
-      if (expected === undefined) return { ...claim, verdict: 'unknown', reason: 'Path was not in the source inventory' };
+      const target = entries.get(rel.split(sep).join('/') || '.');
+      if (target === undefined) {
+        outsideInventory = true;
+        continue;
+      }
+      if (target !== expected) {
+        await assertEntry(target, fileEvidenceRefusal);
+        const current = await realpath(requested).catch((cause: unknown) => { throw fileEvidenceRefusal(cause); });
+        if (current !== path) throw fileEvidenceRefusal();
+      }
       return { ...claim, verdict: 'verified' };
     } catch (error) {
       if (error instanceof MemoryError) throw error;
@@ -213,6 +223,7 @@ async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
       if (!['ENOENT', 'ENOTDIR'].includes(String((error as NodeJS.ErrnoException).code))) throw fileEvidenceRefusal(error);
     }
   }
+  if (outsideInventory) return { ...claim, verdict: 'unknown', reason: 'Path was not in the source inventory' };
   if (indexed !== undefined) return { ...claim, verdict: 'unknown', reason: 'Indexed path changed during verification' };
   const name = basename(portable);
   if (extname(name) !== '' && source.suffixes.has(name)) return { ...claim, verdict: 'unknown', reason: `basename found elsewhere: ${source.suffixes.get(name)!}` };
