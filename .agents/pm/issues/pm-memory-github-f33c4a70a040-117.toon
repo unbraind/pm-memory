@@ -6,8 +6,30 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#117","github_author:unbraind"
 created_at: "2026-11-30T22:02:18Z"
-updated_at: "2026-12-01T21:14:26.835Z"
+updated_at: "2026-12-05T06:55:03.317Z"
 author: pm-github
+comments[4]{created_at,author,text}:
+  "2026-12-05T06:40:02.409Z",codex-sol,"AST inventory across src, scripts, and test/support found additional wide fan-out in the portable privacy walker, source diagnostic aggregation, and recall extrema. Preserve breadth-first interruption selection and existing directory order with incremental collection. Add wide synthetic fixtures and a structural guard for argument spreads."
+  "2026-12-05T06:45:59.747Z",codex-sol,"Node 26 revert proofs at width 150,000: restoring the production spreads caused RangeError in aggregate recovery, portable source enumeration, coverage recursion, configured coverage discovery, and embedding norms. Reverting only the recursive coverage spread (with the configured caller using a loop) failed the nested fixture while the configured fixture passed. The AST guard independently rejected the reverted calls. Array and object literals passed as a single argument remain allowed."
+  "2026-12-05T06:50:43.500Z",codex-sol,"Node 26 PM-linked named suite passed 147 tests with zero failures, skips, or cancellations. Node 22 passed the seven focused wide-input and AST cases plus the final import fixture. Typecheck, lint, docstrings, zero-duplication, build, and release-attestation checks passed. Strict PM health and validation passed with an isolated global extension root matching clean CI. The ambient global extension host is skewed and was not changed. The Node 26 CI job will verify full coverage and release checks at unchanged thresholds."
+  "2026-12-05T06:55:01.755Z",codex-sol,"Exact-head Sourcery review for 9eb1287 checked all four linked issue requirements. Its separate finding 4809631064 concerns baseline inventory metadata memory, not a new unbounded argument call. Confirmed by source inspection at b084748 and recorded as pm-memory-import-inventory-budget. Changing admission limits would alter the supported behavior and is outside this fix."
+files[12]{path,scope}:
+  scripts/coverage-gate.ts,project
+  src/embeddings.ts,project
+  src/memory.ts,project
+  src/portable-plan.ts,project
+  src/portable.ts,project
+  src/transfer.ts,project
+  test/no-unbounded-spread.test.ts,project
+  test/review-boundaries.test.ts,project
+  test/semantic.test.ts,project
+  test/support/wide-import-inventory.ts,project
+  test/tooling.test.ts,project
+  test/transfer-width.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/no-unbounded-spread.test.ts test/portable-plan.test.ts test/review-boundaries.test.ts test/sdk-review-r8.test.ts test/semantic.test.ts test/tooling.test.ts test/transfer.test.ts test/transfer-width.test.ts,project,codex-sol,"2026-12-05T06:46:04.132Z",local_mutation,fix/pm-memory-117-argument-limits
+docs[1]{path,scope,note}:
+  CHANGELOG.md,project,Generated release history
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-11-30T22:02:18Z"
