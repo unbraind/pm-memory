@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- Define a resource budget for portable import inventories ([pm-memory-import-inventory-budget](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-import-inventory-budget.toon))
+- Refusal audit accepts a returned error in .catch callbacks as a typed rethrow ([pm-memory-refusal-audit-130](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-refusal-audit-130.toon))
+- Bounded reader follow-ups ([pm-memory-bounded-reader-128](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-bounded-reader-128.toon))
+
 ### Dependencies
 
 - Bump pm-changelog ([#126](https://github.com/unbraind/pm-memory/pull/126))
