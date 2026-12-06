@@ -82,10 +82,13 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
         if (candidate.type === 'CatchClause') return true;
         if (candidate.type !== 'ArrowFunctionExpression' && candidate.type !== 'FunctionExpression') return false;
         const call = ancestors[index - 1];
-        return call?.type === 'CallExpression' && call.arguments[0] === candidate && call.callee.type === 'MemberExpression'
-          && (call.callee.computed
-            ? call.callee.property.type === 'Literal' && call.callee.property.value === 'catch'
-            : call.callee.property.type === 'Identifier' && call.callee.property.name === 'catch');
+        if (call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return false;
+        const { computed, property } = call.callee;
+        const method = computed
+          ? property.type === 'Literal' && property.value
+          : property.type === 'Identifier' && property.name;
+        return (method === 'catch' && call.arguments[0] === candidate)
+          || (method === 'then' && call.arguments[1] === candidate);
       });
       if (handler === undefined) return;
       onTranslation();
@@ -124,16 +127,28 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
           || callee.property.type !== 'Identifier' || callee.property.name !== 'reject') return undefined;
         return value.arguments[0];
       };
-      const callbackOwns = (value: Node): boolean => context.sourceCode.getAncestors(value).findLast(ancestor =>
-        ancestor.type === 'ArrowFunctionExpression' || ancestor.type === 'FunctionExpression' || ancestor.type === 'FunctionDeclaration') === handler;
+      // All supported exits are in the same lexical exception region as the
+      // translation, including the straight-line const carrier below. A nested
+      // function or a protected try body is not proof of callback rejection.
+      const escapesCallback = (): boolean => {
+        for (let index = ancestors.length - 1; index >= 0; index--) {
+          const ancestor = ancestors[index];
+          if (ancestor === handler) return true;
+          if (ancestor.type === 'ArrowFunctionExpression' || ancestor.type === 'FunctionExpression'
+            || ancestor.type === 'FunctionDeclaration'
+            || (ancestor.type === 'TryStatement' && ancestor.handler !== null
+              && ancestor.block === ancestors[index + 1])) return false;
+        }
+        return false;
+      };
       const returned = (value: Node, container: Node | undefined): boolean => handler.body === value
-        || (container?.type === 'ReturnStatement' && container.argument === value && callbackOwns(container));
+        || (container?.type === 'ReturnStatement' && container.argument === value);
       const exitsWithConst = (selection: Node, declarator: Node | undefined): boolean => {
         if (declarator?.type !== 'VariableDeclarator' || declarator.init !== selection || declarator.id.type !== 'Identifier') return false;
         const declaration = ancestors.at(-3);
         const block = ancestors.at(-4);
         if (declaration?.type !== 'VariableDeclaration' || declaration.kind !== 'const'
-          || block?.type !== 'BlockStatement' || !callbackOwns(block)) return false;
+          || block?.type !== 'BlockStatement') return false;
         const name = declarator.id;
         const selected = context.sourceCode.getDeclaredVariables(declaration).find(variable => variable.identifiers.includes(name));
         if (selected === undefined || selected.references.some(reference => reference.isWrite() && !reference.init)) return false;
@@ -186,7 +201,7 @@ function causeAuditRule(onTranslation: () => void): Rule.RuleModule {
         if (rethrow?.type === 'ThrowStatement') return isCaught(rethrow.argument);
         return promiseCallback && rethrow?.type === 'ReturnStatement' && isCaught(rejected(rethrow.argument));
       });
-      if (!rethrowsTyped) context.report({ node, message: 'Operational translation re-codes an existing typed error' });
+      if (!rethrowsTyped || (promiseCallback && !escapesCallback())) context.report({ node, message: 'Operational translation re-codes an existing typed error' });
     };
     return { NewExpression: check, CallExpression: check };
   } };
@@ -289,6 +304,7 @@ test('the cause audit checks delegated refusals in promise catch callbacks', () 
     ['operation().catch(cause => { { const cause = new TypeError(); return Promise.reject(cause instanceof MemoryError ? cause : refuseEntry(cause)); } });', ['loses the caught error', 're-codes an existing typed error']],
     ['function run(Promise) { operation().catch(cause => { if (cause instanceof MemoryError) return Promise.reject(cause); throw refuseEntry(cause); }); }', ['re-codes an existing typed error']],
     ['operation().then(cause => refuseEntry(cause));', []],
+    ["operation()['then'](undefined, function (cause) { throw directoryRefusal(cause); });", ['re-codes an existing typed error']],
     ['try { operation(); } catch (outer) { retry().catch(inner => { throw refuseEntry(outer); }); }', ['loses the caught error', 're-codes an existing typed error']],
   ] as const;
   for (const [source, expected] of cases) {
@@ -333,6 +349,32 @@ test('the promise refusal audit accepts unchanged const selections as rejection 
       flagged ? ['Operational translation re-codes an existing typed error'] : [], body);
   }
 });
+
+for (const handler of ['catch', 'then'] as const) {
+  test(`the promise refusal audit requires an unprotected exit from .${handler} rejection handlers`, () => {
+    const selection = 'cause instanceof MemoryError ? cause : refuseEntry(cause)';
+    const diagnostic = 'Operational translation re-codes an existing typed error';
+    for (const exit of [
+      `const failure = ${selection}; throw failure;`,
+      `throw ${selection};`,
+      `const failure = ${selection}; return Promise.reject(failure);`,
+      `return Promise.reject(${selection});`,
+      'return cause instanceof MemoryError ? Promise.reject(cause) : Promise.reject(refuseEntry(cause));',
+    ]) {
+      const cases = [
+        [exit, []],
+        [`try { { ${exit} } } catch {}`, [diagnostic]],
+        [`try { ${exit} } finally { cleanup(); }`, []],
+      ] as const;
+      for (const [body, expected] of cases) {
+        const callback = `cause => { ${body} }`;
+        const call = handler === 'then' ? `then(undefined, ${callback})` : `catch(${callback})`;
+        const source = `import { MemoryError } from './src/core.ts'; operation().${call};`;
+        assert.deepEqual(auditSource('synthetic-promise-cause.ts', source).map(message => message.message), expected, source);
+      }
+    }
+  });
+}
 
 test('the promise refusal audit checks the bindings and sufficiency of rethrow guards', () => {
   const cases = [
