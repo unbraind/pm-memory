@@ -6,10 +6,11 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#133","github_author:unbraind"
 created_at: "2026-12-05T07:24:38Z"
-updated_at: "2026-12-05T12:07:31.141Z"
+updated_at: "2026-12-06T12:00:52.493Z"
 closed_at: "2026-12-05T11:42:10Z"
 completed_at: "2026-12-05T11:42:10Z"
 author: pm-github
+release: v2026.12.05
 comments[3]{created_at,author,text}:
   "2026-12-05T09:14:31.785Z",codex-sol,Scope is the refusal audit and its fixtures. Require the nearest function to be the promise catch callback for returned rejections. Recognize an immutable typed-error selection when the callback directly exits with that exact binding. Keep synchronous catch behavior unchanged.
   "2026-12-05T09:15:33.210Z",codex-sol,"Node 26 revert proof: with both fixtures present and the original audit rule, the targeted run exited 1 with two independent failures. Nested-function return produced no diagnostic instead of re-codes an existing typed error. The unchanged const thrown from the callback incorrectly produced that diagnostic instead of none. Reapplying both rule changes made the same two tests pass."
@@ -26,7 +27,7 @@ github_closed_at: "2026-12-05T11:42:10Z"
 github_created_at: "2026-12-05T07:24:38Z"
 github_link_only: false
 github_number: 133
-github_release: ""
+github_release: v2026.12.05
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-12-05T11:42:10Z"

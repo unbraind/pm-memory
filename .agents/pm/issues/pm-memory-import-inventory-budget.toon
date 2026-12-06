@@ -6,7 +6,7 @@ status: closed
 priority: 2
 tags[3]: "gh:unbraind/pm-memory#134",import,performance
 created_at: "2026-12-05T06:54:57.135Z"
-updated_at: "2026-12-05T12:07:31.219Z"
+updated_at: "2026-12-06T12:00:52.595Z"
 closed_at: "2026-12-05T10:23:43Z"
 completed_at: "2026-12-05T11:34:52.110Z"
 author: codex-sol
@@ -40,7 +40,7 @@ github_closed_at: "2026-12-05T10:23:43Z"
 github_created_at: "2026-12-05T07:52:59Z"
 github_link_only: false
 github_number: 134
-github_release: ""
+github_release: v2026.12.05
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-12-05T10:23:43Z"

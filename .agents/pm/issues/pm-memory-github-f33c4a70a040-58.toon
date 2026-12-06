@@ -6,10 +6,11 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#58","github_author:unbraind"
 created_at: "2026-11-10T12:01:53Z"
-updated_at: "2026-12-05T12:07:30.324Z"
+updated_at: "2026-12-06T12:00:51.499Z"
 closed_at: "2026-12-04T22:24:10Z"
 completed_at: "2026-12-04T22:24:10Z"
 author: pm-github
+release: v2026.12.05
 comments[9]{created_at,author,text}:
   "2026-12-04T20:31:58.699Z",codex-sol,"Read the issue and all comments. Compare the installed SDK scanner with the memory write guards, retain the typed refusals, and verify the shared behavior through remember, import and portable transfer with synthetic fixtures."
   "2026-12-04T20:34:34.420Z",codex-sol,"The published 2026.12.3 SDK detects the tested escaped JSON wrappers and numeric descendants. The SDK only reports the containing field for raw JSON, and structured paths can contain user-controlled keys. Filed unbraind/pm-cli#1816 for value-free nested locations. Use the SDK rule and a package-owned containing path while retaining stricter memory-only policy."
@@ -50,7 +51,7 @@ github_closed_at: "2026-12-04T22:24:10Z"
 github_created_at: "2026-11-10T12:01:53Z"
 github_link_only: false
 github_number: 58
-github_release: ""
+github_release: v2026.12.05
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-12-04T22:24:10Z"
