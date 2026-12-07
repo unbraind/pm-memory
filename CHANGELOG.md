@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Refusal audit accepts a throw that a try/catch inside the .catch callback swallows ([pm-memory-github-f33c4a70a040-138](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-138.toon))
+
+### Dependencies
+
+- Bump the dependencies group with 2 updates ([#146](https://github.com/unbraind/pm-memory/pull/146))
+- Bump actions/setup-node from 7.1.0 to 7.2.0 ([#145](https://github.com/unbraind/pm-memory/pull/145))
+- Bump unbraind/pm-ops/.github/workflows/daily-release.yml ([#144](https://github.com/unbraind/pm-memory/pull/144))
+
 ## 2026.12.5 - 2026-12-05
 
 ### Fixed
