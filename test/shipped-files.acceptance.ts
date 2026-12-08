@@ -9,6 +9,7 @@ import { decodeToon } from '@unbrained/pm-cli/sdk/testing';
 import { devNull } from 'node:os';
 import { test } from 'node:test';
 import { testTime } from './support/time.ts';
+import { supportsImportTraversal } from './support/import-capability.ts';
 
 const runtimePath = process.env.PATH;
 
@@ -30,6 +31,7 @@ test('published documentation includes credential policy and preserves the exist
 
 test('one shipped archive imports regular files and redacts path refusals in npm and Bun', async t => {
   const fixture = consumerFixture(t);
+  const directoriesSupported = await supportsImportTraversal();
   for (const manager of ['npm', 'bun']) {
     const cwd = installConsumer(fixture, manager);
     const env = { ...fixture.env, PM_PATH: join(cwd, 'tracker') };
@@ -56,7 +58,12 @@ test('one shipped archive imports regular files and redacts path refusals in npm
       assert.ok(!unavailable.includes(invalid), 'The invalid operand must stay out of I/O recovery output');
       if (json) assert.equal(JSON.parse(unavailable).code, 'sdk');
       else assert.match(unavailable, /memory sdk: Memory operation could not complete/);
-      for (const operand of ['regular.md', source]) {
+      if (!directoriesSupported) {
+        const directoryRefusal = execute(cwd, [...args, 'memory', 'import', source, ...flags], exe, env, 2);
+        assert.match(directoryRefusal, /Descriptor-relative import traversal is unavailable/);
+        assert.ok(!directoryRefusal.includes(source), 'The refused directory operand must not be echoed');
+      }
+      for (const operand of directoriesSupported ? ['regular.md', source] : ['regular.md']) {
         const receipt = decode(execute(cwd, [...args, 'memory', 'import', operand, ...flags], exe, env));
         assert.deepEqual(receipt, { imported: json ? 1 : 0, updated: 0, unchanged: json ? 0 : 1, unresolved_links: 0 });
       }

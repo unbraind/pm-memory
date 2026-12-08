@@ -1,21 +1,59 @@
 id: pm-memory-github-f33c4a70a040-58
 title: Refuse credentials under quoted keys and nested JSON values through the SDK scanner instead of a local parser
-description: "GH issue #58: https://github.com/unbraind/pm-memory/issues/58 · author @unbraind · created 2026-11-10T12:01:53Z · updated 2026-11-10T17:55:45Z"
+description: "GH issue #58: https://github.com/unbraind/pm-memory/issues/58 · author @unbraind · state reason completed · created 2026-11-10T12:01:53Z · updated 2026-12-04T22:24:10Z"
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#58","github_author:unbraind"
 created_at: "2026-11-10T12:01:53Z"
-updated_at: "2026-11-19T11:45:45.518Z"
+updated_at: "2026-12-06T12:00:51.499Z"
+closed_at: "2026-12-04T22:24:10Z"
+completed_at: "2026-12-04T22:24:10Z"
 author: pm-github
-github_close_reason: ""
-github_closed_at: ""
+release: v2026.12.05
+comments[9]{created_at,author,text}:
+  "2026-12-04T20:31:58.699Z",codex-sol,"Read the issue and all comments. Compare the installed SDK scanner with the memory write guards, retain the typed refusals, and verify the shared behavior through remember, import and portable transfer with synthetic fixtures."
+  "2026-12-04T20:34:34.420Z",codex-sol,"The published 2026.12.3 SDK detects the tested escaped JSON wrappers and numeric descendants. The SDK only reports the containing field for raw JSON, and structured paths can contain user-controlled keys. Filed unbraind/pm-cli#1816 for value-free nested locations. Use the SDK rule and a package-owned containing path while retaining stricter memory-only policy."
+  "2026-12-04T20:39:06.245Z",codex-sol,"Implementation revert proof: ran the updated sdk-structured-secret.test.ts against the origin/main source with the same 2026.12.3 SDK. All 11 table rows failed because the old refusal had no SDK rule and path; the separate command output test failed because it lacked the redacted field and rule diagnostic. The pre-existing allow control passed. All fixture values were synthetic."
+  "2026-12-04T20:42:47.690Z",codex-sol,"Typecheck, lint, docstring, duplication, production audit and pack dry-run passed. Strict tracked health passed without global extensions. The ordinary local health check reports the pre-existing global pm-github host version skew; the package does not change global extensions."
+  "2026-12-04T20:50:02.134Z",codex-sol,"The 2026.12.3 trial passed the linked tests and packed npm/Bun tests on Bun 1.4.5, while Bun 1.3.5 hit an archive-install error. The 2026.12.1 release has the required shared scanner behavior and passed a local archive-install probe on Bun 1.3.5. Pinning the package floor and development host to 2026.12.1 and rerunning the package tests. The later SDK/Bun compatibility is tracked in pm-memory-7jhz."
+  "2026-12-04T20:51:16.619Z",codex-sol,Final SDK floor and development pin are 2026.12.3. The audit of the 2026.12.1 candidate reported a high-severity bundled tar dependency. On 2026.12.3 the linked named files passed via pm test and the packed consumer test passed with npm and Bun 1.4.5. Bun 1.3.5 archive installation remains tracked in pm-memory-7jhz. Production npm audit reported zero advisories.
+  "2026-12-04T20:56:14.543Z",codex-sol,Review of the first pushed head identified the architecture guide minimum and asked about details on native host refusals and overlap in the local assignment supplement. Verify the SDK refusal contract and retain the independent memory-only policy where the raw SDK scan has gaps.
+  "2026-12-04T21:00:54.340Z",codex-sol,"Review follow-up updates the architecture SDK floor, reports the stable host guard code at the mutation root for native refusals, and limits the local assignment supplement to memory-specific behavior. The native SDK error has no structured findings, recorded upstream in pm-cli#1816. The existing nested short npm case fails if its SDK bridge is removed. The bridge now applies only to that member and keeps the SDK rule ID, tracked in pm-cli#1817 and pm-memory-ixwc."
+  "2026-12-04T21:00:56.016Z",codex-sol,"All 67 review-targeted assertions passed through pm test. Replaying the updated SDK review and refusal tests on the first pushed source failed five assertions: three native refusal paths lacked the safe guard diagnostic, the architecture showed the old host floor, and the short nested npm case lacked its SDK rule ID. Typecheck, lint, docstring, duplication, and build passed."
+files[12]{path,scope}:
+  CHANGELOG.md,project
+  manifest.json,project
+  package-lock.json,project
+  package.json,project
+  src/commands.ts,project
+  src/core.ts,project
+  src/memory.ts,project
+  src/transfer.ts,project
+  test/assignment-grammar.test.ts,project
+  test/sdk-review-r5.test.ts,project
+  test/sdk-secret-refusal.test.ts,project
+  test/sdk-structured-secret.test.ts,project
+tests[3]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  env PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 PM_TEST_DEPTH=quick node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/sdk-structured-secret.test.ts test/sdk-secret-refusal.test.ts test/full-value-privacy.test.ts test/source-refusal-remedies.test.ts test/sdk-review-r5.test.ts test/assignment-grammar.test.ts test/compound-credentials.test.ts test/reference-suffix-scanner.test.ts,project,codex-sol,"2026-12-04T20:39:08.436Z",local_mutation,fix/sdk-memory-scanner-58
+  env PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 PM_TEST_DEPTH=quick node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/reference-suffix-consumer.acceptance.ts,project,codex-sol,"2026-12-04T20:50:13.451Z",local_mutation,fix/sdk-memory-scanner-58
+  env PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 PM_TEST_DEPTH=quick node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/sdk-secret-refusal.test.ts test/sdk-review-r5.test.ts test/assignment-grammar.test.ts test/reference-suffix-scanner.test.ts test/reference-suffix.test.ts,project,codex-sol,"2026-12-04T20:59:39.365Z",local_mutation,fix/sdk-memory-scanner-58
+docs[6]{path,scope}:
+  .agents/pm/tasks/pm-memory-2mvc.toon,project
+  .agents/pm/tasks/pm-memory-7jhz.toon,project
+  .agents/pm/tasks/pm-memory-ixwc.toon,project
+  ARCHITECTURE.md,project
+  docs/sdk-adoption.md,project
+  README.md,project
+close_reason: "Closed on GitHub as completed on 2026-12-04T22:24:10Z; closing PR https://github.com/unbraind/pm-memory/pull/125 (\"Use the SDK scanner for structured memory credential refusals\")"
+github_close_reason: "Closed on GitHub as completed on 2026-12-04T22:24:10Z; closing PR https://github.com/unbraind/pm-memory/pull/125 (\"Use the SDK scanner for structured memory credential refusals\")"
+github_closed_at: "2026-12-04T22:24:10Z"
 github_created_at: "2026-11-10T12:01:53Z"
 github_link_only: false
 github_number: 58
-github_release: ""
-github_state: open
-github_state_reason: unspecified
-github_updated_at: "2026-11-10T17:55:45Z"
+github_release: v2026.12.05
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-04T22:24:10Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/58"
 body: "## Context\n\nPull request 51 adopts the SDK's `scanMutationSecrets` for memory writes and imports. In seven review rounds, every round found one more spelling that slips past the scan when a credential sits inside mixed content:\n\n- a quoted key (`\"password\":\"…\"`, `'password':'…'`);\n- a value nested in an array or object (`Config: {\"password\":[\"…\"]}`, `{\"password\":{\"value\":\"…\"}}`);\n- a reference suffix, an unterminated quote, or bracket quoting.\n\nEach fix added another case to a local parser. The SDK has the same gap: `scanMutationSecrets` on 2026.11.10 returns no finding for any quoted-key form, even a flat `{\"password\":\"…\"}`, while it flags `password: …`. This is filed upstream as unbraind/pm-cli issue 1699.\n\n## Decision\n\nPull request 51 merges at its real scope: SDK transaction readers, revision guards, and the scan for unquoted assignments, reference suffixes and quoted values. Its tests cover those forms. The structural quoted-key and nested-value class is handled here instead of in more per-round patches.\n\n## Work\n\n1. When pm-cli issue 1699 ships, raise the `@unbrained/pm-cli` peer floor to that release. Delete the local mixed-content handling that the SDK rule then covers, and keep only what is still memory-specific.\n2. Add a must-refuse corpus with the quoted-key, nested-array, nested-object and XML forms above, and a must-allow corpus (`\"password\": \"\"`, `\"password\": \"${BUILD_PASSWORD}\"`, `\"password_policy\": \"rotate monthly\"`, prose that mentions a password field). Run both through `remember`, `import` and portable transfer.\n3. Until then, the README's security section states which forms are not yet refused.\n\n## Acceptance\n\n- Both corpora pass through every write path, and each must-refuse case fails when the scan is reverted.\n- No local regex duplicates an SDK rule.\n\n\n---\n\n### GitHub comments (3)\n\n> **@coderabbitai[bot]** (2026-11-10T12:02:16Z)\n>\n> <!-- coderabbit-ai-generated:v1 -->\n> \n> <!-- This is an auto-generated issue plan by CodeRabbit -->\n> \n> <details>\n> <summary>⚠️ Possible Duplicate Issue(s)</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> - https://github.com/unbraind/pm-memory/issues/52\n> </dd>\n> </dl>\n> </details>\n> \n> ---\n> <details>\n> <summary>📝 Issue Planner</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> <sub>Check the box below or use the `@coderabbitai plan` command to generate an implementation plan and prompts that you can use with your favorite coding assistant.</sub>\n> \n> - [ ] <!-- {\"checkboxId\":\"8d4f2b9c-3e1a-4f7c-a9b2-d5e8f1c4a7b9\"} --> Create Plan\n> </dd>\n> </dl>\n> </details>\n> \n> \n> ---\n> <details>\n> <summary> 🧪 Issue enrichment is currently in open beta.</summary>\n> <dl>\n> <dd>\n> <br>\n> \n> \n> You can configure auto-planning by selecting labels in the issue_enrichment configuration.\n> \n> To disable automatic issue enrichment, add the following to your `.coderabbit.yaml`:\n> ```yaml\n> issue_enrichment:\n>   auto_enrich:\n>     enabled: false\n> ```\n> </dd>\n> </dl>\n> </details>\n> \n> 💬 Have feedback or questions? Drop into our [discord](https://discord.gg/coderabbit)!\n\n> **@unbraind** (2026-11-10T17:18:26Z)\n>\n> Another must-refuse case for the corpus, found by the review of the final round of pull request 51 (head 717b584): environment-reference masking accepts a literal concatenated after an empty reference. In `password=${EMPTY}\"SyntheticOnly123!\"`, the quoted literal becomes the password when EMPTY is empty, yet the scan masks the whole value as a reference and admits it. Same class as the quoted-key and nested-value forms: deciding what counts as a reference belongs in the shared SDK rule, not a local parser. The corpus should also cover `${VAR}literal`, `$VAR\"literal\"` and `literal${VAR}` as must-refuse, and `${VAR}` alone as must-allow.\n\n> **@unbraind** (2026-11-10T17:55:45Z)\n>\n> Upstream status: unbraind/pm-cli pull request 1701 (for issue 1699) adds SDK recognition of quoted keys, values nested in arrays and objects, escaped literals and `<password>` elements. The env-reference concatenation case (`password=${EMPTY}\"literal\"`, `$VAR\"literal\"`, `literal${VAR}`) is not in it. It is tracked upstream as pm-cli item pm-ycgb5g, because fixing it changes the flat value grammar that also drives the repository scan. Plan: raise the peer floor and delete the local quoted/nested parsing when 1701 ships, and keep the env-reference must-refuse cases as known gaps until pm-ycgb5g ships."

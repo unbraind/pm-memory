@@ -1,6 +1,6 @@
 # Public SDK adoption
 
-The supported peer range is `>=2026.11.27 <2027`: the floor is the reviewed detector inventory and
+The supported peer range is `>=2026.12.3 <2027`: the floor is the reviewed detector inventory and
 the pinned development host, and the bound stops before the next major so an unreviewed redesign
 cannot be claimed. Hosts inside the range upgrade without a package release; the runtime finding
 policy refuses unknown findings from any newer runtime conservatively, so lockstep releases
@@ -40,8 +40,13 @@ scope across type and field writes.
 ## Credential policy
 
 `scanMutationSecrets` owns shared provider keys, AWS ids, private-key markers,
-password rules and entropy-based assignments. Its safe findings are reduced to a
-fixed package error; detected content and scanner paths are never echoed.
+password rules and entropy-based assignments. It scans quoted keys, nested JSON
+objects and arrays, escaped JSON strings and numeric descendants. Refusals retain the package's
+privacy code and message. Command output includes the rule ID and the path of a
+package-owned field or the document root. Value-free paths to nested members are
+tracked upstream. When the host blocks a mutation after package preflight, its
+expected error provides a guard code and omits the structured findings. The
+command reports that code at the mutation root. [SDK numeric support](https://github.com/unbraind/pm-cli/issues/1802), [value-free nested paths](https://github.com/unbraind/pm-cli/issues/1816).
 
 The SDK also reports home paths and private network identities. Those findings
 are excluded here: package identity/path rules retain their existing scope, and
@@ -53,12 +58,12 @@ Narrow supplements retain the stronger existing policy:
 
 | Rule | Reason |
 | --- | --- |
-| Generic literal assignments | Eight-character low-entropy values and aliases such as pwd/access token are outside the SDK entropy heuristic. The SDK now recognizes quoted JSON/Python keys, nested arrays/objects and XML values under its own supported key names; memory-specific short-value alias compatibility remains stronger than its entropy rule. JSON scalar values and bounded nested string copies are decoded before applying the same literal policy; short values still delegate to SDK assignment rules. Free-text assignments with bracketed or quoted wrappers apply the same literal policy to the unwrapped value. Bare angle-bracket wrappers can contain quotes. Inside a quoted scalar, a complete angle-bracket wrapper must fit within the decoded value. Environment references remain locally exempt subject to the SDK union below, and the placeholder exemption is restricted to recognizable secret-manager placeholders: `redacted` or letter-only words joined by spaces, underscores or hyphens. The exact `[scrubbed]` assignment marker is also accepted. Other bracketed digits, symbols or credential material are not placeholders and refuse through the same literal policy. |
+| Generic literal assignments | Eight-character low-entropy values and aliases such as pwd/access token are outside the SDK entropy heuristic. The SDK now recognizes quoted JSON/Python keys, nested arrays/objects and XML values under its own supported key names; memory-specific short-value alias compatibility remains stronger than its entropy rule. The package checks SDK-negative inputs for its additional aliases and literal length threshold, including JSON scalars and bounded nested string copies. Free-text assignments with bracketed or quoted wrappers apply the same literal policy to the unwrapped value. Bare angle-bracket wrappers can contain quotes. Inside a quoted scalar, a complete angle-bracket wrapper must fit within the decoded value. Environment references remain locally exempt subject to the SDK union below, and the placeholder exemption is restricted to recognizable secret-manager placeholders: `redacted` or letter-only words joined by spaces, underscores or hyphens. The exact `[scrubbed]` assignment marker is also accepted. Other bracketed digits, symbols or credential material are not placeholders and refuse through the same literal policy. |
 | Generic sk/pk/rk prefixes and short GitHub keys | Legacy prefix refusal starts at 16 characters, includes short Anthropic-style keys, and has no word-end boundary for generic keys. SDK provider-specific floors, exclusions and boundaries differ. |
 | Authorization headers and URL passwords | The shared scanner has no equivalent header or URL-authority rule. |
 | JWT stream scan | Use the union of the old header/payload/signature thresholds and the SDK thresholds, preserving safe short JWT-shaped text while scanning complete segments within the resource bounds below. |
 | Mixed-case or long private-key markers | The SDK literal marker is uppercase; complete markers can contain long prefixes without a separator before PRIVATE KEY. The whole-marker supplement preserves this SDK-positive case and the stronger case-insensitive policy. |
-| Encoded credentials | Credential rules are literal in this SDK; percent/JSON escapes (including serialized escape wrappers), NFKC, legacy provider prefix/AWS case and invisible controls receive up to four decoding passes before the same policy. Escape runs are consumed once, preserving ordinary backslashes without quadratic retries. Remaining repeated encoding refuses safely at the limit. Invalid UTF-8 bytes become replacement characters in the inspection view, so a malformed suffix cannot conceal valid credential bytes. |
+| Encoded credentials | The SDK handles its own normalization rules. The package also inspects bounded transport-decoded views for percent and Unicode escapes, NFKC, legacy provider prefix/AWS case and invisible controls. Escape runs are consumed once, preserving ordinary backslashes without quadratic retries. Remaining repeated encoding refuses safely at the limit. Invalid UTF-8 bytes become replacement characters in the inspection view, so a malformed suffix cannot conceal valid credential bytes. |
 
 Every admission and export check evaluates the union of SDK credential findings
 and the local compound-key policy over the complete value. Neither scanner
@@ -97,15 +102,17 @@ host cannot echo refused content through its default JSON or text recovery bundl
 
 Credential checks run before export origin setup, including decoded retained original documents. Refusals identify the native record id and field (including `document.original`) without echoing content, retain the underlying refusal category, message and remedy instead of replacing them with a generic cause, and rethrow failures that are not privacy refusals so defects never masquerade as policy. Checks also run on exact output bytes before publication. Existing records remain readable; credential-bearing legacy content cannot be emitted. Export retains its existing email-consent behavior. JSON string wrappers have a four-level inspection budget; malformed escaped credential declarations refuse safely without echoing their content.
 
-The finding policy is exhaustively checked against the public `SecretGuardFinding["rule"]` union. Detector additions or removals fail typecheck until their category is reviewed; unknown findings from an unsupported newer runtime SDK refuse conservatively. The bounded peer range documents the reviewed compatibility floor without coupling routine host upgrades to a package release; raising its floor or upper bound requires reviewing the public rule union and passing the real SDK compatibility fixtures. Known identity/path findings stay local, and provider detector grammars remain SDK-owned. Nested objects retain their enclosing credential key when inspecting scalar descendants. JSON inspection gives each member a unique inspection key before parsing, so every duplicate assignment and its original credential context survives, including nested object/array values. Free-text JSON string inspection also checks overlapping unescaped quote boundaries, so stray prose quotes cannot hide serialized declarations. Local reference exemptions never override SDK findings; short-scalar policy remains unchanged.
+The explicit policy keys are checked against the public `SecretGuardFinding["rule"]` union. New findings default to refusal until their category is reviewed. The bounded peer range documents the reviewed compatibility floor without coupling routine host upgrades to a package release; raising its floor or upper bound requires reviewing the public rule union and passing the real SDK compatibility fixtures. Known identity/path findings stay local, and provider detector grammars remain SDK-owned. Nested objects retain their enclosing credential key when inspecting scalar descendants. JSON inspection gives each member a unique inspection key before parsing, so every duplicate assignment and its original credential context survives, including nested object/array values. Free-text JSON string inspection also checks overlapping unescaped quote boundaries, so stray prose quotes cannot hide serialized declarations. Local reference exemptions never override SDK findings; short-scalar policy remains unchanged.
 
 SDK 2026.11.11 adds quoted-key, nested-value and XML inspection under its own supported credential names. The local parser remains necessary for the broader memory key/value policy tracked upstream in [pm-cli#1704](https://github.com/unbraind/pm-cli/issues/1704). One case-insensitive key grammar recognizes optional alphanumeric prefix components separated by underscores or hyphens and the credential suffix families, including `db_password`, `client_secret`, `GITHUB_TOKEN`, `aws_secret_access_key` and `stripe_api_key`. Bare assignments, reference classification, quoted and escaped declarations, bracket wrappers and inherited JSON member context share that grammar. Complete key boundaries preserve ordinary settings such as `token_budget`, `max_tokens` and `output_token_budget`; the existing value floors and placeholder exemptions remain in force.
 
 The local assignment scanner checks credential values in objects and arrays embedded in prose, including single-quoted or unquoted members. Descendants inherit the credential name, and numbers use their JSON spelling for the length check. A non-JSON assignment can have up to 256 open containers at once. Opening another refuses the value, even if the input ends before the containers close.
 
-On admission and portable output, adjoining quoted and bare literals count toward one value, including in assignment text carried inside JSON strings. A standalone environment reference such as `pwd=$SOURCE` contributes no literal characters. In `pwd=x$SOURCE`, the preceding bare character makes the whole reference spelling count as literal, including any bounded annotation. In `pwd="${X}ab"`, the suffix `ab` counts toward the value. Angle-bracket wrappers retain their existing policy.
+The short npm authentication member retains a separate SDK check using the flat
+npm configuration spelling. The SDK's JSON scanner currently omits that member
+when the value is short. [pm-cli#1817](https://github.com/unbraind/pm-cli/issues/1817)
 
-The local scanner covers both nested assignments in prose and environment references followed by literal fragments. The pinned pm-cli SDK (2026.11.27) still misses numeric descendants under password keys in its own container walk. The SDK fix and the package adoption work are tracked in [pm-cli#1802](https://github.com/unbraind/pm-cli/issues/1802) and [pm-memory#58](https://github.com/unbraind/pm-memory/issues/58).
+On admission and portable output, adjoining quoted and bare literals count toward one value, including in assignment text carried inside JSON strings. A standalone environment reference such as `pwd=$SOURCE` contributes no literal characters. In `pwd=x$SOURCE`, the preceding bare character makes the whole reference spelling count as literal, including any bounded annotation. In `pwd="${X}ab"`, the suffix `ab` counts toward the value. Angle-bracket wrappers retain their existing policy.
 
 Unreadable transaction receipts surface a safe typed transaction refusal rather than being treated as missing ownership. Revision conflict fingerprints retain the current revision found by the SDK locked write and the original expected history value.
 
@@ -129,19 +136,16 @@ backtracking matcher independently of wall-clock timing.
 
 Imports and exports have a separate 16 MiB total wire-inventory limit, including
 policy and legacy-origin companions. Oversized inventories refuse with a remedy
-to split the batch. The importer validates each opened regular file and reads at
-most its validated length through that same handle. A zero-size report needs room
-for a one-byte check. If the check sees data, copy the contents to an ordinary file
-before retrying. Where Linux procfs provides descriptor-relative lookups,
-directory listings and child opens use verified parent descriptors. The walk
-closes those handles before visiting descendants, so their number does not grow
-with directory depth. On systems without descriptor paths, directory imports
-resolve the selected entry to its physical path and use that path for enumeration
-and file opens, so a caller symlink cannot redirect a lookup. They recheck symlink
-change stamps and the physical parent around enumeration and before reading each
-validated file handle. A restored symlink retarget or parent rename refuses without
-admitting the other tree. Both modes recheck the selected tree
-before writing and restore policy manifests and bodies together. Portable name
+to split the batch. The importer reads bounded bytes through the same regular
+file handle it validates. It can probe to distinguish EOF from a misleading
+size report without admitting bytes beyond the budget. Directory listings,
+child opens and parent transitions use verified Linux procfs directory
+descriptors. The walk holds at most two source descriptors regardless of
+depth. Without a verified descriptor lookup path, directory imports refuse
+before enumerating children. Import individual regular files on those hosts,
+or use a host with accessible Linux procfs to restore a complete policy
+manifest and its bodies together. The importer rechecks the source inventory
+before writing. Portable name
 validation applies to imported regular files, including their relative parent
 segments. An empty directory contributes no import path. If a source
 changes, retry against a stable copy. Filesystem diagnostics retain the system

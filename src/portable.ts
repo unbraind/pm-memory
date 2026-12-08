@@ -357,7 +357,9 @@ export async function importPolicy(input: readonly { path: string; bytes: Buffer
     while (pending.length > 0) {
       const value = pending.pop();
       if (typeof value === 'string') privacy(value, options.allowEmail);
-      else if (Array.isArray(value)) pending.push(...value);
+      else if (Array.isArray(value)) {
+        for (const child of value) pending.push(child);
+      }
       else if (value !== null && typeof value === 'object') for (const [key, child] of Object.entries(value)) {
         if (value !== row.document || key !== 'original') pending.push(child);
       }

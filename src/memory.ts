@@ -15,9 +15,12 @@ export const DUPLICATE_THRESHOLD = 0.82;
 /** Create or update one fact under a process-safe uniqueness lock, preserving native history. */
 export async function remember(fact: string, options: RememberOptions): Promise<{ id: string; slug: string; updated: boolean }> {
   text(fact); kind(options.kind);
-  for (const value of [fact, options.why, options.how, options.slug, options.update, ...(options.tags ?? []), ...(options.links ?? [])]) {
-    if (value !== undefined) privacy(value, options.allowEmail);
+  const { why, how, slug: requestedSlug, update } = options;
+  for (const [field, value] of Object.entries({ body: fact, why, how, slug: requestedSlug, update })) {
+    if (value !== undefined) privacy(value, options.allowEmail, `$.${field}`);
   }
+  options.tags?.forEach((value, index) => privacy(value, options.allowEmail, `$.tags[${index}]`));
+  options.links?.forEach((value, index) => privacy(value, options.allowEmail, `$.links[${index}]`));
   if (options.update !== undefined && options.slug !== undefined && options.update !== options.slug) throw new MemoryError('invalid', 'Conflicting update and slug', 'Supply only the existing --update slug');
   const key = slug(options.update ?? options.slug ?? `memory-${digest(fact).slice(0, 16)}`);
   const store = new Store(options);
@@ -90,7 +93,7 @@ export async function hybridScored(memories: readonly Memory[], query: string, o
     const available = vectors.filter(vector => vector !== undefined);
     validateVectors([...available, queryVector], available.length + 1);
     const unit = vectors.map(vector => vector === undefined ? undefined : unitVector(vector)); const queryUnit = unitVector(queryVector);
-    const maximum = Math.max(...rows.map(row => row.lexical));
+    const maximum = rows.reduce((max, row) => Math.max(max, row.lexical), -Infinity);
     const positions = new Map(memories.map((item, index) => [item.slug, index]));
     return { ...(available.length < vectors.length ? { incompleteVectors: true as const, note: INCOMPLETE_EMBEDDINGS } : {}), rows: rows.map(({ item, lexical, prior }) => {
       const cosine = unitCosine(unit[positions.get(item.slug)!] ?? [], queryUnit);
@@ -102,7 +105,7 @@ export async function hybridScored(memories: readonly Memory[], query: string, o
 function excerpt(item: Memory, query: string, size: number): string {
   const source = [item.body, item.why, item.how].filter(Boolean).join('\n');
   const match = [...words(query)].map(term => source.toLowerCase().indexOf(term)).filter(index => index >= 0);
-  const start = Math.max(0, (match.length === 0 ? 0 : Math.min(...match)) - 100);
+  const start = Math.max(0, (match.length === 0 ? 0 : match.reduce((min, index) => Math.min(min, index), Infinity)) - 100);
   return source.slice(start, start + size).toWellFormed();
 }
 /** Compare corpus snapshots independently of ordering and concurrent recall counters. */

@@ -11,7 +11,9 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { Dirent } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { devNull, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -502,6 +504,40 @@ test('coverage inventory includes nested authored source modules', () => {
   assert.equal(result.status, 0);
   assert.match(result.seen, /1 source file/);
 });
+
+for (const layout of ['nested', 'configured'] as const) {
+  test(`wide coverage source enumeration through a ${layout} directory`, t => {
+    const directory = layout === 'nested' ? 'src/wide' : 'src';
+    const width = 150_000;
+    const root = fixtureProject(`coverage-wide-${layout}`, {
+      'package.json': coverageManifest(FULL_THRESHOLDS),
+      [`${directory}/.fixture`]: '',
+      'reporter.mjs': `
+        import { mkdirSync, writeFileSync } from 'node:fs';
+        const pct = { pct: 100 };
+        const summary = Object.fromEntries(Array.from({ length: ${width} },
+          (_, index) => [${JSON.stringify(directory)} + '/' + index + '.ts', {}]));
+        summary.total = { statements: pct, branches: pct, functions: pct, lines: pct };
+        mkdirSync('coverage');
+        writeFileSync('coverage/coverage-summary.json', JSON.stringify(summary));
+      `,
+    });
+    const physical = join(root, directory);
+    const entries = Array.from({ length: width }, (_, index) => ({
+      name: `${index}.ts`, isDirectory: () => false,
+    })) as Dirent[];
+    const readdir = fs.readdirSync;
+    const hook = t.mock.method(fs, 'readdirSync', (function (...args: unknown[]) {
+      return args[0] === physical ? entries : Reflect.apply(readdir, fs, args);
+    }) as typeof readdir);
+    syncBuiltinESMExports();
+    try {
+      const result = capturedGate(root, { executable: process.execPath, script: join(root, 'reporter.mjs') });
+      assert.equal(result.status, 0, result.seen);
+      assert.match(result.seen, /150000 source file\(s\) reported/);
+    } finally { hook.mock.restore(); syncBuiltinESMExports(); }
+  });
+}
 
 test("coverage gate reports a runner that cannot start", () => {
   const root = fixtureProject("coverage-runner-error", {

@@ -37,17 +37,17 @@ After publication, choose your usual package manager:
 ```sh
 pm package install pm-memory
 
-npm install --save-dev @unbrained/pm-cli@2026.11.27 pm-memory
+npm install --save-dev @unbrained/pm-cli@2026.12.3 pm-memory
 npx pm package install pm-memory
 
-bun add --dev @unbrained/pm-cli@2026.11.27 pm-memory
+bun add --dev @unbrained/pm-cli@2026.12.3 pm-memory
 bunx --bun pm package install pm-memory
 
 npx --package=@unbrained/pm-cli pm package install pm-memory
 bunx --bun --package @unbrained/pm-cli pm package install pm-memory
 ```
 
-Initialize a tracker first with `pm init`. For a nested project, set `PM_PATH` explicitly to its own `.agents/pm`. All SDK calls require an explicit initialized tracker directory; they never discover an ancestor. The supported peer floor and pinned development host are 2026.11.27, and the peer range is bounded below the next major. Raising the floor or the upper bound requires reviewing the SDK detector inventory and passing the compatibility fixtures. Node 22.18 or later is required.
+Initialize a tracker first with `pm init`. For a nested project, set `PM_PATH` explicitly to its own `.agents/pm`. All SDK calls require an explicit initialized tracker directory; they never discover an ancestor. The supported peer floor and pinned development host are 2026.12.3, and the peer range is bounded below the next major. Raising the floor or the upper bound requires reviewing the SDK detector inventory and passing the compatibility fixtures. Node 22.18 or later is required.
 
 
 ## Consent-scoped recall views
@@ -136,7 +136,7 @@ Every command returns native host TOON by default and accepts `--json`. Expected
 
 The privacy gate examines facts, rationale, application instructions, tags and imported source bytes before mutations. It refuses recognizable API/token prefixes, JWTs, private keys, password/key/secret assignments, authenticated URLs and credential-shaped token assignments. Complete values are checked by both the SDK scanner and the local compound-key policy. Credential names apply to nested object and array values, including numbers in single-quoted configuration text. Literal fragments adjacent to a reference count together. Local variable-reference exemptions never suppress an SDK credential finding; short plain `token:` accounting prose remains accepted. Whole-value resource limits refuse oversized or excessively costly input instead of inspecting a window (see [the credential contract](docs/sdk-adoption.md#credential-policy)). Emails require explicit `--allow-email`, also supported by import. Import reports every offending relative file, whole-document location and matched class before writing anything; edit the listed files or permit email explicitly. This heuristic is an input guard, not a proof that arbitrary prose contains no private information. Do not store credentials in memory.
 
-The local privacy check covers credential assignments nested in prose and counts literal fragments next to environment references. The pinned pm-cli SDK (2026.11.27) still misses numeric descendants under password keys in its own container walk. See the [upstream fix](https://github.com/unbraind/pm-cli/issues/1802) and the [pm-memory adoption tracker](https://github.com/unbraind/pm-memory/issues/58).
+The SDK scanner checks quoted keys, nested JSON objects and arrays, escaped JSON strings and numeric descendants. Credential refusals give the rule ID and the containing field path. The SDK's nested locations can contain original property names. [SDK numeric support](https://github.com/unbraind/pm-cli/issues/1802), [value-free nested paths](https://github.com/unbraind/pm-cli/issues/1816).
 
 Recall defaults to 800 estimated tokens; index defaults to 1500. The entire packet, including the estimated-token field and omission receipt, is measured in both pretty JSON and native TOON with the host's UTF-8 byte estimator. An impossibly small budget refuses before counter writes. Recall packs compact rows first (slug, kind, pinned, description, score), in rank order; it then spends spare space on query-centered excerpts. A top result is never replaced by a smaller lower-ranked result. At 200 tokens a maximum-length slug retains its top row with the recall receipt; smaller budgets may refuse. Truncated excerpts carry an explicit marker pointing to `pm memory get <slug>`. Index entries may be omitted when oversized. All truncation is Unicode-safe. An index orders pinned guidance first, then kind, then recency.
 
@@ -327,6 +327,27 @@ Verification extracts delimited paths, `fn()` calls, `--flags`, exact `package@v
 
 Consolidation changes nothing without `--apply`. Applied duplicate merges retain old content in the surviving item, link the originals and cancel the duplicate with a reason. Supersession recognizes overlapping headings/slug tokens with explicit opposite guidance (`enable/disable`, `always/never`, `required/forbidden`); it normalizes toggle negations and requires exclusive opposing signals with matching subjects. Always/never requires the same remaining guidance. It adds a native `supersedes` edge and a comment. It is a lexical proposal, so review the dry run before applying. Archive proposals require stale status with a persisted confident reason, zero recalls, no pin, and `memory_changed_at` content age of at least 30 days. Use `--min-age-days 60` to change the threshold. Recall and verify leave content age unchanged. Legacy memories fall back to creation time. Merge targets remain active; durable merge receipts let retries finish without appending content twice. An intervening native edit causes a conflict even when its content returns to the old value. Older pending receipts without revision proofs require reconciliation or clearing of the reported `memory_merge` field through an audited update before retrying. Original items remain readable and exportable, with their history retained.
 
+### Filesystem safety
+
+Import, export comparison and verification read bounded bytes from the same
+regular-file handle they validate. They check the file and observed directory
+identities after traversal. Verification rechecks the searched files before writing
+verdicts. A detected replacement leaves imported items, verification verdicts
+and existing export files intact.
+
+Directory imports require verified Linux procfs directory descriptors. On other
+hosts, import individual regular files or use a capable host to restore a complete
+policy inventory.
+
+Windows does not expose POSIX inode numbers or `O_NOFOLLOW`. pm-memory uses the
+device and file index exposed by Node when available, with creation time as a
+fallback for filesystems that provide no file index. File size and modification
+and change times also have to agree. Metadata with limited precision can miss a
+replacement with matching values. Export and verification directory checks use pathname observations
+before and after enumeration, so a change restored between checks can go
+undetected. Use directories that other processes cannot modify while running
+these operations.
+
 ## Outcome-linked utility
 
 Recall now returns a `recall` receipt, counted within its token budget. Each emitted memory retains that receipt, its content hash and exposure time in native audited metadata. Counter-only legacy recalls remain visible as `legacy_exposures`; they cannot receive retrospective feedback without a receipt. Receipts are not proof that the agent used the guidance.
@@ -451,6 +472,14 @@ with reasons. These integrity checks are not signatures: import only trusted exp
 party that rewrites both the manifest and its markers can author a different policy.
 
 ### Imports and recovery
+
+Portable import accepts up to 10,000 filesystem entries, including the source
+root, subdirectories, empty files, and companion manifests. The traversal checks
+this limit before it retains another entry. Ten thousand leaves room for thousands
+of guidance files while bounding metadata that the separate 16 MiB byte ceiling
+cannot measure. If a larger trusted inventory needs to stay together, set
+`PM_MEMORY_IMPORT_MAX_ENTRIES` to a higher positive safe integer before running
+`pm memory import`. This does not raise the byte ceiling.
 
 Import applies the complete desired state of each source-owned field. Removing a
 previously carried directive or wiki link removes that owned value through the SDK;
@@ -761,7 +790,7 @@ These measurements cover the shipped ranker on the synthetic fixture; they are n
 
 Remember, renew, recall (including local semantic recall), get, index, import, export, verify, consolidation, observe and utility work in an initialized plain-directory tracker. They do not require a Git executable. Verification searches source trees independently of repository metadata; optional network checks still require explicit `--network`. Git-based release/changelog tooling needs repository history. Regression tests exercise semantic recall in a real non-git tracker with ancestor Git discovery blocked and a PATH containing no Git executable.
 
-Writer ownership and recovery use the SDK lease protocol; this package's reviewed host minimum is 2026.11.27.
+Writer ownership and recovery use the SDK lease protocol; this package's reviewed host minimum is 2026.12.3.
 Native mutations and file export fence publication against successor takeover;
 a stale writer refuses with `lock_lost`. Live or unverifiable owners remain
 protected, and contention waits are capped at 30 seconds. These paths also work

@@ -1,0 +1,13 @@
+id: pm-memory-federation-source-binding
+title: Assess SDK file identity during federated recall
+description: "Federated recall preflights item and cache directories, then delegates the corpus read to PmClient.listAllComplete. Review the SDK read boundary and confirm which directory and file identities it binds through enumeration and reads before changing the federation adapter."
+type: Issue
+status: open
+priority: 2
+tags: []
+created_at: "2026-12-04T22:37:43.645Z"
+updated_at: "2026-12-04T22:37:43.645Z"
+author: codex-sol
+dependencies[1]{id,kind,created_at,author,source_kind,author_source}:
+  pm-memory-github-f33c4a70a040-115,related,"2026-12-04T22:37:43.645Z",codex-sol,"cli:create:dep",detected
+body: ""

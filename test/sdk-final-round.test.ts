@@ -107,7 +107,7 @@ test('typed file evidence failures and peer export failures retain their identit
     await assert.rejects(exportDir(output, { ...target.options, to: 'agents-md', onStep: async step => {
       if (step !== 'permissions') return;
       await mkdir(output); await writeFile(join(output, 'foreign.md'), 'Public peer output');
-      restoreRead = ioFault(t, 'readFile', join(output, 'pm-memory-policy.json'), failure);
+      restoreRead = ioFault(t, 'open', join(output, 'pm-memory-policy.json'), failure);
       await writeFile(join(output, 'pm-memory-policy.json'), '{}');
       await writeFile(join(output, 'AGENTS.md'), 'Public peer index');
     } }), error => error === failure);

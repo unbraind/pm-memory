@@ -1,43 +1,101 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { scanMutationSecrets } from '@unbrained/pm-cli/sdk';
-import { MemoryError, remember, importDir, exportDir, get } from '../index.ts';
+import { inspect } from 'node:util';
+import { isPmCliExpectedError, scanMutationSecrets } from '@unbrained/pm-cli/sdk';
+import type { CommandHandlerContext } from '@unbrained/pm-cli/sdk/authoring';
+import { MemoryError, remember, importDir, exportDir, get, POLICY_MANIFEST } from '../index.ts';
+import type { PortablePolicyManifest } from '../index.ts';
+import { runCommand } from '../src/commands.ts';
+import { policyBody } from '../src/portable.ts';
 import { tracker, snapshot } from './helpers.ts';
 
-const synthetic = 'aB3dE5gH7jK9mN2pQ4sT6vW8xY0zC1fR';
-const refusedForms = [
-  ['JSON password', '{"password":"abcdefgh"}'],
-  ['Python API key', "'api_key': '" + synthetic + "'"],
-  ['nested JSON array', 'Config: ' + JSON.stringify({ password: [{ value: [synthetic] }] })],
-  ['XML password', '<password>' + synthetic + '</password>'],
+const fake = ['FAKE', '999', '!'].join('');
+const reference = '${BUILD_PASSWORD}';
+const cases = [
+  ['quoted JSON key', JSON.stringify({ password: fake }), JSON.stringify({ password: '' })],
+  ['single-quoted key', "'password': '" + fake + "'", "'password': '" + reference + "'"],
+  ['nested JSON object', JSON.stringify({ service: { password: { value: fake } } }), JSON.stringify({ service: { password: { value: reference } } })],
+  ['nested JSON array in prose', 'Config: ' + JSON.stringify({ password: [reference, { value: fake }] }), 'Config: ' + JSON.stringify({ password: [reference, { value: '' }] })],
+  ['escaped JSON string', JSON.stringify({ example: JSON.stringify({ password: fake }) }), JSON.stringify({ example: JSON.stringify({ password: reference }) })],
+  ['XML element', '<password>' + fake + '</password>', '<password>' + reference + '</password>'],
+  ['numeric JSON descendant', JSON.stringify({ password: { value: Number(['123', '456', '789'].join('')) } }), JSON.stringify({ password: { value: 1 } })],
+  ['quoted suffix after a reference', 'password=' + reference + '"' + fake + '"', 'password=' + reference],
+  ['unquoted suffix after a reference', 'password=' + reference + fake, '{"password_policy":"rotate monthly"}'],
+  ['quoted suffix after a bare reference', 'password=$BUILD_PASSWORD"' + fake + '"', 'password=$BUILD_PASSWORD'],
+  ['prefix before a reference', 'password=' + fake + reference, 'The password field is managed by the operator.'],
 ] as const;
 
-for (const [label, body] of refusedForms) test(`SDK structured ${label} refuses before memory or harness writes`, async t => {
-  assert.ok(scanMutationSecrets(body).length > 0, 'The reviewed public SDK must own this spelling');
-  const target = await tracker(t); const before = await snapshot(target.workspace);
-  const file = join(target.root, 'source.md'); await writeFile(file, body);
-  const refusal = (error: unknown): boolean => {
-    assert.ok(error instanceof MemoryError && error.code === 'privacy');
-    assert.equal(JSON.stringify(error).includes(body), false); return true;
+/** Require an SDK-backed refusal at the known field, with package error semantics. */
+function refusal(path: string) {
+  return (error: unknown): boolean => {
+    assert.ok(error instanceof MemoryError);
+    assert.equal(error.code, 'privacy');
+    assert.match(error.message, /Credential-shaped memory refused/);
+    assert.deepEqual(error.credentialFindings, [{ path, rule: 'password_assignment' }]);
+    return true;
   };
-  await assert.rejects(remember(body, { ...target.options, kind: 'reference', allowEmail: true }), refusal);
-  for (const from of ['agents-md', 'claude-code'] as const) await assert.rejects(importDir(file, { ...target.options, from, allowEmail: true }), refusal);
-  assert.deepEqual(await snapshot(target.workspace), before);
+}
+
+for (const [label, denied, allowed] of cases) test(`SDK structured credential table covers ${label} through remember, import and portable transfer`, async t => {
+  assert.ok(scanMutationSecrets(denied).some(finding => finding.rule === 'password_assignment'));
+  assert.deepEqual(scanMutationSecrets(allowed), []);
+  const source = await tracker(t);
+  const target = await tracker(t);
+  const initial = await snapshot(target.workspace);
+  await assert.rejects(remember(denied, { ...target.options, kind: 'reference', allowEmail: true }), refusal('$.body'));
+
+  const file = join(source.root, 'input.md');
+  const saved = await remember(allowed, { ...source.options, slug: 'control', kind: 'reference' });
+  assert.equal((await get(saved.slug, source.options)).body, allowed);
+  for (const from of ['agents-md', 'claude-code'] as const) {
+    await writeFile(file, denied);
+    await assert.rejects(importDir(file, { ...target.options, from, allowEmail: true }), refusal('$'));
+
+    const portable = join(source.root, from);
+    await exportDir(portable, { ...source.options, to: from });
+    const manifest = JSON.parse(await readFile(join(portable, POLICY_MANIFEST), 'utf8')) as PortablePolicyManifest;
+    const [row] = manifest.guidance;
+    await writeFile(join(portable, row.path), policyBody(row, denied));
+    await assert.rejects(importDir(portable, { ...target.options, from, allowEmail: true }), refusal('$'));
+    assert.deepEqual(await snapshot(target.workspace), initial);
+
+    const intake = await tracker(t);
+    await writeFile(file, allowed);
+    assert.equal((await importDir(file, { ...intake.options, from })).imported, 1);
+    const restored = await tracker(t);
+    await writeFile(join(portable, row.path), policyBody(row, allowed));
+    assert.equal((await importDir(portable, { ...restored.options, from })).imported, 1);
+    assert.equal((await get(saved.slug, restored.options)).body, allowed);
+  }
 });
 
-for (const [label, body] of [['environment placeholder', '${TOKEN}'], ['scrubbed marker', 'password=[scrubbed]'], ['localization label', '"New password": "Enter it"']] as const) test(`SDK structured control preserves ${label} through remember and portable transfer`, async t => {
-  assert.deepEqual(scanMutationSecrets(body), []);
+test('SDK credential refusal output contains only the safe field and rule even when the value is also a JSON key', async t => {
   const target = await tracker(t);
-  const saved = await remember(body, { ...target.options, slug: 'safe-control', kind: 'reference' });
-  assert.equal((await get(saved.slug, target.options)).body, body);
-  const path = join(target.root, 'policy'); await exportDir(path, { ...target.options, to: 'agents-md' });
-  const fresh = await tracker(t); assert.equal((await importDir(path, { ...fresh.options, from: 'agents-md' })).imported, 1);
-  assert.equal((await get(saved.slug, fresh.options)).body, body);
-  const raw = join(target.root, 'raw'); await mkdir(raw); await writeFile(join(raw, 'control.md'), body);
-  for (const from of ['agents-md', 'claude-code'] as const) {
-    const intake = await tracker(t);
-    assert.equal((await importDir(raw, { ...intake.options, from })).imported, 1);
+  const input = JSON.stringify({ [fake]: { password: fake } });
+  const ctx = {
+    command: 'memory remember',
+    pm_root: target.workspace,
+    args: ['A benign fact'],
+    options: { kind: 'reference', how: input },
+    global: {},
+  } as CommandHandlerContext;
+  await assert.rejects(runCommand('remember', ctx), error => {
+    assert.ok(isPmCliExpectedError(error));
+    assert.equal(error.exitCode, 4);
+    assert.equal(error.context.code, 'privacy');
+    assert.match(error.message, /Credential-shaped memory refused at \$\.how \(password_assignment\)/);
+    const output = inspect(error, { depth: null }) + JSON.stringify(error) + String(error);
+    assert.equal(output.includes(fake), false);
+    assert.equal(output.includes(input), false);
+    assert.equal(error.cause, undefined);
+    return true;
+  });
+});
+
+test('SDK structured controls preserve scrubbed markers and localization labels', () => {
+  for (const value of ['password=[scrubbed]', '"New password": "Enter it"']) {
+    assert.deepEqual(scanMutationSecrets(value), []);
   }
 });

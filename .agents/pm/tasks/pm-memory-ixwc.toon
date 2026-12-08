@@ -1,0 +1,11 @@
+id: pm-memory-ixwc
+title: Adopt shared npm auth assignment detection for short JSON values
+description: The SDK handles the flat npm assignment form and omits the corresponding short JSON member. pm-memory preflights the extracted npm member through the supported SDK spelling. Track unbraind/pm-cli#1817 and retain the existing regression when adopting the SDK fix.
+type: Task
+status: open
+priority: 2
+tags[2]: "gh:unbraind/pm-cli#1817",sdk-gap
+created_at: "2026-12-04T20:59:20.596Z"
+updated_at: "2026-12-04T20:59:20.596Z"
+author: codex-sol
+body: ""
