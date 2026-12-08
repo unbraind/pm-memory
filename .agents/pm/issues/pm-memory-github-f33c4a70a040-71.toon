@@ -6,8 +6,46 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#71","github_author:unbraind"
 created_at: "2026-11-14T11:08:48Z"
-updated_at: "2026-11-19T11:45:45.392Z"
+updated_at: "2026-12-08T14:00:31.217Z"
 author: pm-github
+comments[2]{created_at,author,text}:
+  "2026-12-08T13:57:52.418Z",codex-sol,"On December 8, 2026, the npm registry latest tag pointed to pm-memory 2026.12.5. Replace the first-release notice with registry and local dependency activation. The manifest floor is 2026.12.3, the peer range ends below 2027, and package.json requires Node.js 22.18.0 or later. Guard the packed README against stale first-release wording."
+  "2026-12-08T14:00:28.360Z",codex-sol,"Restoring only README.md from main failed the packed README assertion for the pending first release (0/1); restoring the edited README passed (1/1). The linked test run passed all four commands: 33/33 across packed shipped files and release approval, with zero skips, plus lint, typecheck, and changelog check. The packed consumer ran on npm and Bun 1.4.5. Finalize the changelog after releasing the claim; exact-head PR CI verifies the rest."
+files[2]{path,scope}:
+  README.md,project
+  test/shipped-files.acceptance.ts,project
+tests[4]:
+  - command: npm run build && node --test --test-concurrency=2 test/shipped-files.acceptance.ts test/release-approval.test.ts
+    scope: project
+    timeout_seconds: 1200
+    provenance:
+      author: codex-sol
+      created_at: "2026-12-08T13:58:20.187Z"
+      source_kind: local_mutation
+      source_ref: docs/published-readme-1208
+  - command: npm run lint
+    scope: project
+    provenance:
+      author: codex-sol
+      created_at: "2026-12-08T13:58:21.960Z"
+      source_kind: local_mutation
+      source_ref: docs/published-readme-1208
+  - command: npm run typecheck
+    scope: project
+    provenance:
+      author: codex-sol
+      created_at: "2026-12-08T13:58:24.388Z"
+      source_kind: local_mutation
+      source_ref: docs/published-readme-1208
+  - command: "npm run changelog:check"
+    scope: project
+    provenance:
+      author: codex-sol
+      created_at: "2026-12-08T13:58:26.509Z"
+      source_kind: local_mutation
+      source_ref: docs/published-readme-1208
+docs[1]{path,scope}:
+  README.md,project
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-11-14T11:08:48Z"
