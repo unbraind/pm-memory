@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
-import { remember, exportDir, importDir } from '../index.ts';
-import { tracker } from './helpers.ts';
+import { remember, exportDir, get, importDir, POLICY_MANIFEST } from '../index.ts';
+import { exportedPolicy, tracker } from './helpers.ts';
 
 /** Let the native SDK normalize the oracle, then read its authoritative tag values. */
 async function nativeTags(target: Awaited<ReturnType<typeof tracker>>, id: string, tags: readonly string[]) {
@@ -32,4 +33,17 @@ test('all native tag writes use the SDK codec across remember and portable creat
       await nativeTags(source, item.id, tags);
     }
   }
+});
+
+test('portable import accepts a tag array wider than the engine argument list', async t => {
+  const source = await tracker(t);
+  await remember('Public guidance', { ...source.options, slug: 'wide', kind: 'reference' });
+  const { path, manifest } = await exportedPolicy(source);
+  const tags = Array<string>(200_000).fill('x');
+  tags[0] = 'first'; tags[tags.length - 1] = 'last';
+  manifest.guidance[0].tags = tags;
+  await writeFile(join(path, POLICY_MANIFEST), JSON.stringify(manifest));
+  const target = await tracker(t);
+  assert.equal((await importDir(path, { ...target.options, from: 'agents-md' })).imported, 1);
+  assert.deepEqual(new Set((await get('wide', target.options)).tags), new Set(['first', 'x', 'last']));
 });

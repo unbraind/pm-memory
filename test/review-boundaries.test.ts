@@ -14,6 +14,7 @@ import { importIdentity, planError } from '../src/portable-plan.ts';
 import { readTrackerOrigin } from '../src/portable-origin.ts';
 import { copyPreviewFile } from '../src/portable-preview.ts';
 import { tracker, snapshot, withoutGit } from './helpers.ts';
+import { translate } from './fixtures/refusal-cause.ts';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -276,7 +277,6 @@ test('the cause audit reports variable categories, bare catches and typed re-cod
   assert.ok(reported("import { MemoryError } from './core.ts';\nfunction translate() { try { JSON.parse('{'); } catch { throw new MemoryError('transaction', 'Typed refusal', 'Remedy'); } }"), 'A bare catch cannot retain the caught error and must report');
   assert.ok(reported("import { MemoryError } from './core.ts';\nfunction refusal(source: string): MemoryError { throw new MemoryError('conflict', 'Typed refusal', 'Remedy'); }\nfunction translate(source: string) { try { JSON.parse('{'); } catch (cause) { throw refusal(source); } }"), 'A refusal translation without cause retention must report');
   // Must-allow corpus: guarded, cause-retaining translations and the established re-diagnosis exclusions stay silent.
-  assert.equal(reported("import { MemoryError } from './core.ts';\nfunction refusal(source: string, cause: unknown): MemoryError { throw new MemoryError('conflict', 'Typed refusal', 'Remedy', { cause }); }\nfunction translate(source: string) { try { JSON.parse('{'); } catch (cause) { throw refusal(source, { cause }); } }"), false, 'A deliberate refusal re-diagnosis with cause retained must stay silent');
   assert.equal(reported("import { MemoryError } from './core.ts';\nfunction translate(value: string) { try { JSON.parse(value); } catch (cause) { if (cause instanceof MemoryError) throw cause; throw new MemoryError(value, 'Typed refusal', 'Remedy', { cause }); } }"), false, 'A guarded variable-category translation with cause must stay silent');
   assert.equal(reported("import { MemoryError } from './core.ts';\nfunction translate() { try { JSON.parse('{'); } catch (cause) { if (cause instanceof MemoryError) throw cause; throw new MemoryError('transaction', 'Typed refusal', 'Remedy', { cause }); } }"), false, 'A guarded literal-category translation with cause must stay silent');
   assert.equal(reported("import { MemoryError } from './core.ts';\nfunction refusal(source: string, cause?: ErrorOptions): MemoryError { throw new MemoryError('conflict', 'Typed refusal', 'Remedy', cause); }\nfunction translate(source: string) { try { JSON.parse('{'); } catch (cause) { if (cause instanceof MemoryError) throw cause; throw refusal(source, { cause }); } }"), false, 'A guarded refusal translation with cause must stay silent');
@@ -394,6 +394,18 @@ test('the promise refusal audit checks the bindings and sufficiency of rethrow g
   }
 });
 
+test('the deliberate refusal fixture passes the audit and preserves the exact caught cause', () => {
+  const path = 'test/fixtures/refusal-cause.ts';
+  assert.deepEqual(auditSource(path, readFileSync(join(root, path), 'utf8')), []);
+  const original = new SyntaxError('Synthetic original failure');
+  assert.throws(() => translate('synthetic-source', original), error => {
+    assert.ok(error instanceof MemoryError);
+    assert.equal(error.code, 'conflict');
+    assert.equal(error.cause, original);
+    return true;
+  });
+});
+
 test('domain causes preserve arbitrary thrown values without entering serialized diagnostics', () => {
   for (const cause of [new MemoryError('transaction', 'Typed SDK failure', 'Retry safely'), new Error('Synthetic private detail'), new AggregateError([], 'Multiple failures'), { detail: 'Synthetic private detail' }, 'Synthetic private detail', null, undefined, 0]) {
     const failure = new MemoryError('transaction', 'Safe public message', 'Safe public remedy', { cause });
@@ -437,6 +449,7 @@ test('all namespace readers retain typed SDK errors and leave malformed non-git 
   for (const suffix of ['', '-nodes', '-snapshot']) {
     const id = identity.transactionId + suffix; const path = join(directory, id + '.json');
     await writeFile(path, JSON.stringify({ schemaVersion: 999 }));
+    const receiptBefore = await readFile(path);
     const before = await snapshot(target.workspace);
     let original: Error | undefined;
     const reader = suffix === '-snapshot' ? readWorkspaceTransaction : readItemTransaction;
@@ -450,6 +463,7 @@ test('all namespace readers retain typed SDK errors and leave malformed non-git 
       return true;
     });
     assert.deepEqual(await snapshot(target.workspace), before);
+    assert.deepEqual(await readFile(path), receiptBefore, `Malformed ${id} receipt bytes must not change`);
     // Leave a missing receipt for the next reader, confined to this temporary fixture.
     await rm(path);
   }
