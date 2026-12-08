@@ -129,6 +129,7 @@ Every command returns native host TOON by default and accepts `--json`. Expected
 | index | `pm memory index --budget 1500` | MEMORY.md-style markdown in `text`, ending with an omission receipt |
 | import | `pm memory import ./memory-copy --from claude-code` | Idempotent import; native links from `[[slug]]` |
 | export | `pm memory export ./memory-output --to claude-code` | Exact imported bytes or generated portable files |
+| privacy-audit | `pm memory privacy-audit . --json` | Reviewed revision, ref tips, object and check counts, disposition |
 | verify | `pm memory verify --slug build --root .` | Evidence verdict, timestamp and failing claims |
 | consolidate | `pm memory consolidate` | Read-only duplicate, supersession and archive proposals |
 
@@ -717,7 +718,7 @@ const evidence = await verify({ ...options, root: [sourceRoot, sharedSourceRoot]
 const proposal = await consolidate(options);
 ```
 
-All ten functions are asynchronous. `observe(slug, ObserveOptions)` returns `{slug, task, recorded}`; `utility(slug, MemoryOptions)` returns `UtilityReport`. `get(slug, options)` returns the full selected memory without counting a recall. `remember(fact, RememberOptions)` returns `{id, slug, updated}`. `recall(query, options)` and `index(options)` return `Packet` with `estimated_tokens`, `omitted`, `complete`, an optional recall receipt and either `memories` or `text`. `importDir(path, options)` returns imported/updated/unchanged/unresolved-link counts. `exportDir(path, options)` returns exported/byte-preserved counts. `verify(options)` returns checked/stale counts, `skipped: string[]` containing slugs for snapshots changed or archived during verification, and per-memory claim results. `consolidate(options)` returns proposals and whether application was requested. Exported types and function signatures document every option; `MemoryError` exposes `code` and `remedy`.
+The memory operations below are asynchronous. The Git audit runs synchronously and returns a `PrivacyAuditReceipt`. `observe(slug, ObserveOptions)` returns `{slug, task, recorded}`; `utility(slug, MemoryOptions)` returns `UtilityReport`. `get(slug, options)` returns the full selected memory without counting a recall. `remember(fact, RememberOptions)` returns `{id, slug, updated}`. `recall(query, options)` and `index(options)` return `Packet` with `estimated_tokens`, `omitted`, `complete`, an optional recall receipt and either `memories` or `text`. `importDir(path, options)` returns imported/updated/unchanged/unresolved-link counts. `exportDir(path, options)` returns exported/byte-preserved counts. `verify(options)` returns checked/stale counts, `skipped: string[]` containing slugs for snapshots changed or archived during verification, and per-memory claim results. `consolidate(options)` returns proposals and whether application was requested. Exported types and function signatures document every option; `MemoryError` exposes `code` and `remedy`.
 
 Embedded SDK clients use the same Knowledge schema as installed hosts. The host's generic `field` mutation option requires active extension registration; embedded calls instead use registered native schema options through `PmClient.run`. Verification with an injected client requires an in-process host with pm-memory's mutation hooks active; otherwise it refuses before writing. Host policies remain in force, and verification uses active host fields without repairing persistent schema before a guard refusal. Omit the injected client to use standalone verification. Certified `listAllComplete` reads prevent omitted/corrupt corpus entries from being silently ignored. Mutations share an SDK process-owned lock; two independent recallers cannot lose a counter increment. Direct edits through other tools do not participate in this package's outer lock.
 
@@ -743,6 +744,25 @@ Unresolved wiki-link occurrences fell from 129 to 36. An independent source-name
 
 Behavioral reverts of only the extractor, import parser and recall function each produced one failing regression; restoring each fix passed. Native help and packed consumers confirm the pinned SDK carries argument and option descriptions and realistic examples, with no help-description SDK gap.
 
+### Full-history privacy audit
+
+Run `pm memory privacy-audit .` for TOON or add `--json`. Pass the root of a local Git repository or a bare clone. SDK consumers can call `auditPrivacyHistory(repository)` from `pm-memory` for the same typed receipt. A completed audit exits successfully in either disposition. Check `disposition` before treating the result as clean. Missing objects, shallow history, unreadable repositories and Git output exceeding the 64 MiB per-command limit fail the audit. The audit verifies each raw commit parent against the scanned inventory so a temporary shallow boundary cannot silently omit ancestors.
+
+```ts
+import { auditPrivacyHistory } from 'pm-memory';
+import { encode } from '@toon-format/toon';
+
+const receipt = auditPrivacyHistory('.');
+const json = JSON.stringify(receipt, null, 2);
+const toon = encode(receipt);
+```
+
+The recorded audit reviewed revision `e466e0fb826a5e94f4b2366cc0f9b4695dd05059` in a bare mirror of all 118 refs advertised by the public repository on 2026-11-29. Its 15 branches, 8 tags and 95 pull-request refs reached 5,149 distinct Git objects. The committed tree contained 337 tracked files. The disposition is **review_required**. Credential-shaped content occurred in 20 tracked files and 109 historical objects. Email-shaped content occurred in 15 tracked files and 555 historical objects. These counts include public identities and can include synthetic test material. Verifying whether a credential is live requires separate triage. Both receipts contain the captured revision, sorted unique starting object IDs and a digest of the ref inventory. [JSON receipt](https://github.com/unbraind/pm-memory/blob/main/docs/privacy-audit.json) · [TOON receipt](https://github.com/unbraind/pm-memory/blob/main/docs/privacy-audit.toon)
+
+The audit checks each captured ref name, every committed path at HEAD with its blob, and every reachable commit, annotated tag, tree and blob. It reads raw commit and tag headers and messages, tree entry names, and stored blob bytes, including deleted files. Counts are units with a signal, counted once per category within each scope. Multiple paths to one blob count separately in the tracked tree and once in history. The recorded scan used pm-cli SDK 2026.11.27. The SDK classifies credential, private-network and home-path patterns. Email-shaped text, opaque bytes (NUL or invalid UTF-8), and incomplete SDK normalization also require review. File names, identities, and matched text are omitted from the receipt.
+
+Ref scope is HEAD plus every ref present in the selected clone. The ref digest covers Git's refname-sorted lines of object ID, space, raw full ref name and LF. Submodule entries count as gitlinks. Their external repositories, LFS payloads behind pointer blobs, reflogs, unreachable objects, the index and uncommitted files are outside the scope. To repeat the audit against the current public refs, run `git clone --mirror https://github.com/unbraind/pm-memory.git pm-memory.git`, then `pm memory privacy-audit ./pm-memory.git --json`.
+
 ## Exit codes
 
 | Code | Meaning | Remedy |
@@ -750,7 +770,7 @@ Behavioral reverts of only the extractor, import parser and recall function each
 | 0 | Success, including a dry-run proposal | Inspect the receipt |
 | 2 | Invalid input, insufficient budget, schema/history/SDK or filesystem failure | Follow the safe remedy; check tracker health |
 | 3 | Near duplicate or source/export conflict | Update the existing slug, force a distinct fact, or choose an empty export directory |
-| 4 | Privacy refusal | Remove credentials; explicitly allow email only when intended |
+| 4 | Privacy refusal or incomplete Git audit | For memory writes, remove credentials or explicitly allow an intended email. For audits, select a complete local repository. |
 
 `npm run release:check` and `bun run release:check` run the fleet gates. The CI workflow tests run the workflow's own steps with `bash` and `jq`, as GitHub's runners do: a local run without either tool skips those two tests and names the missing tool, while a run with `CI` set fails instead. Publication is separately held by the manual-only workflow and the maintainer-controlled release enable variable.
 

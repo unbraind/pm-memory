@@ -7,6 +7,7 @@ import { recallTask } from './task-recall.ts';
 import { recallTaskFromSelectors } from './task-federation.ts';
 import { exportDir, harness, importDir } from './transfer.ts';
 import { verify } from './verify.ts';
+import { auditPrivacyHistory } from './privacy-audit.ts';
 import { consolidate } from './consolidate.ts';
 import { semanticMode } from './embeddings.ts';
 import { observe, utility } from './utility.ts';
@@ -64,6 +65,7 @@ export async function runCommand(command: string, ctx: CommandHandlerContext): P
     if (command === 'index') return await index({ ...base, validity: guidancePolicy(options.validity), budget: options.budget === undefined ? undefined : Number(options.budget) });
     if (command === 'import') return await importDir(text(ctx.args[0]), { ...base, from: harness(options.from), allowEmail: options.allowEmail === true, createMissingOrigins: options.create === true });
     if (command === 'export') return await exportDir(text(ctx.args[0]), { ...base, to: harness(options.to, true) as 'claude-code' | 'agents-md' });
+    if (command === 'privacy-audit') return auditPrivacyHistory(text(ctx.args[0]));
     if (command === 'verify') return await verify({ ...base, root: options.root === undefined ? undefined : (Array.isArray(options.root) ? options.root : [options.root]).map(text), slug: options.slug === undefined ? undefined : text(options.slug), network: options.network === true });
     if (command === 'consolidate') return await consolidate({ ...base, apply: options.apply === true, semantic: semanticMode(options.semantic), minAgeDays: options.minAgeDays === undefined ? undefined : Number(options.minAgeDays) });
     throw new MemoryError('invalid', 'Unknown memory command', 'Run pm memory --help');
@@ -136,6 +138,7 @@ const HELP: Record<string, [string, string, string]> = {
   index: ['Render a bounded memory index, with pinned guidance first', '', 'pm memory index --budget 1500'],
   import: ['Import portable harness memories idempotently and resolve wiki links', 'A directory or regular memory file', 'pm memory import ./memories --from claude-code'],
   export: ['Export portable harness files, preserving unchanged imported bytes', 'Destination directory for exported memory files', 'pm memory export ./exported-memory --to claude-code'],
+  'privacy-audit': ['Review committed files and reachable raw Git history with a sanitized receipt', 'Local Git repository', 'pm memory privacy-audit . --json'],
   verify: ['Check portable claims with verified, stale or unknown evidence and reasons', '', 'pm memory verify --root . --root ../shared'],
   consolidate: ['Propose merges, supersessions and confident unused stale archives; review before --apply', '', 'pm memory consolidate --min-age-days 30'],
 };
@@ -159,6 +162,7 @@ export function register(api: ExtensionApi): void {
     ['index', ['budget', 'validity'], [], ''],
     ['import', ['from'], ['allow-email', 'create'], 'source'],
     ['export', ['to'], [], 'directory'],
+    ['privacy-audit', [], [], 'repository'],
     ['verify', ['slug', 'root'], ['network'], ''],
     ['consolidate', ['min-age-days', 'semantic'], ['apply'], ''],
   ] as const) api.registerCommand(defineCommand({ name: `memory ${name}`, description: HELP[name][0], intent: 'Project management = context management; agents manage their own memory', arguments: argument === '' ? [] : [{ name: argument, required: true, description: HELP[name][1] + ` (example: ${HELP[name][2]})` }], flags: flags([...strings], [...booleans]), examples: [HELP[name][2]], run: ctx => runCommand(name, ctx) }));
