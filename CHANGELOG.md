@@ -8,6 +8,7 @@
 
 ### Dependencies
 
+- Bump the codeql-action group across 1 directory with 2 updates ([#110](https://github.com/unbraind/pm-memory/pull/110))
 - Bump the dependencies group with 2 updates ([#146](https://github.com/unbraind/pm-memory/pull/146))
 - Bump actions/setup-node from 7.1.0 to 7.2.0 ([#145](https://github.com/unbraind/pm-memory/pull/145))
 - Bump unbraind/pm-ops/.github/workflows/daily-release.yml ([#144](https://github.com/unbraind/pm-memory/pull/144))
