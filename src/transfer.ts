@@ -1,3 +1,4 @@
+import { sources } from './import-sources.ts';
 import { assertNativeHost } from './native-host.ts';
 import { contentRevision } from './content.ts';
 import { importConflict } from './portable-write.ts';
@@ -5,11 +6,11 @@ import { isCanceled } from './lifecycle.ts';
 import { mkdir, writeFile, mkdtemp, rename, rm, access, chmod } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type { BigIntStats, Stats } from 'node:fs';
-import { basename, dirname, format, join, parse, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { certifyCompleteListResult, readSettings, resolveAuthorIdentity, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
-import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory, readDirectoryNames } from './filesystem-entry.ts';
+import { assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
 import type { FilesystemEntry } from './filesystem-entry.ts';
-import { digest, MemoryError, privacy, privacyRefusal, aggregateSize, aggregatePrivacy, MAX_AGGREGATE_BYTES } from './core.ts';
+import { digest, MemoryError, privacy, privacyRefusal, aggregateSize, aggregatePrivacy } from './core.ts';
 import { metadata, Store } from './store.ts';
 import { POLICY_MANIFEST, importPolicy, policyRecord, policyBody, policyContent, policyPayload, policyParts, ownedMemories, readImportSnapshot, closeSkips, appendImportSkips, parsePolicy, guidanceOrigin } from './portable.ts';
 import type { PortableImportOptions, PortablePolicyManifest, PortableImportResult, PortableExportResult, PortableGuidance, PortableRelationship, LegacyPortableSource } from './portable.ts';
@@ -57,64 +58,6 @@ export interface LegacyOriginRecord {
 export function harness(value: unknown, exporting = false): Harness {
   if (!['claude-code', 'agents-md', ...(exporting ? [] : ['cursor'])].includes(String(value))) throw new MemoryError('format', 'Unsupported memory format', 'Use claude-code or agents-md; cursor is import-only');
   return value as Harness;
-}
-/** Report an unsafe or changed import source without exposing its path. */
-function importSourceRefusal(cause?: unknown): MemoryError {
-  return new MemoryError('path', 'Non-regular or changed import source refused', 'Copy regular memory files to a dedicated import directory', { cause });
-}
-
-/** Bound per-entry overhead independently of the aggregate byte ceiling. */
-const MAX_IMPORT_ENTRIES = 10_000;
-const IMPORT_ENTRY_SETTING = 'PM_MEMORY_IMPORT_MAX_ENTRIES';
-
-/** Resolve one positive entry ceiling for the entire traversal. */
-function importEntryLimit(): number {
-  const limit = Number(process.env[IMPORT_ENTRY_SETTING] ?? MAX_IMPORT_ENTRIES);
-  if (!Number.isSafeInteger(limit) || limit < 1) throw new MemoryError('invalid', 'Invalid portable import entry limit', `Set ${IMPORT_ENTRY_SETTING} to a positive safe integer or unset it`);
-  return limit;
-}
-
-/** Retain the initial filesystem observations until the full import inventory has been read. */
-interface ImportInventory {
-  bytes: number;
-  entryLimit: number;
-  remainingEntries: number;
-  entries: FilesystemEntry[];
-  files: { path: string; bytes: Buffer }[];
-}
-
-/** Extend the inspected path without collapsing components the filesystem must resolve. */
-function importChildPath(path: string, name: string): string {
-  const root = path.endsWith('/') || path.endsWith(sep) ? path : parse(path).root;
-  return format({ dir: path, root, base: name });
-}
-
-/** Read regular source files recursively and verify each directory after its children. */
-async function sources(entry: FilesystemEntry, inventory: ImportInventory, prefix = ''): Promise<void> {
-  inventory.entries.push(entry);
-  if (entry.stats.isFile()) {
-    const name = safePath(prefix || basename(entry.path));
-    const bytes = await readBoundFile(entry, MAX_AGGREGATE_BYTES - inventory.bytes, length => {
-      aggregateSize(inventory.bytes + length);
-      return length;
-    }, importSourceRefusal);
-    inventory.bytes += bytes.length;
-    inventory.files.push({ path: name, bytes });
-    return;
-  }
-  if (!entry.stats.isDirectory()) throw importSourceRefusal();
-  // Reserve slots for queued siblings as well as visited entries, before retaining any name.
-  const names = await readDirectoryNames(entry, importSourceRefusal, () => {
-    if (inventory.remainingEntries === 0) throw new MemoryError('import_entry_limit', `Portable import exceeds the ${inventory.entryLimit}-entry limit`, `Use a smaller inventory or raise ${IMPORT_ENTRY_SETTING}`);
-    inventory.remainingEntries--;
-  });
-  names.sort().reverse();
-  while (names.length > 0) {
-    const name = names.pop()!;
-    const child = await observeEntry(importChildPath(entry.path, name), entry).catch((cause: unknown) => { throw importSourceRefusal(cause); });
-    await sources(child, inventory, prefix ? `${prefix}/${name}` : name);
-  }
-  await assertEntry(entry, importSourceRefusal, true);
 }
 /** Original bytes must reproduce all portable fields, including implicit legacy defaults. */
 function sameContent(item: Memory, source: Source): boolean {
@@ -224,16 +167,7 @@ async function importBoundLegacy(input: readonly { path: string; bytes: Buffer }
 /** Import regular harness files idempotently, resolving wiki references into native links. */
 export async function importDir(path: string, options: PortableImportOptions): Promise<{ imported: number; updated: number; unchanged: number; unresolved_links: number } | PortableImportResult> {
   harness(options.from);
-  if (path === '') throw importSourceRefusal();
-  const anchored = parse(path).root === '' ? importChildPath(process.cwd(), path) : path;
-  const entryLimit = importEntryLimit();
-  // Let the first lookup diagnose the operand as given. Later rechecks use the captured cwd.
-  const root = await observeEntry(path);
-  root.path = anchored;
-  const inventory: ImportInventory = { bytes: 0, entryLimit, remainingEntries: entryLimit - 1, entries: [], files: [] };
-  await sources(root, inventory);
-  await assertEntries(inventory.entries, importSourceRefusal);
-  const input = inventory.files;
+  const input = await sources(path);
   if (input.some(file => file.path === POLICY_MANIFEST)) return importPolicy(input, options);
   if (input.some(file => file.path === LEGACY_ORIGINS)) return importBoundLegacy(input, options);
   if (input.some(file => file.bytes.includes('pm-memory-policy:v1'))) throw new MemoryError('validity', 'Portable policy manifest is missing', 'Keep pm-memory-policy.json with every exported body file and import the complete directory');

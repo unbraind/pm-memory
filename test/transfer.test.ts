@@ -8,6 +8,7 @@ import { harness, safePath } from '../src/transfer.ts';
 import { Store } from '../src/store.ts';
 import { tracker, snapshot } from './helpers.ts';
 import { MemoryError } from '../src/core.ts';
+import { sameImportEntry } from './support/import-capability.ts';
 import { afterLstat, measureFileReads, reportZeroSize, syncFsMock } from './support/file-observation.ts';
 
 /** A synthetic source directory includes CRLF, BOM, YAML nesting, wiki links and a non-fact index. */
@@ -69,11 +70,17 @@ test('portable import wraps a raw directory enumeration error without exposing i
   const opendir = promises.opendir;
   const fault = new Error('injected enumeration failure');
   syncFsMock(t, t.mock.method(promises, 'opendir', async (...args: Parameters<typeof opendir>) => {
-    if (args[0] === source) throw fault;
+    if (await promises.realpath(args[0]) === await promises.realpath(source)) throw fault;
     return opendir(...args);
   }));
-  await assert.rejects(importDir(source, { ...options, from: 'claude-code' }), {
-    constructor: MemoryError, code: 'path', message: 'Non-regular or changed import source refused', cause: fault,
+  await assert.rejects(importDir(source, { ...options, from: 'claude-code' }), error => {
+    assert.ok(error instanceof MemoryError);
+    assert.equal(error.code, 'path');
+    assert.equal(error.message, 'Import source changed while reading');
+    assert.ok(error.cause instanceof Error);
+    assert.notEqual(error.cause, fault);
+    assert.equal(error.cause.message, 'Import source filesystem operation failed');
+    return true;
   });
 });
 
@@ -222,7 +229,7 @@ test('missing relative import operands never disclose the working directory', as
   const operand = relative(process.cwd(), root) + sep + ['missing', '..', 'note.md'].join(sep);
   await assert.rejects(importDir(operand, { ...options, from: 'claude-code' }), (error: NodeJS.ErrnoException) => {
     assert.equal(error.code, 'ENOENT');
-    assert.ok(error.message.includes(operand));
+    assert.ok(!error.message.includes(operand));
     assert.ok(!String(error).includes(process.cwd()));
     return true;
   });
@@ -260,7 +267,7 @@ test('import caps reads at the validated length even when the file grows', async
   const open = promises.open;
   const hook = t.mock.method(promises, 'open', async (file: Parameters<typeof open>[0], flags: Parameters<typeof open>[1]) => {
     const handle = await open(file, flags);
-    if (file !== path) return handle;
+    if (!await sameImportEntry(file, path)) return handle;
     const read = handle.read.bind(handle);
     t.mock.method(handle, 'read', async (buffer: Buffer, offset: number, length: number, position: number) => {
       await truncate(path, 16 * 1024 * 1024 + 1);
@@ -333,7 +340,7 @@ for (const change of ['remove', 'truncate', 'touch'] as const) {
     const before = await snapshot(options.workspace);
     const open = promises.open;
     const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
-      if (args[0] !== path) return open(...args);
+      if (!await sameImportEntry(args[0], path)) return open(...args);
       if (change === 'remove') await rm(path);
       if (change === 'touch') await utimes(path, 1, 1);
       const handle = await open(...args);
@@ -371,26 +378,28 @@ for (const zeroSize of [false, true]) {
     const exportedPath = join(output, 'note.md');
     const open = promises.open;
     let sourceBytes = () => 0;
+    let sourceOpens = 0;
     const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof open>) => {
       const handle = await open(...args);
-      if (args[0] === path || zeroSize && args[0] === exportedPath) {
+      const isSource = await sameImportEntry(args[0], path);
+      if (isSource || zeroSize && args[0] === exportedPath) {
         if (zeroSize) reportZeroSize(t, handle);
         const measured = measureFileReads(t, handle, zeroSize ? 7 : Infinity);
-        if (args[0] === path) sourceBytes = measured;
+        if (isSource) { sourceBytes = measured; sourceOpens++; }
       }
       return handle;
     });
     syncFsMock(t, hook);
     const ordinaryRead = promises.readFile;
     const byName = t.mock.method(promises, 'readFile', async (...args: Parameters<typeof ordinaryRead>) => {
-      if (args[0] === path) assert.fail('Source bytes must come from the validated file handle');
+      if (await sameImportEntry(args[0], path)) assert.fail('Source bytes must come from the validated file handle');
       return ordinaryRead(...args);
     });
     syncFsMock(t, byName);
     const lstat = promises.lstat;
     const sourceStat = t.mock.method(promises, 'lstat', (async (input, options) => {
       const observed = await lstat(input, options);
-      if ((input === path || zeroSize && input === exportedPath) && typeof observed.ino === 'bigint') {
+      if ((await sameImportEntry(input, path) || zeroSize && input === exportedPath) && typeof observed.ino === 'bigint') {
         observed.ino = 0n;
         if (zeroSize) observed.size = 0n;
       }
@@ -398,7 +407,7 @@ for (const zeroSize of [false, true]) {
     }) as typeof lstat);
     syncFsMock(t, sourceStat);
     assert.equal((await importDir(source, { ...options, from: 'claude-code' })).imported, 2);
-    assert.equal(hook.mock.calls.filter(call => call.arguments[0] === path).length, 1);
+    assert.equal(sourceOpens, 1);
     assert.equal(sourceBytes(), Buffer.byteLength(bytes));
     await exportDir(output, { ...options, to: 'claude-code' });
     assert.equal(await readFile(exportedPath, 'utf8'), bytes);

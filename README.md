@@ -336,11 +336,15 @@ identities after traversal. Verification rechecks the searched files before writ
 verdicts. A detected replacement leaves imported items, verification verdicts
 and existing export files intact.
 
+Directory imports require verified Linux procfs directory descriptors. On other
+hosts, import individual regular files or use a capable host to restore a complete
+policy inventory.
+
 Windows does not expose POSIX inode numbers or `O_NOFOLLOW`. pm-memory uses the
 device and file index exposed by Node when available, with creation time as a
 fallback for filesystems that provide no file index. File size and modification
 and change times also have to agree. Metadata with limited precision can miss a
-replacement with matching values. Directory checks use pathname observations
+replacement with matching values. Export and verification directory checks use pathname observations
 before and after enumeration, so a change restored between checks can go
 undetected. Use directories that other processes cannot modify while running
 these operations.

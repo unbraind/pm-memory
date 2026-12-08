@@ -136,8 +136,23 @@ backtracking matcher independently of wall-clock timing.
 
 Imports and exports have a separate 16 MiB total wire-inventory limit, including
 policy and legacy-origin companions. Oversized inventories refuse with a remedy
-to split the batch. Aggregate identifier work also has a separate 32,000,000
-ceiling and a split-and-simplify remedy. Companions use that budget while decoded metadata,
+to split the batch. The importer reads bounded bytes through the same regular
+file handle it validates. It can probe to distinguish EOF from a misleading
+size report without admitting bytes beyond the budget. Directory listings,
+child opens and parent transitions use verified Linux procfs directory
+descriptors. The walk holds at most two source descriptors regardless of
+depth. Without a verified descriptor lookup path, directory imports refuse
+before enumerating children. Import individual regular files on those hosts,
+or use a host with accessible Linux procfs to restore a complete policy
+manifest and its bodies together. The importer rechecks the source inventory
+before writing. Portable name
+validation applies to imported regular files, including their relative parent
+segments. An empty directory contributes no import path. If a source
+changes, retry against a stable copy. Filesystem diagnostics retain the system
+error code without the source operand.
+
+Aggregate identifier work also has a separate 32,000,000 ceiling and a
+split-and-simplify remedy. Companions use that budget while decoded metadata,
 original documents and emitted body files retain complete per-value inspection
 and the 1 MiB limit. The regression inventory contains 220 benign 4 KiB files and
 round-trips through both supported export harnesses.
