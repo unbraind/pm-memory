@@ -1,12 +1,14 @@
 id: pm-memory-github-f33c4a70a040-62
 title: "Follow-up to #51: tag spread limit, refusal-message secret check and three test-precision findings"
-description: "GH issue #62: https://github.com/unbraind/pm-memory/issues/62 · author @unbraind · created 2026-11-12T03:04:48Z · updated 2026-11-12T03:04:48Z"
+description: "GH issue #62: https://github.com/unbraind/pm-memory/issues/62 · author @unbraind · state reason completed · created 2026-11-12T03:04:48Z · updated 2026-12-08T16:04:58Z"
 type: Issue
-status: in_progress
+status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#62","github_author:unbraind"
 created_at: "2026-11-12T03:04:48Z"
-updated_at: "2026-12-08T14:33:08.166Z"
+updated_at: "2026-12-08T16:27:15.742Z"
+closed_at: "2026-12-08T16:04:58Z"
+completed_at: "2026-12-08T16:04:58Z"
 assignee: codex-sol
 claim_principal: codex-sol
 author: pm-github
@@ -24,14 +26,15 @@ tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,
   node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/no-unbounded-spread.test.ts test/portable-tags.test.ts test/review-boundaries.test.ts test/sdk-structured-secret.test.ts,project,1200,codex-sol,"2026-12-08T14:31:57.989Z",local_mutation,fix/followups-62
 docs[1]{path,scope,note}:
   ARCHITECTURE.md,project,Portable import and recovery boundaries
-github_close_reason: ""
-github_closed_at: ""
+close_reason: "Closed on GitHub as completed on 2026-12-08T16:04:58Z; closing PR https://github.com/unbraind/pm-memory/pull/151 (\"Tighten the #51 review follow-ups\")"
+github_close_reason: "Closed on GitHub as completed on 2026-12-08T16:04:58Z; closing PR https://github.com/unbraind/pm-memory/pull/151 (\"Tighten the #51 review follow-ups\")"
+github_closed_at: "2026-12-08T16:04:58Z"
 github_created_at: "2026-11-12T03:04:48Z"
 github_link_only: false
 github_number: 62
 github_release: ""
-github_state: open
-github_state_reason: unspecified
-github_updated_at: "2026-11-12T03:04:48Z"
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-08T16:04:58Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/62"
-body: "Follow-up to #51. CodeRabbit's review of 8b2c8d8 (the last fix round, after 38 commits) left five non-blocking findings. They are tracked here so #51 can land. Each fix needs a test that fails on revert.\n\nPriority order:\n1. [src/portable.ts:353](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166743): Quick win. **Production code, fix first:** a `tags` array longer than the engine's argument limit throws a `RangeError` during import, because the tags are spread into `push(...)`. Use a loop, and add a test with a very large tag array.\n2. [test/portable.test.ts:352](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166757): Heavy lift. This overlaps #61, which makes the contention test deterministic with explicit barriers. Re-check after #61 merges, and close this point if #61 covers it.\n3. [test/review-boundaries.test.ts:167](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166766): Maintainability & Code Quality.\n4. [test/review-boundaries.test.ts:213](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166771): Maintainability & Code Quality.\n5. [test/sdk-structured-secret.test.ts:23](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166776): Security & Privacy. **Security test gap:** `JSON.stringify(error)` omits the non-enumerable `message`, so the test cannot see a credential leaked into the refusal text. Assert on `error.message` and on `String(error)`."
+body: "Follow-up to #51. CodeRabbit's review of 8b2c8d8 (the last fix round, after 38 commits) left five non-blocking findings. They are tracked here so #51 can land. Each fix needs a test that fails on revert.\n\nPriority order:\n1. [src/portable.ts:353](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166743): Quick win. **Production code, fix first:** a `tags` array longer than the engine's argument limit throws a `RangeError` during import, because the tags are spread into `push(...)`. Use a loop, and add a test with a very large tag array.\n2. [test/portable.test.ts:352](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166757): Heavy lift. This overlaps #61, which makes the contention test deterministic with explicit barriers. Re-check after #61 merges, and close this point if #61 covers it.\n3. [test/review-boundaries.test.ts:167](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166766): Maintainability & Code Quality.\n4. [test/review-boundaries.test.ts:213](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166771): Maintainability & Code Quality.\n5. [test/sdk-structured-secret.test.ts:23](https://github.com/unbraind/pm-memory/pull/51#discussion_r4545166776): Security & Privacy. **Security test gap:** `JSON.stringify(error)` omits the non-enumerable `message`, so the test cannot see a credential leaked into the refusal text. Assert on `error.message` and on `String(error)`.\n\n---\n\n### GitHub comments (1)\n\n> **@unbraind** (2026-12-08T14:33:18Z)\n>\n> Item 2 is already covered by merged PR #61 (`b51ee006`). Current main pauses the first import at each preparation boundary, checks for an immediate typed conflict while the lease is held, then resumes and retries to prove exactly one import and its evidence survive. The #62 follow-up leaves that test unchanged. Item 1’s production loop also landed in #132. This follow-up adds the missing 200,000-tag import regression."

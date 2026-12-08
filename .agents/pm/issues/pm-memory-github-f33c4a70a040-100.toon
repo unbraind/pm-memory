@@ -1,12 +1,14 @@
 id: pm-memory-github-f33c4a70a040-100
 title: "Unmet spec criteria: full-history privacy audit receipt"
-description: "GH issue #100: https://github.com/unbraind/pm-memory/issues/100 · author @unbraind · created 2026-11-24T19:11:47Z · updated 2026-11-29T10:43:20Z"
+description: "GH issue #100: https://github.com/unbraind/pm-memory/issues/100 · author @unbraind · state reason completed · created 2026-11-24T19:11:47Z · updated 2026-12-08T10:24:22Z"
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#100","github_author:unbraind"
 created_at: "2026-11-24T19:11:47Z"
-updated_at: "2026-11-29T12:02:01.894Z"
+updated_at: "2026-12-08T16:27:16.311Z"
+closed_at: "2026-12-08T10:24:22Z"
+completed_at: "2026-12-08T10:24:22Z"
 author: pm-github
 comments[15]{created_at,author,text}:
   "2026-11-29T08:16:56.197Z",codex-agent,"Reproduced on e466e0f: the package exports no history audit, registers no privacy-audit command and contains no reviewed whole-history receipt. The baseline identity check inspects added patch lines. Plan: audit the committed HEAD tree and unique raw Git objects reachable from captured ref tips, keep only category counts and a sanitized disposition, and record the public heads/tags snapshot in both formats."
@@ -44,14 +46,15 @@ docs[3]{path,scope}:
   docs/privacy-audit.json,project
   docs/privacy-audit.toon,project
   README.md,project
-github_close_reason: ""
-github_closed_at: ""
+close_reason: "Closed on GitHub as completed on 2026-12-08T10:24:22Z; closing PR https://github.com/unbraind/pm-memory/pull/107 (\"Record sanitized full-history privacy audit receipts\")"
+github_close_reason: "Closed on GitHub as completed on 2026-12-08T10:24:22Z; closing PR https://github.com/unbraind/pm-memory/pull/107 (\"Record sanitized full-history privacy audit receipts\")"
+github_closed_at: "2026-12-08T10:24:22Z"
 github_created_at: "2026-11-24T19:11:47Z"
 github_link_only: false
 github_number: 100
 github_release: ""
-github_state: open
-github_state_reason: unspecified
-github_updated_at: "2026-11-29T10:43:20Z"
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-08T10:24:22Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/100"
 body: "> Privacy review of the full history is clean.\n\n`README.md#evidence` and PR #1 document privacy tests and aggregate import/export and recall results. The `scripts/identity-gate.ts` checks author identities and added absolute-home paths from its configured baseline. A full tracked-files and raw-history privacy review remains pending.\n\nRecord a sanitized whole-history privacy audit receipt with the reviewed revision, ref and object scope, check categories, counts and disposition. Do not put matched content or real credential values in the receipt. The deliverable is a record of audit scope and results."
