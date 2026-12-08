@@ -29,6 +29,14 @@ test('published documentation includes credential policy and preserves the exist
   assert.ok(packed[0].files.every(file => !file.path.startsWith('.agents/') && !file.path.startsWith('test/')));
 });
 
+test('packed README documents the published npm package', t => {
+  const { scratch, packed, env } = consumerFixture(t);
+  const readme = execute(scratch, ['-xOzf', join(scratch, packed[0].filename), 'package/README.md'], 'tar', env);
+  assert.doesNotMatch(readme, /unreleased package|first npm release is pending|once published|after publication, choose/iu, 'packed README must not describe a pending first release');
+  assert.match(readme, /`pm-memory` is published on npm/u);
+  assert.match(readme, /pm package install npm:pm-memory/u);
+});
+
 test('one shipped archive imports regular files and redacts path refusals in npm and Bun', async t => {
   const fixture = consumerFixture(t);
   const directoriesSupported = await supportsImportTraversal();

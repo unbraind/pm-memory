@@ -2,53 +2,45 @@
 
 Agents manage their own memory. Project management is context management: facts, feedback, standing preferences and references belong in shared, typed pm items instead of isolated harness files. A Knowledge item written by one agent is available through the same tracker to people, other agents, pm-web, MCP and pm-gpt. This package uses the pm SDK; a host must load the extension to expose its commands. Hosted deployment is outside this package's acceptance evidence.
 
-This is an unreleased package under local review. Publication and scheduled releases remain held until the maintainer approves.
+`pm-memory` is published on npm. On December 8, 2026, the registry's
+`latest` tag pointed to [version 2026.12.5](https://www.npmjs.com/package/pm-memory/v/2026.12.5).
 
-## Install and release approval
+## Install and activate
 
-The first npm release is pending the maintainer's interactive bootstrap. After
-that first publish, the maintainer configures npm trusted publishing for
-`release.yml` and sets the repository variable `PM_RELEASE_APPROVED` to `true`.
-The daily workflow and manual dispatch both require this variable and `main`.
-Publishing uses OIDC with provenance; no stored npm token is needed.
-
-Once published, install the package and compatible pm host, then activate the
-extension in an initialized pm project:
+Use the `@unbrained/pm-cli` host SDK `>=2026.12.3 <2027` and Node.js `>=22.18.0`.
+Run activation commands from an initialized pm project (`pm init`).
+With a compatible host already installed, activate directly from the registry:
 
 ```sh
-npm install pm-memory @unbrained/pm-cli
-npx --no-install pm package install ./node_modules/pm-memory
-
-bun add pm-memory @unbrained/pm-cli
-bunx --bun --no-install pm package install ./node_modules/pm-memory
-
 pm package install npm:pm-memory
 pm memory --help
 ```
 
-The package exports its SDK through `main` and `types` and registers commands
-with pm. It has no standalone `bin`: use `npx pm` or `bunx --bun pm` through
-the installed host. npm/Bun dependency installation alone does not activate it.
-
-## Install
-
-After publication, choose your usual package manager:
+To install both packages as local dependencies, then activate the extension,
+choose npm or Bun:
 
 ```sh
-pm package install pm-memory
+npm install "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
+npx --no-install pm package install ./node_modules/pm-memory
 
-npm install --save-dev @unbrained/pm-cli@2026.12.3 pm-memory
-npx pm package install pm-memory
-
-bun add --dev @unbrained/pm-cli@2026.12.3 pm-memory
-bunx --bun pm package install pm-memory
-
-npx --package=@unbrained/pm-cli pm package install pm-memory
-bunx --bun --package @unbrained/pm-cli pm package install pm-memory
+bun add "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
+bunx --bun --no-install pm package install ./node_modules/pm-memory
 ```
 
-Initialize a tracker first with `pm init`. For a nested project, set `PM_PATH` explicitly to its own `.agents/pm`. All SDK calls require an explicit initialized tracker directory; they never discover an ancestor. The supported peer floor and pinned development host are 2026.12.3, and the peer range is bounded below the next major. Raising the floor or the upper bound requires reviewing the SDK detector inventory and passing the compatibility fixtures. Node 22.18 or later is required.
+To run the host without adding it as a project dependency, use npx or bunx:
 
+```sh
+npx --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
+bunx --bun --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
+```
+
+`pm-memory` exports an SDK and has no standalone executable. Run npx or bunx
+against the pm host. Installing the npm package alone does not activate it.
+
+For a nested project, set `PM_PATH` explicitly to its own `.agents/pm` directory.
+SDK calls require an explicit initialized tracker directory and never discover an
+ancestor. Raising either bound of the peer range requires reviewing the SDK
+detector inventory and passing the compatibility fixtures.
 
 ## Consent-scoped recall views
 
@@ -818,7 +810,3 @@ without Git. See [writer lock evidence](ARCHITECTURE.md#writer-lock-recovery-evi
 
 Every workflow job granted write permissions, including CodeQL, Dependabot and
 reusable workflow calls, requires the exact repository `unbraind/pm-memory`.
-The approval variable controls GitHub releases; it does not impose a local npm
-publishing hold. Maintainers run the prepublish checks and authenticate with npm
-for local publication. The first local publish uses `--provenance=false`; daily
-GitHub OIDC releases keep provenance enabled.
