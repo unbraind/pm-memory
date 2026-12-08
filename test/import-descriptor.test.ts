@@ -442,6 +442,51 @@ test('swapping a source for a symlink between validation and read imports no out
   assert.deepEqual(await snapshot(target.workspace), before);
 });
 
+test('retargeting a real ancestor during the walk never opens the replacement tree', descriptorOnly, async t => {
+  const target = await tracker(t);
+  const root = await fs.realpath(target.root);
+  const source = join(root, 'sources');
+  const ancestor = join(source, 'nested');
+  await mkdir(join(ancestor, 'inner'), { recursive: true });
+  await writeFile(join(ancestor, 'inner', 'note.md'), 'Original nested note');
+  const before = await snapshot(target.workspace);
+  const open = fs.open;
+  const replacements: { dev: bigint; ino: bigint }[] = [];
+  let retargeted = false;
+  let replacementOpens = 0;
+  // Rename the real ancestor away and build a different tree at its pathname
+  // after its descriptor is open and before the walker opens the next step.
+  const hook = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+    const path = String(args[0]);
+    if (!retargeted && basename(path) === 'inner' && directoryDescriptor.test(dirname(path))) {
+      retargeted = true;
+      await rename(ancestor, ancestor + '.moved');
+      await mkdir(join(ancestor, 'inner'), { recursive: true });
+      await writeFile(join(ancestor, 'inner', 'note.md'), 'Replacement nested note');
+      for (const entry of [ancestor, join(ancestor, 'inner'), join(ancestor, 'inner', 'note.md')]) replacements.push(await fs.stat(entry, { bigint: true }));
+    }
+    const handle = await open(...args);
+    const opened = await handle.stat({ bigint: true }).catch(() => undefined);
+    if (opened && replacements.some(entry => entry.dev === opened.dev && entry.ino === opened.ino)) replacementOpens += 1;
+    return handle;
+  });
+  syncBuiltinESMExports();
+  let outcome: unknown;
+  try {
+    outcome = await importDir(source, { ...target.options, from: 'agents-md' }).catch((error: unknown) => error);
+  } finally { hook.mock.restore(); syncBuiltinESMExports(); }
+  assert.ok(retargeted, 'The real ancestor was retargeted mid-walk');
+  assert.equal(replacementOpens, 0, 'No entry of the replacement tree was opened');
+  const after = await snapshot(target.workspace);
+  if (outcome instanceof Error) {
+    assert.ok(refusal('path', source)(outcome));
+    assert.deepEqual(after, before);
+  } else {
+    assert.ok(Object.values(after).some(text => text.includes('Original nested note')));
+    assert.ok(!Object.values(after).some(text => text.includes('Replacement nested note')));
+  }
+});
+
 test('every directory transition, listing, and child open stays descriptor-relative', descriptorOnly, async t => {
   const target = await tracker(t);
   const root = await fs.realpath(target.root);

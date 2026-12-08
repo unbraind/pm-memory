@@ -6,12 +6,12 @@ status: open
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#65","github_author:unbraind"
 created_at: "2026-11-13T00:28:33Z"
-updated_at: "2026-12-08T10:09:55.417Z"
+updated_at: "2026-12-08T11:26:43.628Z"
 author: pm-github
 release: v2026.12.05
 dependencies[1]{id,kind,created_at,author,source_kind,author_source}:
   pm-memory-github-f33c4a70a040-115,related,"2026-12-04T22:37:42.571Z",codex-sol,"cli:update:dep",detected
-comments[19]{created_at,author,text}:
+comments[20]{created_at,author,text}:
   "2026-12-04T22:30:44.359Z",codex-sol,"Pair with imported item pm-memory-github-f33c4a70a040-115. Both upstream issues were read in full and have no comments. Bind bounded import, both export comparisons, and verification text reads to validated open handles. Revalidate directory identity around enumeration and source reads. Prove refusal and unchanged durable state with deterministic filesystem fixtures."
   "2026-12-04T22:37:46.407Z",codex-sol,Initial baseline failed all seven added checks across transfer and verification. Both named export comparisons now share the bounded reader. A separate SDK-boundary check is tracked in pm-memory-federation-source-binding. The existing c8 advisory remains tracked; the separate minimatch development advisory is in pm-memory-minimatch-audit.
   "2026-12-04T22:44:52.755Z",codex-sol,"The named linked suites passed 38 of 38 and 10 of 10 under pm test with telemetry and Sentry disabled. Replaying only the regression names against origin/main failed all 11 assertions across two runs. Import demonstrated the file and ancestor swaps, bounded growth, truncated read, an open-time disappearance, an in-place timestamp change, and the single-open byte-identical control. Both export comparisons accepted an identical replacement on the baseline. Verification accepted replacement at enumeration and at the handle validation seam on the baseline. The fixed refusals preserve tracker snapshots and existing export files, and remove staging."
@@ -31,6 +31,7 @@ comments[19]{created_at,author,text}:
   "2026-12-08T09:59:11.915Z",codex-agent,"Reviving PR #116 against main. Preserve the current entry ceiling and bounded shared file reader. Require verified descriptor-relative directory lookups and keep standalone regular-file imports available. Verify the capability refusal, directory anchor and unchanged-tracker contracts with focused tests."
   "2026-12-08T10:06:16.292Z",codex-agent,"Behavioral revert in a disposable copy, replacing only the importer with the prior PR reader: all three defensive controls failed. The two missing-capability controls observed an import instead of a refusal. The stable nested-tree control observed a non-descriptor child lookup. No live-race revert proof is claimed."
   "2026-12-08T10:09:53.124Z",codex-agent,"The four named test files passed 50 of 50 through the pinned pm runner, including the same packed archive installed and exercised with npm and Bun 1.4.5. The host Bun 1.3.5 failed while initializing the fixture before invoking memory import. Lint and typecheck passed. Focused coverage of the importer source was 100 percent in all four dimensions. Preserved main history as a byte-identical prefix. The preview-only merge receipt was moved out of the active store and the item history verified without rewriting it."
+  "2026-12-08T11:26:41.001Z",claude-orchestrator,"Orchestrator: added the real ancestor-retarget race test 'retargeting a real ancestor during the walk never opens the replacement tree'. A one-shot pass-through fs.open hook renames the real ancestor and builds a replacement tree after the ancestor descriptor is open; the test asserts no replacement entry is ever opened and the import refuses without tracker writes. Mutation proof: switching the child lookup to the pathname fails it. The live symlink swap is covered by the existing test 'swapping a source for a symlink between validation and read imports no outside bytes'. lint, typecheck and changelog:check pass."
 files[17]{path,scope}:
   src/commands.ts,project
   src/filesystem-entry.ts,project
@@ -49,7 +50,7 @@ files[17]{path,scope}:
   test/transfer-width.test.ts,project
   test/transfer.test.ts,project
   test/verify.test.ts,project
-tests[5]:
+tests[6]:
   - command: node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/transfer.test.ts test/verify.test.ts test/review-followup.test.ts test/round3.test.ts
     scope: project
     provenance:
@@ -84,6 +85,13 @@ tests[5]:
     provenance:
       author: codex-agent
       created_at: "2026-12-08T10:06:15.199Z"
+      source_kind: local_mutation
+      source_ref: revive/pm-memory-116-1208
+  - command: node --import ./test/support/file-deadline.ts --test --test-name-pattern='retargeting a real ancestor' test/import-descriptor.test.ts
+    scope: project
+    provenance:
+      author: claude-orchestrator
+      created_at: "2026-12-08T11:26:43.525Z"
       source_kind: local_mutation
       source_ref: revive/pm-memory-116-1208
 docs[2]{path,scope}:
