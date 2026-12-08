@@ -11,7 +11,7 @@ import { privacy } from '../src/core.ts';
 import { contradicts, proposals } from '../src/consolidate.ts';
 import { Store } from '../src/store.ts';
 import { rank } from '../src/memory.ts';
-import { checkClaim, directoryEvidence, searchClaims } from '../src/verify.ts';
+import { checkClaim, directoryEvidence, evidence, searchClaims } from '../src/verify.ts';
 import { tracker, snapshot } from './helpers.ts';
 import { nativeHost } from './native-host-helpers.ts';
 
@@ -172,7 +172,7 @@ test('in-process verification needs no PATH tools and honors byte and file bound
   await remember('Use `source.ts` crossChunkSymbol() --custom-option', { ...options, kind: 'project', slug: 'source' });
   const prior = process.env.PATH; process.env.PATH = ''; t.after(() => { process.env.PATH = prior; });
   assert.equal((await verify({ ...options, root })).results[0].verdict, 'verified');
-  const source = { roots: [root], files: [['source.ts']], directories: [[]], suffixes: new Map<string, string>(), matches: undefined as Map<string, boolean | undefined> | undefined };
+  const source = await evidence(root);
   await searchClaims([{ type: 'symbol', value: 'absent()' }], source, 1); assert.equal(source.matches!.get('absent'), undefined);
   await searchClaims([{ type: 'symbol', value: 'absent()' }], source, 1000000, 1); assert.equal(source.matches!.get('absent'), undefined);
   await searchClaims([{ type: 'flag', value: '-' }], source); assert.equal(source.matches!.get('-'), true);
@@ -192,7 +192,7 @@ test('directory evidence rejects unreadable directories', { skip: process.getuid
 /** Permission failures cannot be mistaken for evidence that a source symbol is absent. */
 test('source search rejects unreadable files', { skip: process.getuid?.() === 0 ? 'root ignores permission bits' : false }, async t => {
   const { root } = await tracker(t); await writeFile(join(root, 'source.ts'), 'crossChunkSymbol()');
-  const source: Parameters<typeof searchClaims>[1] = { roots: [root], files: [['source.ts']], directories: [[]], suffixes: new Map() };
+  const source = await evidence(root);
   await chmod(join(root, 'source.ts'), 0);
   try { await assert.rejects(searchClaims([{ type: 'symbol', value: 'absent()' }], source), /could not be read/); } finally { await chmod(join(root, 'source.ts'), 0o600); }
 });

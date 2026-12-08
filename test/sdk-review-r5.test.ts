@@ -8,12 +8,21 @@ import { tracker, snapshot } from './helpers.ts';
 
 test('nested object credentials retain their enclosing credential key', async t => {
   const target = await tracker(t); const before = await snapshot(target.workspace);
-  const literal = 'SyntheticOnly123!';
-  for (const fact of [{ password: { value: literal } }, { password: { inner: [{ value: literal }] } }, { password: { _authToken: 'x' } }]) {
-    await assert.rejects(remember(JSON.stringify(fact), { ...target.options, kind: 'reference' }), { code: 'privacy', message: 'Credential-shaped memory refused' });
+  const literal = ['Synthetic', 'Only', '123', '!'].join('');
+  const cases = [
+    [{ password: { value: literal } }, 'password_assignment'],
+    [{ password: { inner: [{ value: literal }] } }, 'password_assignment'],
+    [{ password: { _authToken: 'x' } }, 'npm_auth_token_assignment'],
+  ] as const;
+  for (const [fact, rule] of cases) {
+    await assert.rejects(remember(JSON.stringify(fact), { ...target.options, kind: 'reference' }), {
+      code: 'privacy',
+      message: 'Credential-shaped memory refused',
+      credentialFindings: [{ path: '$.body', rule }],
+    });
     assert.deepEqual(await snapshot(target.workspace), before);
   }
-  const safe = JSON.stringify({ password: { value: '${BUILD_PASSWORD}' }, api_key: { value: '<secret-manager-reference>' } });
+  const safe = JSON.stringify({ password: { value: '${BUILD_PASSWORD}', _authToken: '' }, api_key: { value: '<secret-manager-reference>' } });
   const saved = await remember(safe, { ...target.options, kind: 'reference' });
   assert.equal((await get(saved.slug, target.options)).body, safe);
 });
@@ -31,6 +40,8 @@ test('public SDK finding policy preserves reviewed identity exclusions and crede
   assert.equal(manifest.devDependencies['@unbrained/pm-cli'], reviewed);
   const extension = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8')) as { pm_min_version: string };
   assert.equal(extension.pm_min_version, reviewed, 'Extension loading must require the reviewed host floor before the SDK transaction readers are used');
+  const architecture = await readFile(new URL('../ARCHITECTURE.md', import.meta.url), 'utf8');
+  assert.ok(architecture.includes('The reviewed SDK floor is `@unbrained/pm-cli` ' + reviewed + ','));
   const target = await tracker(t);
   const ip = [192, 168, 50, 60].join('.');
   const identity = '/' + ['home', 'fixture', 'guide'].join('/') + '\nssh fixture@' + ip;

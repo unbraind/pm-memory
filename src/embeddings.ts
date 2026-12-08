@@ -97,14 +97,34 @@ export function embeddingInput(model: string, input: string, purpose: EmbeddingP
   if (model.startsWith('qwen3-embedding') && purpose === 'query') return `Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:${input}`;
   return input;
 }
+/** Scale finite components before squaring to avoid overflow and underflow. */
+function vectorNorm(vector: readonly number[]): number {
+  let maximum = 0;
+  for (const value of vector) maximum = Math.max(maximum, Math.abs(value));
+  const scale = maximum || 1;
+  let sum = 0;
+  let correction = 0;
+  // Compensate for small terms lost when adding to an already large sum.
+  for (const value of vector) {
+    const square = (value / scale) ** 2 - correction;
+    const next = sum + square;
+    correction = (next - sum) - square;
+    sum = next;
+  }
+  return scale * Math.sqrt(sum);
+}
 /** Require finite, nonzero and dimensionally consistent evidence before cosine ranking. */
 export function validateVectors(value: unknown, count: number): number[][] {
-  if (!Array.isArray(value) || value.length !== count || value.some(row => !Array.isArray(row) || row.length === 0 || row.some(entry => typeof entry !== 'number' || !Number.isFinite(entry)) || !Number.isFinite(Math.hypot(...row)) || Math.hypot(...row) === 0 || row.length !== value[0].length)) throw new Error('Invalid embedding vectors');
+  if (!Array.isArray(value) || value.length !== count || value.some(row => {
+    if (!Array.isArray(row) || row.length === 0 || row.some(entry => typeof entry !== 'number' || !Number.isFinite(entry))) return true;
+    const norm = vectorNorm(row);
+    return !Number.isFinite(norm) || norm === 0 || row.length !== value[0].length;
+  })) throw new Error('Invalid embedding vectors');
   return value as number[][];
 }
 /** Normalize validated finite nonzero evidence once before comparing multiple pairs. */
 export function unitVector(vector: readonly number[]): number[] {
-  const norm = Math.hypot(...vector);
+  const norm = vectorNorm(vector);
   return vector.map(value => value / norm);
 }
 /** Compare unit vectors while preserving the cosine range despite rounding error. */
@@ -150,7 +170,10 @@ async function embedDocuments(provider: EmbeddingProvider, inputs: readonly stri
     if (!(error instanceof EmbeddingInputError)) throw error;
     if (inputs.length === 1) return [undefined];
     const result: (number[] | undefined)[] = [];
-    for (const input of inputs) result.push(...await embedDocuments(provider, [input]));
+    for (const input of inputs) {
+      const [vector] = await embedDocuments(provider, [input]);
+      result.push(vector);
+    }
     return result;
   }
 }
@@ -169,7 +192,10 @@ export async function memoryVectors(memories: readonly Memory[], workspace: stri
   const marker = JSON.stringify(REJECTION_MARKER);
   for (let start = 0; start < paths.length; start += 16) {
     const entries = await Promise.all(paths.slice(start, start + 16).map(async path => ({ vector: await cached(path), rejected: await readCache(`${path}.rejected`) === marker })));
-    vectors.push(...entries.map(entry => entry.vector)); rejected.push(...entries.map(entry => entry.rejected));
+    for (const { vector, rejected: wasRejected } of entries) {
+      vectors.push(vector);
+      rejected.push(wasRejected);
+    }
   }
   const missing = vectors.flatMap((vector, index) => vector === undefined && !rejected[index] ? [index] : []);
   for (let start = 0; start < missing.length; start += 16) {

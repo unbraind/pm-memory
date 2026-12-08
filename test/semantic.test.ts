@@ -203,7 +203,7 @@ test('semantic comparisons normalize each vector once and preserve cosine propos
   const memories = vectors.map((_vector, index) => ({ ...fixtureMemories(fixture)[0], slug: `vector-${index}` }));
   const provider: EmbeddingProvider = { identity: async () => 'norm-regression', embed: async (inputs, purpose) => inputs.map(input => purpose === 'query' ? [1, 0] : vectors[Number(input.split('\n')[0].slice('vector-'.length))]) };
   await memoryVectors(memories, workspace, provider);
-  const norm = t.mock.method(Math, 'hypot');
+  const norm = t.mock.method(Math, 'sqrt');
   const preview = await semanticProposals(memories, { workspace, provider, semantic: 'on' });
   assert.ok(norm.mock.callCount() <= 5 * memories.length, 'cached validation plus one normalization per row must be linear');
   norm.mock.resetCalls();
@@ -246,6 +246,14 @@ test('local adapter validates loopback, installed model identity and vector prot
   state.redirect = false; state.delay = 30; await assert.rejects(new OllamaProvider('test:local', endpoint, 1).identity());
   const configured = process.env.PM_MEMORY_MODEL ?? 'embeddinggemma-2:latest';
   assert.equal(new OllamaProvider().model, configured.lastIndexOf(':') > configured.lastIndexOf('/') ? configured : `${configured}:latest`);
+});
+
+test('wide embedding vectors normalize without an argument limit or squared-value overflow', () => {
+  for (const magnitude of [1e-200, 1e200]) {
+    const vector = Array<number>(150_000).fill(magnitude);
+    assert.equal(validateVectors([vector], 1)[0], vector);
+    assert.ok(Math.abs(cosine(vector, vector) - 1) < 1e-10);
+  }
 });
 
 test('default model assertion accepts isolated environment model names', async () => {

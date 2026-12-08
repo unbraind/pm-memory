@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "d91749d4-fa8f-448a-b2a4-ede9c471bfb2",
+  "item_path": ".agents/pm/issues/pm-memory-github-f33c4a70a040-66.toon",
+  "item_id": "pm-memory-github-f33c4a70a040-66",
+  "requested_preference": "ours",
+  "requested_preference_applied": false,
+  "conflict_resolution": "latest_document_update",
+  "fields_from_theirs": [
+    "description",
+    "github_updated_at"
+  ],
+  "union_fields": [],
+  "merged_field_hashes": {
+    "description": "bf2779389e28b28e62dc0478432e3f6d80a9aac8deb8a7dd1e6e210231dd25d3",
+    "github_updated_at": "1506add74994bd1c30e4cef1c300cf3134b3eaaa36b0d57edd6c5e93489d4b5b"
+  },
+  "decisions": [],
+  "operation": {
+    "kind": "merge",
+    "original_head": "9deabdeba826816d2215a27db912074c7913579f",
+    "original_blob": "f72da9b9d21aaa44f537780c9dc4475548b10bfc"
+  },
+  "state": "reconciled",
+  "created_at": "2026-11-30T14:56:29.576Z",
+  "value_availability": "hash_only",
+  "value_policy": "bounded_non_sensitive_scalars_v1",
+  "reconciled_at": "2026-11-30T20:41:37.559Z"
+}

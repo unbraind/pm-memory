@@ -6,17 +6,18 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#44","github_author:unbraind"
 created_at: "2026-11-04T00:56:57Z"
-updated_at: "2026-11-26T12:42:24.958Z"
+updated_at: "2026-11-29T12:02:01.695Z"
 closed_at: "2026-11-24T20:10:51Z"
 completed_at: "2026-11-24T20:10:51Z"
 author: pm-github
+release: v2026.11.28
 close_reason: "Closed on GitHub as completed on 2026-11-24T20:10:51Z"
 github_close_reason: "Closed on GitHub as completed on 2026-11-24T20:10:51Z"
 github_closed_at: "2026-11-24T20:10:51Z"
 github_created_at: "2026-11-04T00:56:57Z"
 github_link_only: false
 github_number: 44
-github_release: ""
+github_release: v2026.11.28
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-11-26T09:58:51Z"

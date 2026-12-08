@@ -1,0 +1,14 @@
+id: pm-memory-00st
+title: Track upstream SDK numeric descendant classification
+description: "The published SDK omits nested numeric values under password members in JSON and single-quoted text. The memory package enforces its own policy. Upstream follow-up: https://github.com/unbraind/pm-cli/issues/1802."
+type: Task
+status: open
+priority: 2
+tags[3]: "gh:unbraind/pm-cli#1802",sdk-gap,"upstream:pm-cli#1802"
+created_at: "2026-11-29T20:05:48.312Z"
+updated_at: "2026-11-29T21:36:23.274Z"
+author: codex-agent
+estimated_minutes: 15
+acceptance_criteria: "Record the upstream disposition and the published SDK version tested with nested numeric, short-number and reference controls."
+github_url: "https://github.com/unbraind/pm-cli/issues/1802"
+body: ""

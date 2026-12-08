@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Refusal audit accepts a throw that a try/catch inside the .catch callback swallows ([pm-memory-github-f33c4a70a040-138](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-138.toon))
+
+### Dependencies
+
+- Bump the dependencies group with 2 updates ([#146](https://github.com/unbraind/pm-memory/pull/146))
+- Bump actions/setup-node from 7.1.0 to 7.2.0 ([#145](https://github.com/unbraind/pm-memory/pull/145))
+- Bump unbraind/pm-ops/.github/workflows/daily-release.yml ([#144](https://github.com/unbraind/pm-memory/pull/144))
+
+## 2026.12.5 - 2026-12-05
+
+### Fixed
+
+- Refusal audit precision: nested-function returns and thrown const selections in .catch callbacks ([pm-memory-github-f33c4a70a040-133](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-133.toon))
+- Define a resource budget for portable import inventories ([pm-memory-import-inventory-budget](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-import-inventory-budget.toon))
+- Refusal audit accepts a returned error in .catch callbacks as a typed rethrow ([pm-memory-refusal-audit-130](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-refusal-audit-130.toon))
+- Bounded reader follow-ups ([pm-memory-bounded-reader-128](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-bounded-reader-128.toon))
+- Avoid argument-list limits in recovery and file enumeration ([pm-memory-github-f33c4a70a040-117](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-117.toon))
+- Import reads a source by path after validating it, so a concurrent replacement can escape the directory or the size bound ([pm-memory-github-f33c4a70a040-65](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-65.toon))
+- Refuse credentials under quoted keys and nested JSON values through the SDK scanner instead of a local parser ([pm-memory-github-f33c4a70a040-58](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-58.toon))
+
+### Closed
+
+- Closed: Bind export comparisons and evidence reads to the filesystem entries they validate ([pm-memory-github-f33c4a70a040-115](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-115.toon))
+
+### Dependencies
+
+- Bump pm-changelog ([#126](https://github.com/unbraind/pm-memory/pull/126))
+
+## 2026.12.4 - 2026-12-04
+
+### Fixed
+
+- Unify the non-JSON assignment fallback grammar for the privacy scanner (numeric descendants, reference suffix adjacency, split literals) ([pm-memory-github-f33c4a70a040-66](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-66.toon))
+
+### Dependencies
+
+- Bump the dependencies group across 1 directory with 2 updates ([#118](https://github.com/unbraind/pm-memory/pull/118))
+- Bump cross-spawn from 7.0.6 to 7.1.2 ([#120](https://github.com/unbraind/pm-memory/pull/120))
+- Bump the pm-toolchain group with 2 updates ([#119](https://github.com/unbraind/pm-memory/pull/119))
+- Bump unbraind/pm-ops/.github/workflows/daily-release.yml from 2026.11.22 to 2026.11.24 ([#112](https://github.com/unbraind/pm-memory/pull/112))
+
 ## 2026.11.28 - 2026-11-28
 
 ### Fixed

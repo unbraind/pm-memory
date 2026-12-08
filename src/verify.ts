@@ -1,10 +1,11 @@
-import { constants } from 'node:fs';
 import { execFile } from 'node:child_process';
-import { realpath, stat, lstat, readdir, open } from 'node:fs/promises';
+import { realpath } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep, join, basename, extname, posix } from 'node:path';
 import { homedir } from 'node:os';
 import { GLOBAL_FLAG_CONTRACTS, PM_CORE_COMMAND_NAMES, resolveSubcommandFlagContractsForCommand, certifyCompleteListResult } from '@unbrained/pm-cli/sdk';
 import { MemoryError, slug } from './core.ts';
+import { assertEntries, assertEntry, observeEntry, readBoundFile, readDirectory } from './filesystem-entry.ts';
+import type { FilesystemEntry } from './filesystem-entry.ts';
 import { active } from './memory.ts';
 import { metadata, Store } from './store.ts';
 import { observeTargets, commitNativeFields } from './native-revision.ts';
@@ -83,35 +84,88 @@ interface Evidence {
   suffixes: Map<string, string>;
   /** Root-relative source names, with ignored trees pruned at every depth. */
   files: string[][];
-  /** Directory and symlink names supplement regular file evidence. */
-  directories: string[][];
+  /** Root-relative observations from the enumeration that selected the evidence. */
+  entries: Map<string, FilesystemEntry>[];
+  /** Directories that can contribute new source evidence outside mutable tracker storage. */
+  sourceDirectories: FilesystemEntry[];
+  /** Files read by this run's text search, including evidence for absence. */
+  searched: FilesystemEntry[];
   /** Batched textual presence; undefined means a bounded search could not finish. */
   matches?: Map<string, boolean | undefined>;
 }
-/** Walk the source tree once without following symlinks or consulting external tools. */
-async function inventory(root: string, limit: number): Promise<{ files: string[]; directories: string[] }> {
-  const pending = ['']; const files: string[] = []; const directories: string[] = [];
+/** Record both the requested observation and its confined, inventoried target. */
+interface ExplicitPathEvidence {
+  requested: string;
+  resolved: string;
+  observed: FilesystemEntry;
+  target: FilesystemEntry;
+}
+/** Report unavailable or changed explicit path evidence without exposing paths. */
+function fileEvidenceRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('verify', 'File evidence changed or could not be read', 'Check workspace permissions before verification', { cause });
+}
+/** Recheck identity only, not bytes or directory membership, for existence evidence. */
+async function assertPathEvidence({ requested, resolved, observed, target }: ExplicitPathEvidence): Promise<void> {
+  await assertEntry(observed, fileEvidenceRefusal);
+  if (target !== observed) {
+    await assertEntry(target, fileEvidenceRefusal);
+    const current = await realpath(requested).catch((cause: unknown) => {
+      if (cause instanceof MemoryError) throw cause;
+      throw fileEvidenceRefusal(cause);
+    });
+    if (current !== resolved) throw fileEvidenceRefusal();
+  }
+}
+/** Check each distinct path supporting the batch or one planned verdict. */
+async function assertPathIdentities(paths: Iterable<ExplicitPathEvidence>): Promise<void> {
+  for (const proof of paths) await assertPathEvidence(proof);
+}
+/** Report unavailable or changed directory evidence without exposing paths. */
+function directoryRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('verify', 'Directory evidence changed or could not be read', 'Check source permissions and symlink loops before verification', { cause });
+}
+
+/** Report unavailable or changed source bytes without exposing paths. */
+function sourceRefusal(cause?: unknown): MemoryError {
+  return new MemoryError('verify', 'Source evidence changed or could not be read', 'Check source permissions and symlink loops before verification', { cause });
+}
+
+/** Walk the source tree once, retaining the identities selected by enumeration. */
+async function inventory(root: string, limit: number) {
+  const anchor = await observeEntry(root).catch((cause: unknown) => {
+    if (cause instanceof MemoryError) throw cause;
+    throw new MemoryError('verify', 'Verification root could not be read', 'Supply an existing source --root and check permissions or symlink loops', { cause });
+  });
+  if (!anchor.stats.isDirectory()) throw new MemoryError('verify', 'Verification root is not a regular directory', 'Supply a real directory as --root');
+  const pending = ['.'];
+  const files: string[] = [];
+  const directories: string[] = [];
+  const special: string[] = [];
+  const entries = new Map([['.', anchor]]);
   try {
     while (pending.length > 0) {
       const directory = pending.pop()!;
-      if (!(await lstat(join(root, directory))).isDirectory()) {
-        if (directory === '') throw new MemoryError('verify', 'Verification root is not a regular directory', 'Supply a real directory as --root');
-        continue;
+      const parent = entries.get(directory)!;
+      for (const child of await readDirectory(parent, directoryRefusal)) {
+        if (EXCLUDED.has(child.name)) continue;
+        const path = directory === '.' ? child.name : `${directory}/${child.name}`;
+        const entry = await observeEntry(join(root, path), parent);
+        if (child.isDirectory() !== entry.stats.isDirectory() || child.isFile() !== entry.stats.isFile() || child.isSymbolicLink() !== entry.stats.isSymbolicLink()) throw directoryRefusal();
+        if (entry.stats.isFile()) files.push(path);
+        else if (entry.stats.isDirectory() || entry.stats.isSymbolicLink()) directories.push(path);
+        else special.push(path);
+        entries.set(path, entry);
+        if (entry.stats.isDirectory()) pending.push(path);
+        if (entries.size - 1 > limit) throw new MemoryError('verify', 'Directory evidence exceeds the bounded search limit', 'Supply narrower --root trees');
       }
-      for (const entry of await readdir(join(root, directory), { withFileTypes: true })) {
-        if (EXCLUDED.has(entry.name)) continue;
-        const path = directory === '' ? entry.name : `${directory}/${entry.name}`;
-        if (entry.isDirectory() || entry.isSymbolicLink()) directories.push(path);
-        else if (entry.isFile()) files.push(path);
-        if (entry.isDirectory()) pending.push(path);
-        if (files.length + directories.length > limit) throw new MemoryError('verify', 'Directory evidence exceeds the bounded search limit', 'Supply narrower --root trees');
-      }
+      await assertEntry(parent, directoryRefusal, true);
     }
+    await assertEntries([...entries.values()].filter(entry => entry.stats.isDirectory()), directoryRefusal);
   } catch (error) {
     if (error instanceof MemoryError) throw error;
-    throw new MemoryError('verify', 'Directory evidence could not be read', 'Check source permissions and symlink loops before verification', { cause: error });
+    throw directoryRefusal(error);
   }
-  return { files, directories };
+  return { files, directories, special, entries };
 }
 /** Enumerate directory and symlink names with a hard entry limit and no symlink traversal. */
 export async function directoryEvidence(root: string, limit = 100000): Promise<string[]> {
@@ -132,46 +186,70 @@ export function suffixIndex(roots: string[], inventories: string[][], limit = 10
   return result;
 }
 /** Enumerate source trees without following symlinks; tracker storage cannot verify its own text. */
-async function evidence(input: string | readonly string[], workspace?: string): Promise<Evidence> {
+export async function evidence(input: string | readonly string[], workspace?: string): Promise<Evidence> {
   const requested = [...new Set((typeof input === 'string' ? [input] : input).map(root => resolve(root)))];
   const roots = requested.filter(root => !requested.some(parent => parent !== root && root.startsWith(parent + sep)));
   if (roots.length === 0) throw new MemoryError('verify', 'No verification roots supplied', 'Supply at least one --root');
   const trackers = workspace === undefined ? [] : [resolve(workspace), await realpath(workspace)];
-  const files: string[][] = []; const directories: string[][] = []; const sourceFiles: string[][] = [];
+  const paths: string[][] = [];
+  const sourceFiles: string[][] = [];
+  const entries: Evidence['entries'] = [];
+  const sourceDirectories: FilesystemEntry[] = [];
   for (const root of roots) {
-    try {
-      if (!(await stat(root)).isDirectory()) throw new MemoryError('verify', 'Verification root is not a directory', 'Supply an existing source --root');
-    } catch (error) {
-      if (error instanceof MemoryError) throw error;
-      throw new MemoryError('verify', 'Verification root could not be read', 'Supply an existing source --root and check permissions or symlink loops', { cause: error });
-    }
     const listed = await inventory(root, 100000);
-    files.push(listed.files); directories.push(listed.directories);
-    const actualRoot = await realpath(root);
-    sourceFiles.push(listed.files.filter(path => !trackers.some(tracker => [resolve(root, path), resolve(actualRoot, path)].some(file => file.startsWith(tracker + sep)))));
+    paths.push([...listed.files, ...listed.directories, ...listed.special]);
+    entries.push(listed.entries);
+    const actualRoot = await realpath(root).catch((cause: unknown) => { if (cause instanceof MemoryError) throw cause; throw directoryRefusal(cause); });
+    const outsideTracker = (path: string) => !trackers.some(tracker => {
+      const file = resolve(root, path); const actual = resolve(actualRoot, path);
+      return file === tracker || file.startsWith(tracker + sep) || actual === tracker || actual.startsWith(tracker + sep);
+    });
+    sourceFiles.push(listed.files.filter(outsideTracker));
+    for (const [path, entry] of listed.entries) if (entry.stats.isDirectory() && outsideTracker(path)) sourceDirectories.push(entry);
   }
-  const suffixes = suffixIndex(roots, files.map((paths, index) => [...paths, ...directories[index]]));
-  return { roots, files: sourceFiles.map(paths => paths.filter(path => !path.split('/').includes('.agents') && !/\.(?:md|mdx|mdc)$/i.test(path))), directories, suffixes };
+  await assertEntries(sourceDirectories, directoryRefusal);
+  const suffixes = suffixIndex(roots, paths);
+  return { roots, files: sourceFiles.map(paths => paths.filter(path => !path.split('/').includes('.agents') && !/\.(?:md|mdx|mdc)$/i.test(path))), suffixes, entries, sourceDirectories, searched: [] };
 }
 /** Resolve portable paths by full suffix, retaining basename-only matches as ambiguity. */
-async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
+async function fileClaim(input: Claim, source: Evidence, paths: ExplicitPathEvidence[]): Promise<ClaimResult> {
   const value = portablePath(input.value);
   const claim: Claim = { ...input, value };
   if (input.uncertainty !== undefined || temporary(input.value)) return { ...claim, verdict: 'unknown', reason: 'Temporary, historical or hypothetical path mention' };
   if (isAbsolute(value) || value.split('/').some(part => part === '..' || EXCLUDED.has(part))) return { ...claim, verdict: 'unknown', reason: 'Absolute, excluded or escaping path lacks portable context' };
   const portable = posix.normalize(value).replace(/^\.\//, '').replace(/\/$/, '');
   const indexed = source.suffixes.get(portable);
-  for (const root of source.roots) {
+  let outsideInventory = false;
+  for (const [index, root] of source.roots.entries()) {
+    const entries = source.entries[index];
+    const anchor = entries.get('.')!;
+    const name = entries.has(portable) ? portable : indexed;
+    const expected = entries.get(name ?? portable);
+    const observed = expected ?? anchor;
     try {
-      const actualRoot = await realpath(root); const path = await realpath(resolve(actualRoot, indexed ?? value));
+      await assertEntry(observed, fileEvidenceRefusal);
+      const actualRoot = await realpath(root);
+      const requested = resolve(root, name ?? value);
+      const path = await realpath(requested);
       const rel = relative(actualRoot, path);
       if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return { ...claim, verdict: 'unknown', reason: 'Symlink escapes the declared root' };
-      await stat(path); return { ...claim, verdict: 'verified' };
+      await assertEntry(observed, fileEvidenceRefusal);
+      const target = entries.get(rel.split(sep).join('/') || '.');
+      if (target === undefined) {
+        outsideInventory = true;
+        continue;
+      }
+      const proof = { requested, resolved: path, observed, target };
+      await assertPathEvidence(proof);
+      paths.push(proof);
+      return { ...claim, verdict: 'verified' };
     } catch (error) {
       if (error instanceof MemoryError) throw error;
-      if (!['ENOENT', 'ENOTDIR'].includes(String((error as NodeJS.ErrnoException).code))) throw new MemoryError('verify', 'File evidence could not be read', 'Check workspace permissions before verification', { cause: error });
+      await assertEntry(observed, fileEvidenceRefusal);
+      if (!['ENOENT', 'ENOTDIR'].includes(String((error as NodeJS.ErrnoException).code))) throw fileEvidenceRefusal(error);
     }
   }
+  if (outsideInventory) return { ...claim, verdict: 'unknown', reason: 'Path was not in the source inventory' };
   if (indexed !== undefined) return { ...claim, verdict: 'unknown', reason: 'Indexed path changed during verification' };
   const name = basename(portable);
   if (extname(name) !== '' && source.suffixes.has(name)) return { ...claim, verdict: 'unknown', reason: `basename found elsewhere: ${source.suffixes.get(name)!}` };
@@ -179,35 +257,27 @@ async function fileClaim(input: Claim, source: Evidence): Promise<ClaimResult> {
   if (home && !source.roots.some(root => { const anchor = portablePath(root); return anchor === '' || portable === anchor || portable.startsWith(anchor + '/'); })) return { ...claim, verdict: 'unknown', reason: 'Home path is outside the declared roots' };
   return { ...claim, verdict: 'stale', reason: `Path ${value} not found under the given roots (add --root if it lives elsewhere)` };
 }
-/** Stream each indexed source once, with bounded bytes and overlap for cross-chunk literals. */
+/** Search bounded bytes from each validated source, retaining presence from complete chunks. */
 export async function searchClaims(claims: Claim[], source: Evidence, maxBytes = 64 * 1024 * 1024, maxFileBytes = 8 * 1024 * 1024): Promise<void> {
   const needles = [...new Set(claims.filter(claim => claim.type === 'symbol' || claim.type === 'flag').map(claim => claim.type === 'symbol' ? claim.value.slice(0, -2) : claim.value))];
   source.matches = new Map(needles.map(needle => [needle, false]));
+  source.searched.length = 0;
   if (needles.length === 0) return;
   const patterns = needles.map(needle => Buffer.from(needle));
-  const overlap = Math.max(...patterns.map(pattern => pattern.length)) - 1;
-  let bytes = 0; let complete = true;
-  outer: for (let index = 0; index < source.roots.length; index++) for (const file of source.files[index]) {
-    let fileBytes = 0; let tail = Buffer.alloc(0);
-    try {
-      const root = await realpath(source.roots[index]);
-      const path = await realpath(join(root, file));
-      const rel = relative(root, path);
-      if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new MemoryError('verify', 'Source escapes the declared root', 'Keep source evidence inside its declared root');
-      const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-      try {
-        for await (const value of handle.createReadStream({ highWaterMark: 65536, autoClose: false })) {
-          const chunk = value as Buffer; bytes += chunk.length; fileBytes += chunk.length;
-          if (bytes > maxBytes || fileBytes > maxFileBytes) { complete = false; break outer; }
-          const window = Buffer.concat([tail, chunk]);
-          for (const [position, pattern] of patterns.entries()) if (window.includes(pattern)) source.matches.set(needles[position], true);
-          tail = overlap === 0 ? Buffer.alloc(0) : window.subarray(-overlap);
-        }
-      } finally { await handle.close(); }
-    } catch (error) {
-      if (error instanceof MemoryError) throw error;
-      throw new MemoryError('verify', 'Source evidence could not be read', 'Check source permissions and symlink loops before verification', { cause: error });
-    }
+  let bytes = 0;
+  let complete = true;
+  outer: for (const [index, files] of source.files.entries()) for (const file of files) {
+    const limit = Math.min(maxBytes - bytes, maxFileBytes);
+    const entry = source.entries[index].get(file)!;
+    const content = await readBoundFile(entry, limit, size => {
+      if (size <= limit) return size;
+      complete = false;
+      return Math.floor(limit / 65536) * 65536;
+    }, sourceRefusal);
+    source.searched.push(entry);
+    bytes += content.length;
+    for (const [position, pattern] of patterns.entries()) if (content.includes(pattern)) source.matches.set(needles[position], true);
+    if (!complete) break outer;
   }
   if (!complete) for (const needle of needles) if (source.matches.get(needle) !== true) source.matches.set(needle, undefined);
 }
@@ -229,14 +299,14 @@ function commandEvidence(command: string, args: string[], env = process.env): Pr
   });
 }
 /** Check one claim with optional shared local evidence and explicitly enabled network evidence. */
-export async function checkClaim(claim: Claim, root: string | readonly string[], network: boolean, source?: Evidence): Promise<ClaimResult> {
-  if (claim.type === 'file') return fileClaim(claim, source ?? await evidence(root));
+export async function checkClaim(claim: Claim, root: string | readonly string[], network: boolean, source?: Evidence, paths: ExplicitPathEvidence[] = []): Promise<ClaimResult> {
+  if (claim.type === 'file') return fileClaim(claim, source ?? await evidence(root), paths);
   if (claim.type === 'symbol' || claim.type === 'flag') {
     const local = source ?? await evidence(root);
     if (local.matches === undefined) await searchClaims([claim], local);
     const indexed = claim.context === undefined ? undefined : local.suffixes.get(posix.normalize(portablePath(claim.context)).replace(/^\.\//, '').replace(/\/$/, ''));
     const searched = indexed !== undefined && local.files.some(files => files.includes(indexed));
-    const contextual = claim.context === undefined || searched && (await fileClaim({ type: 'file', value: claim.context }, local)).verdict === 'verified';
+    const contextual = claim.context === undefined || searched && (await fileClaim({ type: 'file', value: claim.context }, local, paths)).verdict === 'verified';
     return grepClaim(contextual ? claim : { ...claim, context: undefined }, local);
   }
   let verdict: Verdict = 'unknown';
@@ -266,26 +336,42 @@ export async function verify(options: MemoryOptions & { root?: string | readonly
   });
   if (options.slug !== undefined && memories.length === 0) throw new MemoryError('missing', 'Memory slug does not exist', 'Use memory index to select an active slug');
   await searchClaims(memories.flatMap(item => extractClaims([item.title, item.body, item.why, item.how].join('\n'))), source);
-  const checked = new Map<string, ClaimResult>();
-  const planned: { item: Memory; claims: ClaimResult[]; verdict: Verdict }[] = [];
+  const checked = new Map<string, { result: ClaimResult; paths: ExplicitPathEvidence[] }>();
+  const batchPaths = new Map<string, ExplicitPathEvidence>();
+  const planned: { item: Memory; claims: ClaimResult[]; paths: Map<string, ExplicitPathEvidence>; verdict: Verdict }[] = [];
   for (const item of memories) {
     const claims: ClaimResult[] = [];
+    const paths = new Map<string, ExplicitPathEvidence>();
     for (const claim of extractClaims([item.title, item.body, item.why, item.how].join('\n'))) {
       const key = JSON.stringify(claim);
-      if (!checked.has(key)) checked.set(key, await checkClaim(claim, roots, options.network === true, source));
-      claims.push(checked.get(key)!);
+      let check = checked.get(key);
+      if (check === undefined) {
+        const claimPaths: ExplicitPathEvidence[] = [];
+        check = { result: await checkClaim(claim, roots, options.network === true, source, claimPaths), paths: claimPaths };
+        checked.set(key, check);
+      }
+      claims.push(check.result);
+      for (const proof of check.paths) {
+        paths.set(proof.requested, proof);
+        batchPaths.set(proof.requested, proof);
+      }
     }
     const verdict: Verdict = claims.some(claim => claim.verdict === 'stale') ? 'stale' : claims.length > 0 && claims.every(claim => claim.verdict === 'verified') ? 'verified' : 'unknown';
-    planned.push({ item, claims, verdict });
+    planned.push({ item, claims, verdict, paths });
   }
   return store.write(async () => {
     const current = new Map(active(await store.read()).map(item => [item.id, item]));
+    await assertEntries(source.sourceDirectories, directoryRefusal);
+    await assertEntries(source.searched, sourceRefusal);
+    await assertPathIdentities(batchPaths.values());
+    if (planned.length > 0 && store.hostClient === undefined) await store.register();
     const results: { slug: string; verdict: Verdict; claims: ClaimResult[] }[] = [];
     const skipped: string[] = [];
-    if (planned.length > 0 && store.hostClient === undefined) await store.register();
-    for (const { item, claims, verdict } of planned) {
+    for (const { item, claims, verdict, paths } of planned) {
       const now = current.get(item.id);
-      if (now === undefined || !await commitNativeFields(store, item.id, observed.get(item.id)!.proof, metadata({ verdict, reason: claims.filter(claim => claim.verdict === 'stale').map(claim => claim.reason!).join('; '), verified_at: new Date().toISOString() }))) { skipped.push(item.slug); continue; }
+      const fields = metadata({ verdict, reason: claims.filter(claim => claim.verdict === 'stale').map(claim => claim.reason!).join('; '), verified_at: new Date().toISOString() });
+      const recheckEvidence = () => assertPathIdentities(paths.values());
+      if (now === undefined || !await commitNativeFields(store, item.id, observed.get(item.id)!.proof, fields, undefined, undefined, undefined, recheckEvidence)) { skipped.push(item.slug); continue; }
       results.push({ slug: item.slug, verdict, claims });
     }
     return { checked: results.length, stale: results.filter(result => result.verdict === 'stale').length, skipped, results };
