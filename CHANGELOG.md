@@ -8,6 +8,7 @@
 
 ### Dependencies
 
+- Bump the codeql-action group across 1 directory with 2 updates ([#110](https://github.com/unbraind/pm-memory/pull/110))
 - Bump the dependencies group with 2 updates ([#146](https://github.com/unbraind/pm-memory/pull/146))
 - Bump actions/setup-node from 7.1.0 to 7.2.0 ([#145](https://github.com/unbraind/pm-memory/pull/145))
 - Bump unbraind/pm-ops/.github/workflows/daily-release.yml ([#144](https://github.com/unbraind/pm-memory/pull/144))
@@ -21,7 +22,6 @@
 - Refusal audit accepts a returned error in .catch callbacks as a typed rethrow ([pm-memory-refusal-audit-130](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-refusal-audit-130.toon))
 - Bounded reader follow-ups ([pm-memory-bounded-reader-128](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-bounded-reader-128.toon))
 - Avoid argument-list limits in recovery and file enumeration ([pm-memory-github-f33c4a70a040-117](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-117.toon))
-- Import reads a source by path after validating it, so a concurrent replacement can escape the directory or the size bound ([pm-memory-github-f33c4a70a040-65](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-65.toon))
 - Refuse credentials under quoted keys and nested JSON values through the SDK scanner instead of a local parser ([pm-memory-github-f33c4a70a040-58](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-58.toon))
 
 ### Closed
