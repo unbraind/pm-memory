@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Release check exceeds the per-file deadline in the full-depth portable model test ([pm-memory-release-model-deadline](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-release-model-deadline.toon))
 - Follow-up to \#51: tag spread limit, refusal-message secret check and three test-precision findings ([pm-memory-github-f33c4a70a040-62](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-62.toon))
 - README calls published pm-memory an unreleased package ([pm-memory-github-f33c4a70a040-71](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-71.toon))
 - Unmet spec criteria: full-history privacy audit receipt ([pm-memory-github-f33c4a70a040-100](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-100.toon))
