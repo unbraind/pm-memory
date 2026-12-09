@@ -139,8 +139,10 @@ export async function poolLanes(width: number, count: number, run: (index: numbe
 }
 
 /** Run independent model-worker batches through one bounded pool; an injectable runner allows deterministic scheduling tests. */
-export async function runModelWorkerPool(t: TestContext, worker: URL, configurations: readonly Record<string, string>[], receipts: readonly string[], suite?: string, run: typeof runModelWorker = runModelWorker): Promise<void> {
+export async function runModelWorkerPool(t: TestContext, worker: URL, configurations: readonly Record<string, string>[], receipts: readonly string[], seedScope?: string | { suite: string; start: number; count: number }, run: typeof runModelWorker = runModelWorker): Promise<void> {
   if (configurations.length !== receipts.length) throw new Error('Every pooled worker batch requires exactly one receipt');
+  const range = typeof seedScope === 'string' ? undefined : seedScope;
+  const suite = typeof seedScope === 'string' ? seedScope : seedScope?.suite;
   const shared: Record<string, string> = {};
   if (suite !== undefined) {
     const plain = await tracker(t); const registered = await clonedTracker(t, plain);
@@ -154,7 +156,7 @@ export async function runModelWorkerPool(t: TestContext, worker: URL, configurat
   const failures = await poolLanes(modelWorkerPool(4), configurations.length, async index => { executed.push(...await run(t, worker, { ...shared, ...configurations[index] }, receipts[index], suite)); });
   if (failures.length > 0) throw new Error(`${failures.length} pooled worker batch(es) failed; first failure follows`, { cause: failures[0] });
   if (suite !== undefined) {
-    assertSeedCoverage(suite, executed);
+    assertSeedCoverage(suite, executed, range?.start, range?.count);
     t.diagnostic(`PROPERTY_SEEDS=${JSON.stringify({ suite, executed: executed.sort((a, b) => a.sequence - b.sequence) })}`);
   }
 }

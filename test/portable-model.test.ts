@@ -1,26 +1,18 @@
-import { testDepth } from './support/depth.ts';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { runModelWorkerPool } from './helpers.ts';
+import { BATCH_SIZE, FULL_SEQUENCES, MODEL_SHARD_FILE, SEQUENCES, SHARD_COUNT, modelReceipt, modelShard } from './portable-model-shards.ts';
 
-const MASTER_SEED = 0x1363cafe;
-const SEQUENCES = testDepth(500);
-const BATCH_SIZE = 5;
-
-// Fresh real Node processes bound Node 22 coverage bookkeeping, now running their
-// independent batches concurrently through one bounded pool. Workers inherit
-// NODE_V8_COVERAGE, so c8 still measures every production path in every batch.
-test('model: depth-selected seeded stateful sequences preserve old replays, SDK-normalized provenance and relationships', async t => {
-  const configurations: Record<string, string>[] = []; const receipts: string[] = []; let checks = 0;
-  for (let start = 0; start < SEQUENCES; start += BATCH_SIZE) {
-    const freshIndex = start / BATCH_SIZE;
-    const batchChecks = BATCH_SIZE * 45 + 4 + (freshIndex % 31 >= 9 && freshIndex % 2 === 0 ? 1 : 0);
-    checks += batchChecks;
-    configurations.push({ PM_MEMORY_MODEL_START: String(start), PM_MEMORY_MODEL_COUNT: String(BATCH_SIZE) });
-    receipts.push(`MODEL_BATCH start=${start} count=${BATCH_SIZE} SDK-read steps=${batchChecks} MASTER_SEED=0x${MASTER_SEED.toString(16)}`);
-  }
-  await runModelWorkerPool(t, new URL('./portable-model.worker.ts', import.meta.url), configurations, receipts, 'MODEL');
-  assert.equal(configurations.length * BATCH_SIZE, SEQUENCES);
-  assert.equal(checks, SEQUENCES === 500 ? 22933 : 2290);
-  t.diagnostic(`MODEL sequences=${SEQUENCES} SDK-read steps=${checks} MASTER_SEED=0x${MASTER_SEED.toString(16)} batches=${configurations.length} wall=concurrent`);
-});
+for (const [sequences, expectedChecks] of [[FULL_SEQUENCES, 22933], [50, 2290]] as const) {
+  test(`model shard files cover each of the ${sequences} sequences exactly once`, t => {
+    const files = readdirSync(new URL('.', import.meta.url)).filter(file => MODEL_SHARD_FILE.test(file)).sort();
+    assert.equal(files.length, SHARD_COUNT, 'Every model shard file must be present');
+    const batches = files.flatMap(file => modelShard(file, sequences));
+    assert.equal(batches.length, sequences / BATCH_SIZE);
+    const sequenceIndices = batches.flatMap(({ start, count }) => Array.from({ length: count }, (_, offset) => start + offset));
+    assert.deepEqual(sequenceIndices, Array.from({ length: sequences }, (_, sequence) => sequence));
+    const checks = batches.reduce((total, batch) => total + batch.checks, 0);
+    assert.equal(checks, expectedChecks);
+    if (sequences === SEQUENCES) t.diagnostic(modelReceipt(sequences, checks, batches.length));
+  });
+}
