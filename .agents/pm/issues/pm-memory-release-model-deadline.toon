@@ -2,12 +2,17 @@ id: pm-memory-release-model-deadline
 title: Release check exceeds the per-file deadline in the full-depth portable model test
 description: Daily Release runs 48291797628 and 48311583731 both killed the full-depth portable model test at the 30-minute file watchdog. The earlier run also killed the forward suite. Partition the same corpus into bounded files without changing the watchdog or coverage gate.
 type: Issue
-status: open
+status: closed
 priority: 1
 tags[2]: ci,tests
 created_at: "2026-12-09T16:34:11.908Z"
-updated_at: "2026-12-09T20:33:23.470Z"
+updated_at: "2026-12-09T21:24:40.895Z"
+closed_at: "2026-12-09T21:24:40.879Z"
+completed_at: "2026-12-09T21:24:40.879Z"
 author: codex-agent
+resolution: Implemented and merged in #154 (e302376).
+expected_result: The change described by this item is on main.
+actual_result: "Merged in #154 as e302376; checks successful at head e60d5bb: CodeQL, codeql, test (22), test (26)."
 comments[15]{created_at,author,text}:
   "2026-12-09T16:34:17.628Z",codex-agent,"Verified both failures in release / prepare on the same origin/main revision and confirmed v2026.12.05 is still the latest release. The model driver, worker, shared worker pool, forward driver and deadline guard are byte-identical between that tag and main. PR CI selects quick depth; the Dec 9 CI Deep run is queued. The preload starts its wall timer before test registration, so time spent claiming shared workerSlot locks counts. Each model shard will keep ten five-sequence batches, so even two files sharing sibling slots only put 100 sequences in flight across their whole lifetimes. Split forward by its existing scenario groups because its watchdog already expired in the coverage path."
   "2026-12-09T16:37:46.094Z",codex-agent,"The full and quick model partition verifies the actual filenames and every expanded batch index in global order. Revert proof: selecting the previous range by using max(0, shard index minus one) made both depth assertions fail with duplicate initial indices. Temporarily removing shard 09 made both fail at file counting. Restored source passed 2/2 and emitted the original 22933-step full receipt. With the planning file and fixed forward tests, the initial focused run passed 15/15. Typecheck, lint, docstring and the 0% duplication gate passed."
@@ -70,4 +75,5 @@ tests[7]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   PM_TEST_DEPTH=full node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/portable-model-05.test.ts test/portable-forward-crash-linked.test.ts,project,codex-agent,"2026-12-09T18:49:49.832Z",local_mutation,fix/release-model-deadline
 docs[1]{path,scope}:
   CHANGELOG.md,project
+close_reason: "Delivered by #154 \"Split the full-depth model tests so the release check stays within its per-file deadline\" (merged as e302376). Checks successful at the PR head e60d5bb: CodeQL, codeql, test (22), test (26)."
 body: ""
