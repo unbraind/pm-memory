@@ -9,6 +9,11 @@
 - Unmet spec criteria: full-history privacy audit receipt ([pm-memory-github-f33c4a70a040-100](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-100.toon))
 - Refusal audit accepts a throw that a try/catch inside the .catch callback swallows ([pm-memory-github-f33c4a70a040-138](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-138.toon))
 
+### Closed
+
+- Closed: Shared delivery PR \#15 is duplicated as importer identity and blocks gated sync ([pm-memory-github-f33c4a70a040-59](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-59.toon))
+- Closed: Daily gated issue sync is failing ([pm-memory-github-f33c4a70a040-150](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-150.toon))
+
 ### Dependencies
 
 - Bump the codeql-action group across 1 directory with 2 updates ([#110](https://github.com/unbraind/pm-memory/pull/110))
