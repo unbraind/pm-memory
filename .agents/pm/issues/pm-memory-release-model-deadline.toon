@@ -1,0 +1,73 @@
+id: pm-memory-release-model-deadline
+title: Release check exceeds the per-file deadline in the full-depth portable model test
+description: Daily Release runs 48291797628 and 48311583731 both killed the full-depth portable model test at the 30-minute file watchdog. The earlier run also killed the forward suite. Partition the same corpus into bounded files without changing the watchdog or coverage gate.
+type: Issue
+status: open
+priority: 1
+tags[2]: ci,tests
+created_at: "2026-12-09T16:34:11.908Z"
+updated_at: "2026-12-09T20:33:23.470Z"
+author: codex-agent
+comments[15]{created_at,author,text}:
+  "2026-12-09T16:34:17.628Z",codex-agent,"Verified both failures in release / prepare on the same origin/main revision and confirmed v2026.12.05 is still the latest release. The model driver, worker, shared worker pool, forward driver and deadline guard are byte-identical between that tag and main. PR CI selects quick depth; the Dec 9 CI Deep run is queued. The preload starts its wall timer before test registration, so time spent claiming shared workerSlot locks counts. Each model shard will keep ten five-sequence batches, so even two files sharing sibling slots only put 100 sequences in flight across their whole lifetimes. Split forward by its existing scenario groups because its watchdog already expired in the coverage path."
+  "2026-12-09T16:37:46.094Z",codex-agent,"The full and quick model partition verifies the actual filenames and every expanded batch index in global order. Revert proof: selecting the previous range by using max(0, shard index minus one) made both depth assertions fail with duplicate initial indices. Temporarily removing shard 09 made both fail at file counting. Restored source passed 2/2 and emitted the original 22933-step full receipt. With the planning file and fixed forward tests, the initial focused run passed 15/15. Typecheck, lint, docstring and the 0% duplication gate passed."
+  "2026-12-09T16:39:56.153Z",codex-agent,The v2026.12.05 release prepare log reports model durations of 1639.881 s and 1603.911 s (under the 1800 s watchdog by only 160–196 s). The two Dec 9 retries at the same main head failed at exactly 1800 s. The supplied same-host unsharded quick timings were 271 s on the tag and 263 s on main; the unsharded full run exceeded 40 minutes. A pinned-pm linked run of the partition test passed both assertions. CI Deep has four jobs queued on self-hosted pm-local runners.
+  "2026-12-09T16:50:27.935Z",codex-agent,"The shared host pilot for 50 sequences per file spent over 10 minutes with a forward sibling, so the final layout uses twenty 25-sequence files and keeps the original five-sequence batches. Quick uses one batch in each of the first ten files. The helper now certifies the real completed-seed ledger against the exact shard range, while unsharded callers still require the complete depth-selected range. All original forward scenario bodies, seeds, fixture setup, schedule selection, and receipt lines are unchanged after removing only the group routing arguments."
+  "2026-12-09T16:57:31.709Z",codex-agent,"On the final 20-file layout, a disposable source copy failed both depth tests when shard starts duplicated their predecessor, and failed both when file 19 was absent. Restored source passed 2/2. With the guard unchanged, the 50-sequence pilot took 830.489 s for model and 891.830 s for forward peer create. The pilot also showed that leaving the old full-suite seed assertion in a shard correctly rejects a 50-entry ledger; the final scoped assertion still requires the exact complete declared range for each file."
+  "2026-12-09T17:03:49.620Z",codex-agent,"First final full-depth pair passed at default watchdog settings, with Node test concurrency 2. File wall times were 406.241 s for model-00 (25 sequences) and 615.526 s for forward-peer-create (248 schedules). The original forward diagnostic was preserved exactly. This is down from 830.489 s for the 50-sequence model pilot and 891.830 s for the same forward group sharing its worker slots."
+  "2026-12-09T17:45:57.690Z",codex-agent,"Full-depth forward proof, paired at Node test concurrency 2 with the default watchdog. All nine files passed. Wall time in seconds: fixed 117.919, bootstrap 192.379, crash-create 576.936, crash-linked 184.823, crash-update 398.880, peer-create 615.526, peer-linked 205.200, peer-update 823.611, recovery 282.543. The eight full-depth FORWARD_PEERS, FORWARD_CRASHES, FORWARD_BOOTSTRAP and FORWARD_RECOVERY summaries matched the original release log byte for byte. The generated changelog and its check also passed with the issue still in progress."
+  "2026-12-09T18:49:36.474Z",codex-agent,"Final paired full-depth model file wall times in seconds: 00 406.241, 01 663.952, 02 611.614, 03 431.427, 04 346.376, 05 345.395, 06 508.070, 07 394.187, 08 374.181, 09 447.667, 10 408.074, 11 313.320, 12 528.417, 13 428.979, 14 319.755, 15 411.597, 16 327.209, 17 262.623, 18 221.420, 19 296.466. Each ran under the default watchdog at Node test concurrency 2 with another real shard (05 paired with crash-linked). The 500 actual completed-seed receipts match exactly 0 through 499, once each, and the independent master-seed formula. The partition tests and original aggregate receipts confirm 22933 checks in 100 batches at full depth and 2290 checks in 10 batches at quick depth. All 29 model and forward workload files passed below 900 seconds."
+  "2026-12-09T19:04:15.228Z",codex-agent,"Reproduced both unsharded quick baselines independently on this host from archived tag and main source, using the same installed pinned runtime graph. Node with the watchdog, quick depth and no overrides passed 1/1 on each and emitted the original 50-sequence, 2290-check receipt. Tag v2026.12.05: 445.56 s wall, 577.90 s combined user/system CPU. Main 34bf0e2: 402.71 s wall, 567.77 s combined CPU. Main was not slower. The absolute times differed from the supplied 271 s and 263 s samples under shared-host contention, consistent with the thin margin of the old monolith."
+  "2026-12-09T19:55:07.990Z",codex-agent,"PM_TEST_DEPTH=quick npm test passed 1122 of 1122 tests with zero failures, cancellations, skips or todos. Independently parsed the quick suite model logs and verified exactly the original 50 completed seed coordinates and the original 2290-check summary. The only npm run coverage invocation is through the PR-CI-depth npm release check, with all source thresholds unchanged. Every affected workload file has separately passed at full depth."
+  "2026-12-09T20:11:41.663Z",codex-agent,"The single local npm run coverage invocation in the quick npm release check hit the unchanged 600000 ms watchdog in test/import-state.test.ts. This file, its worker, the deadline guard and the coverage configuration are unchanged. The shared helper still applies the identical full depth-selected seed assertion when passed the existing OWNED suite string. Once the watchdog made the coverage gate irrecoverably red, stopped its remaining local tests to free the shared host. No coverage totals were produced and no second coverage run was started. Typecheck, lint, docstring and the final duplication gate passed before coverage, with 0 of 27748 lines duplicated across 224 sources."
+  "2026-12-09T20:12:29.244Z",codex-agent,"The unmodified import-state watchdog expiry under local V8 coverage is tracked separately in pm-memory-import-state-coverage-deadline. No change to import-state, watchdog deadlines or coverage thresholds was made here."
+  "2026-12-09T20:13:48.804Z",codex-agent,"Historical comparator only: the Dec 8 hosted Node 26 CI job for PR 151 completed all four 100 percent coverage dimensions over 46 required source files. Its OWNED import-state property completed in 51.659 s. The resulting main commit and the current base have identical production and coverage source paths; this patch only changes tests and tracker records. Those prior coverage totals are not a result for this branch."
+  "2026-12-09T20:33:15.960Z",codex-agent,"The post-coverage checks passed production audit, pack dry-run, changelog check and release attestation. Packed acceptance passed 6 of 6 with real npm and Bun consumers when rerun at the standard release watchdog with the CI-pinned Bun 1.4.5 installed outside the project. Local Bun 1.3.5 reproduced the known pm-memory-7jhz incompatibility, and that issue was not changed."
+  "2026-12-09T20:33:18.121Z",codex-agent,"The repository changelog generator produced the Unreleased entry while the claim was active. Its unchanged closed,in_progress status filter omits open items, so the final regenerated tracked changelog will omit this entry until orchestrator closure. The generated wording and branch link will be recorded in the PR. Exact-head coverage is pending PR CI after the unrelated single-run local watchdog failure. No second local coverage run or deadline override was used."
+files[35]{path,scope}:
+  test/helpers.ts,project
+  test/portable-forward-bootstrap.test.ts,project
+  test/portable-forward-cases.ts,project
+  test/portable-forward-crash-create.test.ts,project
+  test/portable-forward-crash-linked.test.ts,project
+  test/portable-forward-crash-update.test.ts,project
+  test/portable-forward-peer-create.test.ts,project
+  test/portable-forward-peer-linked.test.ts,project
+  test/portable-forward-peer-update.test.ts,project
+  test/portable-forward-recovery.test.ts,project
+  test/portable-forward.test.ts,project
+  test/portable-forward.worker.ts,project
+  test/portable-model-00.test.ts,project
+  test/portable-model-01.test.ts,project
+  test/portable-model-02.test.ts,project
+  test/portable-model-03.test.ts,project
+  test/portable-model-04.test.ts,project
+  test/portable-model-05.test.ts,project
+  test/portable-model-06.test.ts,project
+  test/portable-model-07.test.ts,project
+  test/portable-model-08.test.ts,project
+  test/portable-model-09.test.ts,project
+  test/portable-model-10.test.ts,project
+  test/portable-model-11.test.ts,project
+  test/portable-model-12.test.ts,project
+  test/portable-model-13.test.ts,project
+  test/portable-model-14.test.ts,project
+  test/portable-model-15.test.ts,project
+  test/portable-model-16.test.ts,project
+  test/portable-model-17.test.ts,project
+  test/portable-model-18.test.ts,project
+  test/portable-model-19.test.ts,project
+  test/portable-model-shards.ts,project
+  test/portable-model.test.ts,project
+  test/portable-model.worker.ts,project
+tests[7]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test test/portable-model.test.ts,project,codex-agent,"2026-12-09T16:38:06.570Z",local_mutation,fix/release-model-deadline
+  PM_TEST_DEPTH=quick npm test,project,codex-agent,"2026-12-09T16:40:04.726Z",local_mutation,fix/release-model-deadline
+  "npm run changelog:check",project,codex-agent,"2026-12-09T16:40:21.209Z",local_mutation,fix/release-model-deadline
+  PM_TEST_DEPTH=full node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/portable-forward-peer-create.test.ts test/portable-model-00.test.ts,project,codex-agent,"2026-12-09T16:57:36.798Z",local_mutation,fix/release-model-deadline
+  PM_TEST_DEPTH=full node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/portable-model-18.test.ts test/portable-model-19.test.ts,project,codex-agent,"2026-12-09T16:57:41.123Z",local_mutation,fix/release-model-deadline
+  "PM_TEST_DEPTH=quick npm run release:check",project,codex-agent,"2026-12-09T18:49:45.452Z",local_mutation,fix/release-model-deadline
+  PM_TEST_DEPTH=full node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/portable-model-05.test.ts test/portable-forward-crash-linked.test.ts,project,codex-agent,"2026-12-09T18:49:49.832Z",local_mutation,fix/release-model-deadline
+docs[1]{path,scope}:
+  CHANGELOG.md,project
+body: ""

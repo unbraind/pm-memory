@@ -1,0 +1,16 @@
+id: pm-memory-import-state-coverage-deadline
+title: Investigate the import-state file watchdog during quick coverage
+description: "The quick npm release check on a busy shared host hit the unchanged 600000 ms file watchdog in test/import-state.test.ts during V8 coverage. The same complete quick suite passed outside coverage. Measure the existing fixed cases and OWNED property batches under coverage and partition the file if needed, retaining exact seeds, assertions, receipts and the existing deadlines. Related lifecycle work is tracked by pm-memory-higm. This is separate from the SDK mutation-guard timeout."
+type: Issue
+status: open
+priority: 2
+tags[2]: ci,tests
+created_at: "2026-12-09T20:12:10.205Z"
+updated_at: "2026-12-09T20:12:24.330Z"
+author: codex-agent
+files[2]{path,scope}:
+  test/import-state.test.ts,project
+  test/import-state.worker.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  PM_TEST_DEPTH=quick npm run coverage,project,codex-agent,"2026-12-09T20:12:24.247Z",local_mutation,fix/release-model-deadline
+body: ""
