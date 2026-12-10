@@ -6,10 +6,11 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#138","github_author:unbraind"
 created_at: "2026-12-05T11:41:46Z"
-updated_at: "2026-12-07T13:37:13.263Z"
+updated_at: "2026-12-10T18:22:39.322Z"
 closed_at: "2026-12-06T13:52:29Z"
 completed_at: "2026-12-06T13:52:29Z"
 author: pm-github
+release: v2026.12.10
 comments[3]{created_at,author,text}:
   "2026-12-06T10:33:36.991Z",codex-sol,"Add red-first fixtures for protected and unprotected refusal exits in both promise rejection-handler positions, then apply one callback-boundary rule."
   "2026-12-06T10:34:00.704Z",codex-sol,"Revert proof: fixture-only run with node --import ./test/support/file-deadline.ts --test --test-name-pattern='requires an unprotected exit' test/review-boundaries.test.ts exited 1, with both rejection-handler fixtures failing on the protected const throw."
@@ -28,7 +29,7 @@ github_closed_at: "2026-12-06T13:52:29Z"
 github_created_at: "2026-12-05T11:41:46Z"
 github_link_only: false
 github_number: 138
-github_release: ""
+github_release: v2026.12.10
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-12-06T13:52:29Z"
