@@ -6,17 +6,18 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#150","github_author:github-actions[bot]"
 created_at: "2026-12-08T14:33:50Z"
-updated_at: "2026-12-09T16:52:53.548Z"
+updated_at: "2026-12-10T18:22:39.397Z"
 closed_at: "2026-12-08T16:28:15Z"
 completed_at: "2026-12-08T16:28:15Z"
 author: pm-github
+release: v2026.12.10
 close_reason: "Closed on GitHub as completed on 2026-12-08T16:28:15Z"
 github_close_reason: "Closed on GitHub as completed on 2026-12-08T16:28:15Z"
 github_closed_at: "2026-12-08T16:28:15Z"
 github_created_at: "2026-12-08T14:33:50Z"
 github_link_only: false
 github_number: 150
-github_release: ""
+github_release: v2026.12.10
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-12-08T16:28:15Z"

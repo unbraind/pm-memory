@@ -6,10 +6,11 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#71","github_author:unbraind"
 created_at: "2026-11-14T11:08:48Z"
-updated_at: "2026-12-08T16:27:16.139Z"
+updated_at: "2026-12-10T18:22:39.119Z"
 closed_at: "2026-12-08T16:04:36Z"
 completed_at: "2026-12-08T16:04:36Z"
 author: pm-github
+release: v2026.12.10
 comments[2]{created_at,author,text}:
   "2026-12-08T13:57:52.418Z",codex-sol,"On December 8, 2026, the npm registry latest tag pointed to pm-memory 2026.12.5. Replace the first-release notice with registry and local dependency activation. The manifest floor is 2026.12.3, the peer range ends below 2027, and package.json requires Node.js 22.18.0 or later. Guard the packed README against stale first-release wording."
   "2026-12-08T14:00:28.360Z",codex-sol,"Restoring only README.md from main failed the packed README assertion for the pending first release (0/1); restoring the edited README passed (1/1). The linked test run passed all four commands: 33/33 across packed shipped files and release approval, with zero skips, plus lint, typecheck, and changelog check. The packed consumer ran on npm and Bun 1.4.5. Finalize the changelog after releasing the claim; exact-head PR CI verifies the rest."
@@ -54,7 +55,7 @@ github_closed_at: "2026-12-08T16:04:36Z"
 github_created_at: "2026-11-14T11:08:48Z"
 github_link_only: false
 github_number: 71
-github_release: ""
+github_release: v2026.12.10
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-12-08T16:04:36Z"
