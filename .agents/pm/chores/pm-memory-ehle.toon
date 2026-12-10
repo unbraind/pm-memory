@@ -6,13 +6,13 @@ status: open
 priority: 2
 tags[3]: "gh:unbraind/pm-memory#70",maintenance,tracker-hygiene
 created_at: "2026-10-24T21:40:21.961Z"
-updated_at: "2026-11-16T15:45:08.700Z"
+updated_at: "2026-12-10T21:34:35.432Z"
 author: codex-agent
 estimated_minutes: 60
 acceptance_criteria: "Every original in-progress and open item is inspected; delivery closures name the implementing merged PR, date and merge SHA and match the recorded acceptance; inactive work is open with claims released; original history records remain append-only; tracker health, changelog and PR CI outcomes are recorded."
 risk: low
 confidence: high
-comments[11]{created_at,author,text}:
+comments[14]{created_at,author,text}:
   "2026-10-24T21:40:23.010Z",codex-agent,"Oriented context, searched existing hygiene work, and read the complete tracker. Checking every original in-progress and open item against PR title/body/commits, delivery links and acceptance. The owner authorizes evidence-backed closure in this sweep. Ambiguous claims remain open; no PR merge or history rewrite."
   "2026-10-24T21:47:05.518Z",codex-agent,"Reviewed 6 original active items. 2 verified deliveries closed and 0 inactive items returned to open. Every other original open item remains open because complete delivery or explicit supersession was not established. No cancellation by inference, software change, threshold reduction, or history rewrite. Per-item evidence is recorded in closure reasons and the PR table. Tracker, changelog and CI verification follow."
   "2026-10-24T21:47:34.013Z",codex-agent,"Local tracker verification passed: repository changelog generation and consistency check, pinned strict health with required merge drivers under isolated Git identity, changed-item history verification, independent original-history prefix checks and linked git diff --check. All original inactive work and this audit have released claims; no in-progress item remains. No production function changed, so source-function revert proof is inapplicable; per-item merged ancestry and lifecycle/history checks are the evidence. The PR will carry the full before/after/evidence table. Complete npm/Bun release checks and native platform checks run in PR CI; their final outcome is reported separately, without treating queued or skipped checks as approval."
@@ -24,17 +24,24 @@ comments[11]{created_at,author,text}:
   "2026-11-16T15:20:08.929Z",codex-sol,"Continuation inspected the existing branch, remote PR head, tracker context and current GitHub delivery evidence. Preserved landed commits and existing tracker items. The branch includes current main; changelog conflicts use main before generator regeneration. Delivered PR merge timestamps and first containing release tags are rechecked. Sweep closure remains reserved for orchestrator verification."
   "2026-11-16T15:42:20.435Z",codex-sol,The tracker-only quick gate uses the repository documentation and public identity contracts. Full package npm test includes long native-state/model workloads; the initial two broader attempts were interrupted and are not passing evidence. Focused commands are linked and run to completion separately; no source coverage or full release-gate claim is made.
   "2026-11-16T15:44:59.142Z",codex-sol,"Continuation verification: npm ci passed; focused documentation/tracker tests (PM_TEST_DEPTH=quick node --test --test-concurrency=2 test/tooling.test.ts) passed to completion. All retained delivery rows were checked against current GitHub merge state, completion timestamps and first containing tags. No active implementation PR delivers the remaining reopened roadmap work. Both source history streams are retained in timestamp order, including original records carried by audited reanchor evidence. Final released-state tracker validation, repository changelog generation/check and identity gates run before push."
-files[4]:
+  "2026-12-10T21:29:53.606Z",codex-agent,"12-10 pilot: rechecked main and open PRs for the seven reviewed rows. Test release attribution in an isolated worktree before recording any closure. Preserve every published changelog section byte-for-byte, and run the tracker-only PR CI path."
+  "2026-12-10T21:31:53.591Z",codex-agent,"Verified the seven delivering PR merges and containing tags against main. Six closures preserved every changelog byte in the combined dry run. Left pm-memory-x47g unchanged: pinning its release reorders the published Fixed list, while the actual completion date without a release pin moves the entry to Unreleased."
+  "2026-12-10T21:34:35.430Z",codex-agent,"Final correction after reading back the release-only trial: omitting the completion flag writes the administrative close time as completed_at. Use the actual merge time for all five selected deliveries instead. This preserves changelog bytes with pm-memory-sdk-host-alignment-1122 and pm-memory-x47g left untouched in main status."
+files[6]:
   - path: .agents/pm
     scope: project
     note: Tracker lifecycle and append-only evidence
+  - path: .agents/pm/chores/pm-memory-sdk-host-alignment-1122.toon
+    scope: project
   - path: .agents/pm/chores/pm-memory-toolchain-1104.toon
+    scope: project
+  - path: .agents/pm/chores/pm-memory-xgli.toon
     scope: project
   - path: .agents/pm/issues/pm-memory-quoted-credential-keys.toon
     scope: project
   - path: .agents/pm/tasks/pm-memory-review48.toon
     scope: project
-tests[3]:
+tests[4]:
   - command: git diff --check
     scope: project
     provenance:
@@ -57,6 +64,13 @@ tests[3]:
       created_at: "2026-11-16T15:42:32.411Z"
       source_kind: local_mutation
       source_ref: chore/in-progress-sweep-2026-11-14
+  - command: "npm run changelog:check"
+    scope: project
+    provenance:
+      author: codex-agent
+      created_at: "2026-12-10T21:31:51.504Z"
+      source_kind: local_mutation
+      source_ref: chore/inprogress-sweep-1210
 docs[1]{path,scope,note}:
   CHANGELOG.md,project,Regenerated package release notes
 body: ""

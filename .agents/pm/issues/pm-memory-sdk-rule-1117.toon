@@ -2,13 +2,17 @@ id: pm-memory-sdk-rule-1117
 title: Accept additive SDK secret rules without weakening memory privacy
 description: "The 2026.11.14 toolchain bump crosses the SDK 2026.11.13 credential_key_assignment addition, breaking the exhaustive consumer Record type."
 type: Issue
-status: in_progress
+status: closed
 priority: 1
 tags[1]: "gh:unbraind/pm-memory#79"
 created_at: "2026-11-17T18:26:55.328Z"
-updated_at: "2026-11-17T19:52:26.605Z"
+updated_at: "2026-12-10T21:31:23.841Z"
+closed_at: "2026-12-10T21:31:23.746Z"
+completed_at: "2026-11-17T20:26:07.000Z"
 author: codex-sol
+release: v2026.11.14
 repro_steps: npm run typecheck with the pm-toolchain update
+resolution: Implemented and merged in #84 (82071cf).
 expected_result: New SDK rules preserve type compatibility and refuse credential literals.
 actual_result: TS2741 reports the missing credential_key_assignment policy.
 comments[9]{created_at,author,text}:
@@ -33,4 +37,5 @@ files[8]{path,scope}:
 tests[2]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
   "node --test --test-name-pattern=\"additive SDK credential-key findings\" test/full-value-privacy.test.ts",project,240,codex-sol,"2026-11-17T18:34:40.479Z",local_mutation,fix/deps-memory-1117
   node --test --test-concurrency=2 test/sdk-review-r5.test.ts test/sdk-adoption.test.ts test/sdk-final-round.test.ts,project,600,codex-sol,"2026-11-17T19:32:30.857Z",local_mutation,fix/deps-memory-1117
+close_reason: "Delivery verified on main in #84 (82071cf). The SDK privacy rules reject additive credential findings without hiding allowed references. test/full-value-privacy.test.ts:17. Release tag v2026.11.14."
 body: ""

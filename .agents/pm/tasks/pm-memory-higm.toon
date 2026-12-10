@@ -3,13 +3,17 @@ title: Apply Fleet CI v2 and bound release-gate test lifecycles
 description: "Companion pm-cli-website-dyhg. Replace duplicated hosted PR release gates with hosted quick checks and exhaustive scheduled/main deep gates. Preserve required test (22), test (26), codeql and unchanged 100% coverage thresholds. Fix detached CLI fixture teardown writers tracked by issue #75; fail hanging test files with a hard watchdog. Full depth preserves all original seeds and assertions."
 type: Task
 pm_format_version: 2
-status: in_progress
+status: closed
 priority: 2
 tags[5]: ci,"gh:unbraind/pm-memory#75","gh:unbraind/pm-memory#76",performance,tests
 created_at: "2026-11-04T03:26:26.179Z"
-updated_at: "2026-11-15T22:50:02.919Z"
+updated_at: "2026-12-10T21:31:26.518Z"
+closed_at: "2026-12-10T21:31:26.416Z"
+completed_at: "2026-11-16T00:04:07.000Z"
 author: orchestrator
 acceptance_criteria: Hosted quick required checks complete within 15 minutes including queueing; full default and deep mode retain all original seed receipts and release checks; CLI delayed-writer isolation regression and file-watchdog regression pass; quick coverage remains 100 percent in every dimension; record local and PR measurements; leave this Task open for owner verification
+release: v2026.11.14
+resolution: Implemented and merged in #76 (931913b).
 comments[44]{created_at,author,text}:
   "2026-11-15T03:42:01.837Z",codex-sol,"Applying Fleet CI v2; companion pm-cli-website-dyhg. Reusing this existing CI/performance Task. Required checks confirmed: test (22), test (26), codeql. CodeQL stays unfiltered because it is required. Plan: hosted quick PR gates, exhaustive four-combination local deep tier, deterministic depth prefixes with unchanged 100% coverage, bounded test lifecycle and issue #75 regression, then measured PR checks. Release workflow and release verifiers are out of scope."
   "2026-11-15T03:48:18.439Z",codex-sol,"Baseline run 43627397337: full gate steps Node 22 npm 182m51s, Node 26 npm 56m33s, Node 26 Bun 41m08s. Current main has three runtime legs, so deep restores the requested Node 22 Bun combination as well. The pinned CLI dispatches detached telemetry flush children; replacement diagnostic environments drop test suppression. Child test environments now explicitly disable telemetry. An independent probe confirmed Node --test-timeout does not terminate an idle file after its last passing test, so an unreferenced per-file failure watchdog is required. No coverage thresholds or source scope changed."
@@ -250,4 +254,5 @@ tests[17]:
 docs[2]{path,scope}:
   docs/ci-tiers.md,project
   README.md,project
+close_reason: "Delivery verified on main in #76 (931913b). Quick/deep CI is in main and lifecycle regressions bound Node 22 asynchronous context and test suite cleanup. test/ci-lifecycle.test.ts:17,28; .github/workflows/ci-deep.yml:55-65. Release tag v2026.11.14."
 body: ""
