@@ -30,18 +30,21 @@ test('nested object credentials retain their enclosing credential key', async t 
 test('public SDK finding policy preserves reviewed identity exclusions and credentials', async t => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { peerDependencies: Record<string, string>; devDependencies: Record<string, string> };
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8')) as { packages: Record<string, { version: string }> };
-  const reviewed = lock.packages['node_modules/@unbrained/pm-cli'].version;
-  // A bounded peer range keeps routine host upgrades decoupled from package releases; its floor is the reviewed inventory.
+  const locked = lock.packages['node_modules/@unbrained/pm-cli'].version;
+  // Raise the peer floor deliberately, only when the package needs a newer host API.
   const bound = /^>=(\d+)\.(\d+)\.(\d+) <(\d+)$/.exec(manifest.peerDependencies['@unbrained/pm-cli']);
-  assert.ok(bound, 'Peer support must be a bounded range above the reviewed inventory');
-  const floor = bound.slice(1, 4).map(Number); const upper = Number(bound[4]);
-  assert.deepEqual(floor, reviewed.split('.').map(Number), 'Peer floor must match the reviewed detector inventory');
-  assert.equal(upper, floor[0] + 1, 'Peer support must stay bounded before the next major');
-  assert.equal(manifest.devDependencies['@unbrained/pm-cli'], reviewed);
+  assert.ok(bound, 'Peer support must declare a floor and a bounded upper major');
+  const floor = bound.slice(1, 4).join('.');
+  assert.equal(Number(bound[4]), Number(bound[1]) + 1, 'Peer support must stay bounded before the next major');
+  assert.equal(manifest.devDependencies['@unbrained/pm-cli'], locked);
+  assert.match(locked, /^\d+\.\d+\.\d+$/, 'Development lock must pin an exact pm CLI release');
+  const firstDifference = locked.split('.').map((part, index) => Number(part) - Number(bound[index + 1])).find(difference => difference !== 0);
+  assert.ok((firstDifference ?? 0) >= 0, `Locked pm CLI ${locked} must be at least the peer floor ${floor}`);
+  assert.ok(Number(locked.split('.')[0]) < Number(bound[4]), `Locked pm CLI ${locked} must stay below the peer range's upper major ${bound[4]}`);
   const extension = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8')) as { pm_min_version: string };
-  assert.equal(extension.pm_min_version, reviewed, 'Extension loading must require the reviewed host floor before the SDK transaction readers are used');
+  assert.equal(extension.pm_min_version, floor, 'Extension loading must require the reviewed host floor before the SDK transaction readers are used');
   const architecture = await readFile(new URL('../ARCHITECTURE.md', import.meta.url), 'utf8');
-  assert.ok(architecture.includes('The reviewed SDK floor is `@unbrained/pm-cli` ' + reviewed + ','));
+  assert.ok(architecture.includes('The reviewed SDK floor is `@unbrained/pm-cli` ' + floor + ','));
   const target = await tracker(t);
   const ip = [192, 168, 50, 60].join('.');
   const identity = '/' + ['home', 'fixture', 'guide'].join('/') + '\nssh fixture@' + ip;
