@@ -6,13 +6,14 @@ status: open
 priority: 2
 tags[3]: ci,dependencies,"gh:unbraind/pm-memory#160"
 created_at: "2026-12-11T13:59:01.647Z"
-updated_at: "2026-12-11T18:01:35.446Z"
+updated_at: "2026-12-11T18:33:51.580Z"
 author: codex-agent
-comments[4]{created_at,author,text}:
+comments[5]{created_at,author,text}:
   "2026-12-11T13:59:09.524Z",codex-agent,"Verified that the SDK review test is the only test or script comparing the pm CLI host floor to the development lock. Keep the next-major peer bound and the detector checks, and compare the manifest and architecture to the floor. Prove the current lock, an upgraded lock, a behavioral revert, and a lock below the floor."
   "2026-12-11T14:01:33.182Z",codex-agent,"The focused test file passed 2/2 on the main lock (2026.12.3). After installing 2026.12.11 with npm i --no-save in a disposable copy, npm left the original lock intact, so the dev pin and lock were then updated in that copy only. With the installed SDK, pin and lock all at 2026.12.11 and the floor still 2026.12.3, both tests passed, including the identity and credential assertions. Reverting only the policy test change on that copy failed with Peer floor must match the reviewed detector inventory. Restoring it passed 2/2. With the installed SDK, pin and lock at 2026.12.2 in a second copy, the fixed test failed with Locked pm CLI 2026.12.2 must be at least the peer floor 2026.12.3."
   "2026-12-11T15:40:05.940Z",codex-agent,"The deep npm release check passed identity, typecheck, lint, duplication and docstrings. The import-state model passed all 500 sequences and 1500 steps, but the file hit its existing 90-minute watchdog during later cases. Stopped the failed deep run and switched to the PR CI depth for a complete all-file release check at unchanged coverage thresholds, with the shared-host deadline scale and a two-worker model cap."
   "2026-12-11T18:01:28.665Z",codex-agent,"The npm release check passed at PR CI depth with the shared-host deadline scale and a two-worker model cap. The complete configured suite passed 1122 of 1122 with zero skips, and coverage met all four 100 percent thresholds across 46 sources. Typecheck, lint, docstrings, zero duplication, production audit, pack, changelog, publish attestation, and all 6 packed consumer acceptance tests passed. No runtime, host floor, dependency pin, lock, or detector expectations changed. The deep file-watchdog limit is separate and already tracked under pm-memory-import-state-coverage-deadline."
+  "2026-12-11T18:33:51.577Z",claude-hub,"Orchestrator: addressed CodeRabbit Minor (upper bound). The lock must also stay below the peer range's upper major. Proof: test passes at lock 2026.12.3 (2/2); with lock+dev pin mutated to 2027.1.1 it fails with 'Locked pm CLI 2027.1.1 must stay below the peer range's upper major 2027'. Typecheck and lint pass."
 files[1]{path,scope}:
   test/sdk-review-r5.test.ts,project
 tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:

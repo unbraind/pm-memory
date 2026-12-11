@@ -40,6 +40,7 @@ test('public SDK finding policy preserves reviewed identity exclusions and crede
   assert.match(locked, /^\d+\.\d+\.\d+$/, 'Development lock must pin an exact pm CLI release');
   const firstDifference = locked.split('.').map((part, index) => Number(part) - Number(bound[index + 1])).find(difference => difference !== 0);
   assert.ok((firstDifference ?? 0) >= 0, `Locked pm CLI ${locked} must be at least the peer floor ${floor}`);
+  assert.ok(Number(locked.split('.')[0]) < Number(bound[4]), `Locked pm CLI ${locked} must stay below the peer range's upper major ${bound[4]}`);
   const extension = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8')) as { pm_min_version: string };
   assert.equal(extension.pm_min_version, floor, 'Extension loading must require the reviewed host floor before the SDK transaction readers are used');
   const architecture = await readFile(new URL('../ARCHITECTURE.md', import.meta.url), 'utf8');
