@@ -1,0 +1,26 @@
+id: pm-memory-5g84
+title: Cover the short npm token fallback independently of the installed pm CLI
+description: Branch coverage of memoryLiteral's short _authToken fallback depends on whether the installed pm CLI's general scan refuses the value first (2026.12.11) or leaves it to the fallback (2026.12.3). Toolchain PR #148 fails the 100% branch gate. See GitHub #164.
+type: Issue
+status: closed
+priority: 1
+tags[3]: coverage,privacy,toolchain
+created_at: "2026-12-11T20:00:28.552Z"
+updated_at: "2026-12-11T20:00:50.148Z"
+closed_at: "2026-12-11T20:00:50.123Z"
+completed_at: "2026-12-11T20:00:50.123Z"
+author: claude-hub
+resolution: Version-independent branch structure plus a direct fallback test.
+expected_result: 100% branch coverage on both pm CLI 2026.12.3 and 2026.12.11.
+actual_result: "lcov shows every branch on core.ts:137-138 hit on both versions."
+comments[1]{created_at,author,text}:
+  "2026-12-11T20:00:48.154Z",claude-hub,"Fix: compute the SDK rule only for _authtoken names (undefined otherwise), then refuse when defined, so the pass-through branch is reached by every other short credential name; export memoryLiteral and drive it directly, since newer hosts pre-empt it in the general scan. Behavior is unchanged. Proof via lcov BRDA for core.ts:137-138 over the credential suites plus the new test: all branches hit on pm CLI 2026.12.3 (2/29, 1/28/1) and on 2026.12.11 (29/1, 28/1); before the change, 2026.12.11 left both _authtoken branches at 0. Typecheck, lint, duplication and docstring pass."
+files[2]{path,scope,note}:
+  src/core.ts,project,ask the SDK only for _authtoken; export memoryLiteral for direct tests
+  test/authtoken-fallback.test.ts,project,direct fallback verdicts
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test test/authtoken-fallback.test.ts,project,claude-hub,"2026-12-11T20:00:45.095Z",local_mutation,fix/authtoken-branch-version-stable
+close_reason: Fixed by the PR for #164; certified by CI coverage.
+github_number: 164
+github_url: "https://github.com/unbraind/pm-memory/issues/164"
+body: ""
