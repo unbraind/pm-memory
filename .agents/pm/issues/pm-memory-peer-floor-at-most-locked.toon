@@ -2,12 +2,17 @@ id: pm-memory-peer-floor-at-most-locked
 title: Toolchain bumps fail because the pm CLI peer floor must equal the locked version
 description: Decouple the supported pm CLI host floor from the exact development lock without changing SDK detector expectations.
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[3]: ci,dependencies,"gh:unbraind/pm-memory#160"
 created_at: "2026-12-11T13:59:01.647Z"
-updated_at: "2026-12-11T18:33:51.580Z"
+updated_at: "2026-12-11T19:02:49.371Z"
+closed_at: "2026-12-11T19:02:49.362Z"
+completed_at: "2026-12-11T19:02:49.362Z"
 author: codex-agent
+resolution: Implemented and merged in #161 (b4e9655).
+expected_result: The change described by this item is on main.
+actual_result: "Merged in #161 as b4e9655; checks successful at head 914af1d: CodeQL, codeql, test (22), test (26)."
 comments[5]{created_at,author,text}:
   "2026-12-11T13:59:09.524Z",codex-agent,"Verified that the SDK review test is the only test or script comparing the pm CLI host floor to the development lock. Keep the next-major peer bound and the detector checks, and compare the manifest and architecture to the floor. Prove the current lock, an upgraded lock, a behavioral revert, and a lock below the floor."
   "2026-12-11T14:01:33.182Z",codex-agent,"The focused test file passed 2/2 on the main lock (2026.12.3). After installing 2026.12.11 with npm i --no-save in a disposable copy, npm left the original lock intact, so the dev pin and lock were then updated in that copy only. With the installed SDK, pin and lock all at 2026.12.11 and the floor still 2026.12.3, both tests passed, including the identity and credential assertions. Reverting only the policy test change on that copy failed with Peer floor must match the reviewed detector inventory. Restoring it passed 2/2. With the installed SDK, pin and lock at 2026.12.2 in a second copy, the fixed test failed with Locked pm CLI 2026.12.2 must be at least the peer floor 2026.12.3."
@@ -20,6 +25,7 @@ tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/sdk-review-r5.test.ts,project,codex-agent,"2026-12-11T14:00:08.365Z",local_mutation,test/peer-floor-at-most-locked
 docs[1]{path,scope}:
   ARCHITECTURE.md,project
+close_reason: "Delivered by #161 \"Let routine pm CLI toolchain bumps pass without raising the host floor (fixes #160)\" (merged as b4e9655). Checks successful at the PR head 914af1d: CodeQL, codeql, test (22), test (26)."
 github_number: 160
 github_url: "https://github.com/unbraind/pm-memory/issues/160"
 body: ""
