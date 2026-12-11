@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Toolchain bumps fail because the pm CLI peer floor must equal the locked version ([pm-memory-peer-floor-at-most-locked](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-peer-floor-at-most-locked.toon))
+
 ## 2026.12.11 - 2026-12-11
 
 No changes.
