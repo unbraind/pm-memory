@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Import reads a source by path after validating it, so a concurrent replacement can escape the directory or the size bound ([pm-memory-github-f33c4a70a040-65](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-65.toon))
+
+## 2026.12.11 - 2026-12-11
+
+No changes.
+
 ## 2026.12.10 - 2026-12-10
 
 ### Fixed
