@@ -6,19 +6,21 @@ status: closed
 priority: 2
 tags[3]: ci,dependencies,"gh:unbraind/pm-memory#160"
 created_at: "2026-12-11T13:59:01.647Z"
-updated_at: "2026-12-11T19:02:49.371Z"
-closed_at: "2026-12-11T19:02:49.362Z"
+updated_at: "2026-12-11T19:42:31.443Z"
+closed_at: "2026-12-11T19:01:56Z"
 completed_at: "2026-12-11T19:02:49.362Z"
 author: codex-agent
 resolution: Implemented and merged in #161 (b4e9655).
 expected_result: The change described by this item is on main.
 actual_result: "Merged in #161 as b4e9655; checks successful at head 914af1d: CodeQL, codeql, test (22), test (26)."
-comments[5]{created_at,author,text}:
+comments[7]{created_at,author,text}:
   "2026-12-11T13:59:09.524Z",codex-agent,"Verified that the SDK review test is the only test or script comparing the pm CLI host floor to the development lock. Keep the next-major peer bound and the detector checks, and compare the manifest and architecture to the floor. Prove the current lock, an upgraded lock, a behavioral revert, and a lock below the floor."
   "2026-12-11T14:01:33.182Z",codex-agent,"The focused test file passed 2/2 on the main lock (2026.12.3). After installing 2026.12.11 with npm i --no-save in a disposable copy, npm left the original lock intact, so the dev pin and lock were then updated in that copy only. With the installed SDK, pin and lock all at 2026.12.11 and the floor still 2026.12.3, both tests passed, including the identity and credential assertions. Reverting only the policy test change on that copy failed with Peer floor must match the reviewed detector inventory. Restoring it passed 2/2. With the installed SDK, pin and lock at 2026.12.2 in a second copy, the fixed test failed with Locked pm CLI 2026.12.2 must be at least the peer floor 2026.12.3."
   "2026-12-11T15:40:05.940Z",codex-agent,"The deep npm release check passed identity, typecheck, lint, duplication and docstrings. The import-state model passed all 500 sequences and 1500 steps, but the file hit its existing 90-minute watchdog during later cases. Stopped the failed deep run and switched to the PR CI depth for a complete all-file release check at unchanged coverage thresholds, with the shared-host deadline scale and a two-worker model cap."
   "2026-12-11T18:01:28.665Z",codex-agent,"The npm release check passed at PR CI depth with the shared-host deadline scale and a two-worker model cap. The complete configured suite passed 1122 of 1122 with zero skips, and coverage met all four 100 percent thresholds across 46 sources. Typecheck, lint, docstrings, zero duplication, production audit, pack, changelog, publish attestation, and all 6 packed consumer acceptance tests passed. No runtime, host floor, dependency pin, lock, or detector expectations changed. The deep file-watchdog limit is separate and already tracked under pm-memory-import-state-coverage-deadline."
   "2026-12-11T18:33:51.577Z",claude-hub,"Orchestrator: addressed CodeRabbit Minor (upper bound). The lock must also stay below the peer range's upper major. Proof: test passes at lock 2026.12.3 (2/2); with lock+dev pin mutated to 2027.1.1 it fails with 'Locked pm CLI 2027.1.1 must stay below the peer range's upper major 2027'. Typecheck and lint pass."
+  "2026-12-11T19:42:31.414Z","coderabbitai[bot]","<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated issue plan by CodeRabbit -->\n<details>\n<summary>🔗 Related PRs</summary>\n<dl>\n<dd>\n<br>\n\nunbraind/pm-memory#125 - Use the SDK scanner for structured memory credential refusals [merged]\n</dd>\n</dl>\n</details>\n\n---\n<details>\n<summary>📝 Issue Planner</summary>\n<dl>\n<dd>\n<br>\n\n<sub>Check the box below or use the `@coderabbitai plan` command to generate an implementation plan and prompts that you can use with your favorite coding assistant.</sub>\n\n- [ ] <!-- {\"checkboxId\":\"8d4f2b9c-3e1a-4f7c-a9b2-d5e8f1c4a7b9\"} --> Create Plan\n</dd>\n</dl>\n</details>\n\n\n---\n<details>\n<summary> 🧪 Issue enrichment is currently in open beta.</summary>\n<dl>\n<dd>\n<br>\n\n\nYou can configure auto-planning by selecting labels in the issue_enrichment configuration.\n\nTo disable automatic issue enrichment, add the following to your `.coderabbit.yaml`:\n```yaml\nissue_enrichment:\n  auto_enrich:\n    enabled: false\n```\n</dd>\n</dl>\n</details>\n\n💬 Have feedback or questions? Drop into our [discord](https://discord.gg/coderabbit)!\n\n<!-- pm-github:comment:7622786195 -->"
+  "2026-12-11T19:42:31.443Z",unbraind,"Independent paired check on Node 24.22.3 with separate frozen `npm ci --ignore-scripts` installs: the published source `3e6ad230dc21ce6e10ad638fe37487b3e2a30670` (locked Core 2026.12.3) passes the targeted test; exact #148 head `1de7b05b73ecfdba6cd36a29e9372c9cb4120acf` (locked Core 2026.12.11) builds and typechecks, then stops at `test/sdk-review-r5.test.ts:38` before behavioral assertions, with actual floor 2026.12.3 versus expected 2026.12.11. The test file and extension manifest are byte-identical across the pair. Semver accepts locked 2026.12.11 under the declared `>=2026.12.3 <2027` range and rejects 2027.0.0. This confirms a compatibility-gate false refusal; it does not establish that the candidate’s detector behavior passes once the gate is corrected.\n\n<!-- pm-github:comment:7623749205 -->"
 files[1]{path,scope}:
   test/sdk-review-r5.test.ts,project
 tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
@@ -26,6 +28,14 @@ tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
 docs[1]{path,scope}:
   ARCHITECTURE.md,project
 close_reason: "Delivered by #161 \"Let routine pm CLI toolchain bumps pass without raising the host floor (fixes #160)\" (merged as b4e9655). Checks successful at the PR head 914af1d: CodeQL, codeql, test (22), test (26)."
+github_close_reason: "Closed on GitHub as completed on 2026-12-11T19:01:56Z; closing commit https://github.com/unbraind/pm-memory/commit/b4e9655a2c34993ff9173b4157ba88a071c52549"
+github_closed_at: "2026-12-11T19:01:56Z"
+github_created_at: "2026-12-11T13:58:50Z"
+github_link_only: false
 github_number: 160
+github_release: ""
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-11T19:01:56Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/160"
 body: ""
