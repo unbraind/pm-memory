@@ -122,8 +122,8 @@ function credentialViews(value: string): string[] {
   }
   return views;
 }
-/** Apply literal assignment policy after decoding JSON strings, preserving explicit references. */
-function memoryLiteral(name: string, value: string, path: string): LiteralVerdict {
+/** Apply literal assignment policy after decoding JSON strings, preserving explicit references. Exported for direct tests of the fallback the SDK scan usually pre-empts. */
+export function memoryLiteral(name: string, value: string, path: string): LiteralVerdict {
   const normalized = credentialViews(value).at(-1)!;
   // Only recognizable placeholder shapes are exempt: letter-only words joined by separators.
   // Bracketed digits, symbols or credential material fall through to the full policy below.
@@ -132,10 +132,10 @@ function memoryLiteral(name: string, value: string, path: string): LiteralVerdic
   if (isCompleteReference(trimmed)) return false;
   if (value.length >= 8 || normalized.length >= 8) return true;
   // The SDK recognizes short npm assignments only in its flat configuration spelling.
-  if (name.toLowerCase() === '_authtoken') {
-    const rule = sharedCredentialRule('_authToken=' + normalized);
-    if (rule !== undefined) throw credentialRefusal(path, rule);
-  }
+  // Ask it only for that name; hosts differ in which short values they flag, so every
+  // other short credential name keeps the not-refused outcome on any supported host.
+  const rule = name.toLowerCase() === '_authtoken' ? sharedCredentialRule('_authToken=' + normalized) : undefined;
+  if (rule !== undefined) throw credentialRefusal(path, rule);
   return false;
 }
 /** Apply memory-only aliases and literal floors to SDK-negative assignments. */
