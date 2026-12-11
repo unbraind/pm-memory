@@ -5,6 +5,11 @@
 ### Fixed
 
 - Toolchain bumps fail because the pm CLI peer floor must equal the locked version ([pm-memory-peer-floor-at-most-locked](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-peer-floor-at-most-locked.toon))
+- Import reads a source by path after validating it, so a concurrent replacement can escape the directory or the size bound ([pm-memory-github-f33c4a70a040-65](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-65.toon))
+
+### Dependencies
+
+- Bump the pm-toolchain group across 1 directory with 3 updates
 
 ## 2026.12.11 - 2026-12-11
 
