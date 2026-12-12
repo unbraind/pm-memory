@@ -4,23 +4,32 @@ description: Branch coverage of memoryLiteral's short _authToken fallback depend
 type: Issue
 status: closed
 priority: 1
-tags[3]: coverage,privacy,toolchain
+tags[4]: coverage,"gh:unbraind/pm-memory#164",privacy,toolchain
 created_at: "2026-12-11T20:00:28.552Z"
-updated_at: "2026-12-11T20:00:50.148Z"
-closed_at: "2026-12-11T20:00:50.123Z"
+updated_at: "2026-12-12T18:22:52.122Z"
+closed_at: "2026-12-11T20:30:49Z"
 completed_at: "2026-12-11T20:00:50.123Z"
 author: claude-hub
 resolution: Version-independent branch structure plus a direct fallback test.
 expected_result: 100% branch coverage on both pm CLI 2026.12.3 and 2026.12.11.
 actual_result: "lcov shows every branch on core.ts:137-138 hit on both versions."
-comments[1]{created_at,author,text}:
+comments[2]{created_at,author,text}:
   "2026-12-11T20:00:48.154Z",claude-hub,"Fix: compute the SDK rule only for _authtoken names (undefined otherwise), then refuse when defined, so the pass-through branch is reached by every other short credential name; export memoryLiteral and drive it directly, since newer hosts pre-empt it in the general scan. Behavior is unchanged. Proof via lcov BRDA for core.ts:137-138 over the credential suites plus the new test: all branches hit on pm CLI 2026.12.3 (2/29, 1/28/1) and on 2026.12.11 (29/1, 28/1); before the change, 2026.12.11 left both _authtoken branches at 0. Typecheck, lint, duplication and docstring pass."
+  "2026-12-12T18:22:52.122Z","coderabbitai[bot]","<!-- coderabbit-ai-generated:v1 -->\n\n<!-- This is an auto-generated issue plan by CodeRabbit -->\n<details>\n<summary>🔗 Related PRs</summary>\n<dl>\n<dd>\n<br>\n\nunbraind/pm-memory#125 - Use the SDK scanner for structured memory credential refusals [merged]\n</dd>\n</dl>\n</details>\n\n---\n<details>\n<summary>📝 Issue Planner</summary>\n<dl>\n<dd>\n<br>\n\n<sub>Check the box below or use the `@coderabbitai plan` command to generate an implementation plan and prompts that you can use with your favorite coding assistant.</sub>\n\n- [ ] <!-- {\"checkboxId\":\"8d4f2b9c-3e1a-4f7c-a9b2-d5e8f1c4a7b9\"} --> Create Plan\n</dd>\n</dl>\n</details>\n\n\n---\n<details>\n<summary> 🧪 Issue enrichment is currently in open beta.</summary>\n<dl>\n<dd>\n<br>\n\n\nYou can configure auto-planning by selecting labels in the issue_enrichment configuration.\n\nTo disable automatic issue enrichment, add the following to your `.coderabbit.yaml`:\n```yaml\nissue_enrichment:\n  auto_enrich:\n    enabled: false\n```\n</dd>\n</dl>\n</details>\n\n💬 Have feedback or questions? Drop into our [discord](https://discord.gg/coderabbit)!\n\n<!-- pm-github:comment:7632906057 -->"
 files[2]{path,scope,note}:
   src/core.ts,project,ask the SDK only for _authtoken; export memoryLiteral for direct tests
   test/authtoken-fallback.test.ts,project,direct fallback verdicts
 tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --import ./test/support/file-deadline.ts --test test/authtoken-fallback.test.ts,project,claude-hub,"2026-12-11T20:00:45.095Z",local_mutation,fix/authtoken-branch-version-stable
 close_reason: Fixed by the PR for #164; certified by CI coverage.
+github_close_reason: "Closed on GitHub as completed on 2026-12-11T20:30:49Z; closing PR https://github.com/unbraind/pm-memory/pull/165 (\"Cover the short npm token fallback independently of the installed pm CLI (fixes #164)\")"
+github_closed_at: "2026-12-11T20:30:49Z"
+github_created_at: "2026-12-11T20:00:26Z"
+github_link_only: false
 github_number: 164
+github_release: v2026.12.12
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-11T20:30:49Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/164"
 body: ""
