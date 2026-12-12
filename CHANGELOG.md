@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- Clear the moderate glob advisories in the development dependency graph ([pm-memory-osen](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-osen.toon))
+
 ## 2026.12.12 - 2026-12-12
 
 ### Fixed
