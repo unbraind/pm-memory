@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.15 - 2026-12-15
+
+### Dependencies
+
+- Bump unbraind/pm-ops/.github/workflows/daily-release.yml ([#172](https://github.com/unbraind/pm-memory/pull/172))
+- Bump the pm-toolchain group across 1 directory with 2 updates ([#175](https://github.com/unbraind/pm-memory/pull/175))
+- Bump the dependencies group with 2 updates ([#176](https://github.com/unbraind/pm-memory/pull/176))
+- Bump @types/node ([#173](https://github.com/unbraind/pm-memory/pull/173))
+
 ## 2026.12.13 - 2026-12-13
 
 ### Security
