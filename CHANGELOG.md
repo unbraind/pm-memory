@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.21 - 2026-12-21
 
 ### Closed
 
@@ -8,6 +8,7 @@
 
 ### Dependencies
 
+- Bump the codeql-action group across 1 directory with 2 updates ([#171](https://github.com/unbraind/pm-memory/pull/171))
 - Bump the pm-toolchain group with 2 updates ([#183](https://github.com/unbraind/pm-memory/pull/183))
 
 ## 2026.12.20 - 2026-12-20
