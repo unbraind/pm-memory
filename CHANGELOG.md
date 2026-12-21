@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Closed
+
+- Closed: Daily gated issue sync is failing ([pm-memory-github-f33c4a70a040-150](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-150.toon))
+
+### Dependencies
+
+- Bump the pm-toolchain group with 2 updates ([#183](https://github.com/unbraind/pm-memory/pull/183))
+
 ## 2026.12.20 - 2026-12-20
 
 No changes.
