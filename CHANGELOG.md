@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Other
+
+- Move the release caller to the newest pm-ops daily-release pin ([pm-memory-release-caller-contract](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-caller-contract.toon))
+
 ## 2026.12.22 - 2026-12-22
 
 ### Dependencies
