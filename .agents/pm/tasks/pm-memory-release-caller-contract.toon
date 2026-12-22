@@ -6,16 +6,17 @@ status: closed
 priority: 1
 tags[2]: pm-ops,release
 created_at: "2026-12-22T11:46:50.811Z"
-updated_at: "2026-12-22T12:12:07.924Z"
+updated_at: "2026-12-22T12:18:32.055Z"
 closed_at: "2026-12-22T12:00:08.270Z"
 completed_at: "2026-12-22T12:00:08.270Z"
 author: pi-glm
 resolution: "The package tests only its own release caller, so nothing had to be removed."
 expected_result: The caller tests pass with the current pm-ops release workflow.
 actual_result: They pass.
-comments[2]{created_at,author,text}:
+comments[3]{created_at,author,text}:
   "2026-12-22T11:47:41.418Z",pi-glm,"Result: release.yml pins pm-ops daily-release.yml@76ca641441131f37604518c7081f4f2c64775942 (v2026.12.22); the pm-ops changelog 2026.12.11 to 2026.12.22 asks callers for no new inputs or permissions. No assertion on pm-ops internals exists in this package: test/release-workflow.test.ts and test/release-approval.test.ts check only the caller (full SHA pin with tag comment, one delegated job, job-scoped permissions without workflow-level rights or secrets, schedule and dispatch inputs, release-enabled and reconcile inputs, changelog scripts carrying --include-empty and --dependency-updates), so nothing was removed.\n\nMutation proof (each restored afterwards, suite green again): pin rewritten to a branch name fails 'release YAML is valid and delegates to exactly one canonical SHA-pinned job'; removing the caller's id-token write fails 'caller grants the shared transaction permissions without workflow-level privileges or secrets'; renaming package script release:notes fails 'generation, checking and notes explicitly allow empty release sections before shared persistence ships' and 'package changelog entry points retain dependency updates'.\n\nGates: typecheck, lint, duplication and docstring pass; 37 caller tests pass."
   "2026-12-22T12:12:07.922Z",claude-orchestrator,"Greptile review of PR: the caller also needed the tag continuation. Added the optional publication-commit input and the main-or-release-tag condition from the pm-ops template; the pm-ops caller check now reports no capability gap. Correction to the earlier note: the pm-ops docs do describe this input as an opt-in."
+  "2026-12-22T12:18:32.054Z",claude-orchestrator,"Reproduced caller check, inspectReleaseCaller from pm-ops/release-caller (installed pm-ops), run on .github/workflows/release.yml with the live pm-ops release tags. Before (origin/main): {\"status\":\"verified\",\"errors\":[],\"notes\":[\"moved-main continuation is unavailable for this caller: it declares no publication-commit workflow_dispatch input; adopting the released caller template opts in\",\"tag continuation is disabled for this caller: its main-only release-enabled guard refuses a bot tag dispatch, which is narrower than the main-or-release-tag guard\"]}. After (this branch): {\"status\":\"verified\",\"errors\":[]}. This replaces the earlier statement about the changelog: the changelog names no required change, and docs/reusable-release.md describes publication-commit as an opt-in that legacy callers lack."
 files[2]{path,scope}:
   .github/workflows/release.yml,project
   test/release-workflow.test.ts,project
