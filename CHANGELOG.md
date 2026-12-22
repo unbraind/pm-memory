@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.22 - 2026-12-22
+
+### Dependencies
+
+- Bump the pm-toolchain group with 2 updates ([#188](https://github.com/unbraind/pm-memory/pull/188))
+- Bump unbraind/pm-github/.github/workflows/pm-github-sync.yml ([#111](https://github.com/unbraind/pm-memory/pull/111))
+
 ## 2026.12.21 - 2026-12-21
 
 ### Closed
