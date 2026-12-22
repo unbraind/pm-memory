@@ -14,4 +14,4 @@ permissions:
 jobs:
   gated-sync:
     if: github.repository == 'unbraind/pm-memory'
-    uses: unbraind/pm-github/.github/workflows/pm-github-sync.yml@3e453a856a0327acf6cc241ad6a15179b5ee9c54 # pm-github 2026.11.25
+    uses: unbraind/pm-github/.github/workflows/pm-github-sync.yml@9e07a849280daea40b42aee184782af028afa0c6 # pm-github 2026.12.18
