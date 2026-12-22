@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Other
+
+- Move the release caller to the newest pm-ops daily-release pin ([pm-memory-release-caller-contract](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-caller-contract.toon))
+
 ### Dependencies
 
 - Bump the pm-toolchain group with 2 updates ([#188](https://github.com/unbraind/pm-memory/pull/188))
