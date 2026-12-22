@@ -146,3 +146,117 @@ Documentation and tracker changes retain identity/private-path validation, packa
 PRRT_kwDOVPw2oc63t_LY, PRRT_kwDOVPw2oc63t_LZ and PRRT_kwDOVPw2oc63t_Ld are valid. Raise the recorded targeted check timeout to 600 seconds; share Bash prerequisite detection with CI enforcement; use the npm JavaScript entrypoint on Windows with discrete arguments in packed acceptance. Tooling validation caught duplicated Bash checks; extracting the shared prerequisite helper restored zero duplication. Targeted docs, routing, npm launcher, packed-file and identity checks passed.
 
 The cheap tier excludes only inert tracker record formats; executable tracker changes keep product gates. `test/ci-routing.test.ts` executes each detector with inert and executable tracker paths. Product deadlines, full-depth cases and coverage thresholds are unchanged.
+
+## Full-depth daily release
+
+The SHA-pinned pm-ops workflow runs the complete npm and Bun release gates in
+series on the stamped release tree. This also covers both packed-consumer
+acceptance runs and all four 100% coverage thresholds for each package-manager
+lane. The PR and deep workflows retain their existing budgets. Hourly runs
+reconcile durable intent, and tag continuations use prior verified evidence.
+
+Run 51053619124 spent 124m52s in release checks, including 59m37s and 59m30s
+in the two 1,123-test coverage runs. The TAP durations below are per-test
+elapsed seconds, inclusive of child and filesystem time. They rank by the
+slower of the two observations. [Release run](https://github.com/unbraind/pm-memory/actions/runs/51053619124).
+
+| File under `test/` and full-depth case | npm (s) | Bun (s) |
+| --- | ---: | ---: |
+| `import-state.test.ts`, owned-field add/change/remove, 500 sequences × 3 steps | 466.17 | 468.78 |
+| `portable-grammar-law.test.ts`, current grammar, 500 | 356.26 | 301.06 |
+| `sdk-review-r8.test.ts`, 220 × 4 KiB sources, two harnesses | 319.07 | 314.83 |
+| `portable-fidelity.test.ts`, legacy fidelity, 500 | 261.34 | 269.68 |
+| `portable-laws.test.ts`, ownership identity, 500 | 243.14 | 246.02 |
+| `portable-forward-bootstrap.test.ts`, bootstrap, 31 | 224.52 | 213.65 |
+| `portable-forward-peer-create.test.ts`, native peer creates, 248 | 135.79 | 213.24 |
+| `portable-laws.test.ts`, foreign ownership, 500 | 118.60 | 189.64 |
+| `portable-document-law.test.ts`, document law, 500 | 180.29 | 177.95 |
+| `portable-model-17.test.ts`, replay indices 425–449, 25 | 163.88 | 122.61 |
+
+| Other depth-selected test | Full count | npm (s) | Bun (s) |
+| --- | ---: | ---: | ---: |
+| `portable-laws.test.ts`, ownership locality | 500 | 131.91 | 129.21 |
+| `portable-model-00.test.ts` through `portable-model-19.test.ts`, replay | 25 each | 81.50–163.88 | 93.16–147.72 |
+| `portable-forward-peer-update.test.ts`, native peer updates | 208 | 118.59 | 144.91 |
+| `portable-forward-peer-linked.test.ts`, native peer linked creates | 34 | 78.16 | 46.86 |
+| `portable-forward-crash-create.test.ts`, crashes at create boundaries | 60 | 28.32 | 32.70 |
+| `portable-forward-crash-update.test.ts`, crashes at update boundaries | 52 | 33.50 | 32.45 |
+| `portable-forward-crash-linked.test.ts`, crashes at linked boundaries | 34 | 33.16 | 21.60 |
+| `portable-forward-recovery.test.ts`, recovery with peer edits | 48 | 105.55 | 32.47 |
+| `memory.test.ts`, random UTF-8 budget sets | 300 | 2.86 | 2.76 |
+| `review-r9.test.ts`, randomized consolidation | 500 | 0.90 | 0.95 |
+| `source-safety.test.ts`, path normalization | 2,000 | 0.01 | 0.01 |
+| `source-safety.test.ts`, scalar adaptations | 1,000 | 0.11 | 0.11 |
+| `sdk-review-r8.test.ts`, quoted scanner corpus | 512 seeds (2,318 entries) | 0.33 | 0.35 |
+
+The model files collectively verify 22,933 SDK-read steps. The fixed plan and
+seed ledger checks verify completeness at both depths.
+`ci-lifecycle.test.ts` checks the depth selector itself with fixed assertions.
+
+The long model, fidelity, law and owned-state cases already call the SDK inside
+batch workers. They combine JavaScript work with tracker copies, reads,
+transactions and coverage writes. The aggregate inventory case performs its SDK
+imports and exports in one process. The forward peer cases also wait for a real
+separate writer at transaction boundaries. The logs do not break those times
+down by CPU, worker startup, lock waits or disk. A separate local quick sample
+of one five-sequence model batch took 95.33s elapsed, with 42.18s user CPU and
+11.21s system CPU. The shared-host sample shows substantial CPU and off-CPU
+time, without attributing the latter to a specific cause. Prepared schema and several
+fixture corpora are already shared within each pool. Model workers intentionally
+bound the SDK and coverage lifetime, and the forward tests need their separate
+process and lock semantics. The gate builds more than once, but its non-coverage
+work accounts for about six minutes across both lanes.
+
+### Prepared-tree matrix interface
+
+The existing caller remains in force. pm-ops v2026.12.22 requires one reusable
+call job with no extra job keys such as `needs`. In addition, caller jobs on
+`github.sha` would miss the stamped `package.json`, lockfile,
+`manifest.json`, extension version constants, generated `CHANGELOG.md` and
+the release candidate stamp, as well as a build from these prepared inputs.
+
+A future pm-ops opt-in can pass a candidate Git bundle from preparation to a
+matrix after `should_release` is true, within the reusable workflow's existing
+daily-release concurrency group. A shard-count input can select eight indices
+(0 through 7) for each package manager. Use the same tagged history, Node
+version, checkout path and prepared tree. Use the existing install, lifecycle and build policy
+on each candidate checkout. Restore the tracked merge-driver fence after
+installation as the current workflow does before packing.
+
+```sh
+npm run coverage:collect -- npm "$RUNNER_TEMP/coverage-shards" 8 "$SHARD_INDEX"
+bun run coverage:collect bun "$RUNNER_TEMP/coverage-shards" 8 "$SHARD_INDEX"
+```
+
+Each job uses the matching command. The collector uses full depth regardless
+of ambient depth. It assigns each sorted test-file index modulo eight, retaining
+the existing model files' sequence-index ranges and every receipt check inside
+each file. Each successful job uploads its lane/index directory with the raw
+V8 data and receipt together. In the corresponding join job, reassemble the
+eight directories under the matching lane and run its report command.
+
+```sh
+npm run coverage:report -- npm "$RUNNER_TEMP/coverage-shards" 8
+bun run coverage:report bun "$RUNNER_TEMP/coverage-shards" 8
+```
+
+Require successful matrix jobs and both successful reports before the request.
+The collector records the test files and raw file inventory only after a green
+run. The report verifies every receipt against the independently derived plan,
+candidate tree, Node version, checkout path and lane, then joins raw V8 data
+through the existing inventory and four thresholds. The workflow must bind
+artifacts to the current run attempt, verify the prepared tree at each handoff,
+and retain the non-coverage parts of both release gates and exact-byte packing.
+A moved-base or date restart needs a new prepared tree and fresh checks.
+Hourly reconciliation, retirement, no-release decisions and tag continuations
+must never start the matrix.
+
+The proposed critical path is an estimate, pending a hosted run. Assigning the
+published top-level TAP durations to eight shards puts 20.6 minutes of mapped
+test time on the heaviest shard. Charging it all ten minutes of unmatched
+test durations and assuming two file slots gives roughly 24 minutes with a
+worst-case single-file tail. Adding about 11 minutes of observed setup,
+non-coverage checks and request scheduling gives about 35 minutes before new
+artifact overhead. Summing the test durations serially within that shard gives
+about 42 minutes on the same baseline. Runner contention, artifact transfer
+and queue time still need to be measured with the matrix enabled.

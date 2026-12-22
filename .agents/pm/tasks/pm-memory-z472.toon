@@ -6,8 +6,27 @@ status: open
 priority: 2
 tags[2]: ci,release
 created_at: "2026-12-22T14:17:58.569Z"
-updated_at: "2026-12-22T14:17:58.569Z"
+updated_at: "2026-12-22T17:13:40.267Z"
 author: claude-orchestrator
 estimated_minutes: 240
 acceptance_criteria: Every full-depth sequence that runs before a release today still runs before a release and still blocks it; the pre-publish checks finish in under 45 minutes; combined coverage is still enforced at the package thresholds.
+comments[6]{created_at,author,text}:
+  "2026-12-22T16:45:34.033Z",codex-sol,"Run 51053619124 records 1,123 tests on each of npm (59m37s) and Bun (59m30s) under coverage. The heaviest tests are owned native state, grammar, aggregate inventory, fidelity, ownership and forward boundaries. The v2026.12.22 caller validator rejects extra jobs and needs, and prepare stamps versions/changelog before verification. Plan: package-side disjoint full-depth file shards and fail-closed combined coverage for a future prepared-tree pm-ops matrix. Keep the existing release gate active."
+  "2026-12-22T16:55:18.520Z",codex-sol,"Evidence from run 51053619124: checks took 124m52s, with 1,123 passing tests under coverage in each serial npm/Bun lane. No per-test CPU or wait breakdown is available from the release logs. A local five-sequence quick model sample took 95.33s elapsed, 42.18s user CPU and 11.21s system CPU. docs/ci-tiers.md includes the depth inventory, slowest cases, and a 35–42 minute computed projection for an eight-by-two post-stamp matrix before new artifact costs."
+  "2026-12-22T16:55:21.201Z",codex-sol,"The package now provides coverage:collect and coverage:report. The partition test proves the exact test-file set and all 500 model indices. Real V8 fixture regressions reject missing, duplicate, incomplete, failed and wrong-tree evidence, then enforce 100% in all four dimensions on combined coverage. Behavioral mutation proof: routing indices over count minus one failed the partition assertion, and reverting c8 to execute tests during the report failed the combined-coverage regression. Restored code passed the focused tests and scoped c8 measured scripts/coverage-gate.ts at 100/100/100/100. The pm test mode none was refused with a source workspace and the default schema-mode retry passed. Project test evidence tracking is disabled, so the result is recorded here."
+  "2026-12-22T16:55:22.764Z",codex-sol,"Activation is tracked in pm-memory-release-shards-pm-ops. The pinned reusable workflow still checks the stamped tree with both full gates. A post-stamp candidate matrix in pm-ops must require all shard jobs and both coverage reports, preserve both lanes of non-coverage checks, and pack the exact prepared tree. Hourly reconciliation and tag continuation remain on the existing path. Full local npm and Bun release gates were outside this run budget."
+  "2026-12-22T16:55:49.100Z",codex-sol,"Final focused run passed 56 tests with zero failures, cancellations or skips. typecheck, lint, docstring (284 declarations) and duplication (0%) passed. The linked test passed via pm as well. The full 45 minute acceptance remains open pending adoption and a timed hosted release."
+  "2026-12-22T17:13:40.265Z",claude-orchestrator,"Orchestrator review of the package part: 54 of 54 focused tests pass, typecheck and lint pass, and the npm package contains no scripts or test files. The item stays open until the pm-ops matrix runs in a release and its duration is measured."
+files[6]{path,scope}:
+  package.json,project
+  scripts/coverage-gate.ts,project
+  test/release-coverage.test.ts,project
+  test/release-workflow.test.ts,project
+  test/support/coverage-tests.ts,project
+  test/support/release-coverage.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/release-coverage.test.ts test/release-workflow.test.ts test/portable-model.test.ts test/tooling.test.ts,project,codex-sol,"2026-12-22T16:51:09.867Z",local_mutation,perf/parallel-release-checks
+docs[2]{path,scope}:
+  docs/ci-tiers.md,project
+  README.md,project
 body: ""

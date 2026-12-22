@@ -44,6 +44,8 @@
     "prepare": "node scripts/prepare-merge-driver.ts",
     "merge:install": "pm merge install",
     "coverage": "npm run build && npm run build:test && node scripts/coverage-gate.ts",
+    "coverage:collect": "node test/support/release-coverage.ts collect",
+    "coverage:report": "node test/support/release-coverage.ts report",
     "verify:release-publish-attestation": "node scripts/verify-release-publish-attestation.ts",
     "identity:check": "node scripts/identity-gate.ts",
     "bench": "node scripts/bench.ts"

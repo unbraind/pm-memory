@@ -37,6 +37,7 @@ import { createRequire } from "node:module";
 import { join, relative, resolve, sep } from "node:path";
 
 import { commandRoot, isMainInvocation } from "./main-invocation.ts";
+import { coverageTestArguments } from "../test/support/coverage-tests.ts";
 
 /** Coverage dimensions enforced independently, matching the c8 summary keys. */
 const DIMENSIONS = ["statements", "branches", "functions", "lines"] as const;
@@ -112,6 +113,8 @@ type CoverageSummary = {
 
 /** Injectable runner and stream boundaries, so the suite measures this gate with itself. */
 export interface CoverageGateOptions {
+  /** Report previously collected V8 runs after the release shard receipts have been verified. */
+  readonly rawCoverageDirectory?: string;
   /**
    * Runner override: the executable and the launcher script it is handed.
    * Tests substitute a failing or report-less runner to reach the refusal
@@ -232,7 +235,7 @@ function resolveC8Launcher(): string {
 }
 
 /**
- * Run c8 over the configured tests and return the runner's exit status.
+ * Run c8 over the configured tests or report collected V8 data and return its exit status.
  *
  * `NODE_V8_COVERAGE` and `NODE_TEST_CONTEXT` are removed from the child
  * environment: this gate itself runs inside an outer coverage run during the
@@ -246,13 +249,15 @@ function runC8(root: string, config: CoverageGateConfig, inventory: SourceInvent
   const env = { ...testEnvironment(process.env), TZ: "UTC" } as NodeJS.ProcessEnv;
   for (const key of Object.keys(env)) if (/^NODE_V8_COVERAGE$/i.test(key)) delete env[key];
   const excludes = [...C8_EXCLUDES, ...(config.skipDirs ?? []).map(name => `**/${name}/**`)];
+  const raw = options.rawCoverageDirectory;
   const result = spawnSync(
     runner.executable,
     [
       runner.script,
+      ...(raw === undefined ? [] : ["report"]),
       "--all",
       "--temp-directory",
-      join(root, "coverage", "tmp"),
+      raw ?? join(root, "coverage", "tmp"),
       ...inventory.include.flatMap(pattern => ["--include", pattern]),
       ...excludes.flatMap(pattern => ["--exclude", pattern]),
       "--reporter=json-summary",
@@ -261,12 +266,7 @@ function runC8(root: string, config: CoverageGateConfig, inventory: SourceInvent
       "--reporter=text",
       "--reports-directory",
       join(root, "coverage"),
-      process.execPath,
-      "--import",
-      new URL("../test/support/file-deadline.ts", import.meta.url).href,
-      "--test",
-      "--test-concurrency=2",
-      ...config.tests,
+      ...(raw === undefined ? [process.execPath, ...coverageTestArguments(config.tests)] : []),
     ],
     { cwd: root, env, stdio: "inherit" },
   );

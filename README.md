@@ -768,7 +768,7 @@ Ref scope is HEAD plus every ref present in the selected clone. The ref digest c
 | 3 | Near duplicate or source/export conflict | Update the existing slug, force a distinct fact, or choose an empty export directory |
 | 4 | Privacy refusal or incomplete Git audit | For memory writes, remove credentials or explicitly allow an intended email. For audits, select a complete local repository. |
 
-`npm run release:check` and `bun run release:check` run the fleet gates. The CI workflow tests run the workflow's own steps with `bash` and `jq`, as GitHub's runners do: a local run without either tool skips those two tests and names the missing tool, while a run with `CI` set fails instead. Publication is separately held by the manual-only workflow and the maintainer-controlled release enable variable.
+`npm run release:check` and `bun run release:check` run the fleet gates. The CI workflow tests run the workflow's own steps with `bash` and `jq`, as GitHub's runners do: a local run without either tool skips those two tests and names the missing tool, while a run with `CI` set fails instead. The daily release gates the stamped candidate with the full npm and Bun checks. Hourly runs only reconcile release intent. The maintainer-controlled release approval still applies. [CI and release checks](docs/ci-tiers.md).
 
 ## Optional local semantic recall
 
