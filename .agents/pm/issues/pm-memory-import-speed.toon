@@ -2,15 +2,19 @@ id: pm-memory-import-speed
 title: Speed up first import of many portable memories
 description: "Measure first and unchanged portable imports and reduce repeated write and planning work while preserving per-item conflict detection, forward recovery, and ownership."
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[2]: performance,portable-import
 created_at: "2026-12-23T20:59:59.756Z"
-updated_at: "2026-12-23T22:24:30.329Z"
+updated_at: "2026-12-23T22:36:33.233Z"
+closed_at: "2026-12-23T22:36:33.203Z"
+completed_at: "2026-12-23T22:36:33.203Z"
 author: codex-sol
 acceptance_criteria: "Measure 60, 120 and 300 files with the packed CLI extension and preserve the existing import and recovery contracts."
-actual_result: "The packed 300-file first import improved from 144.38 s to 73.91 s and the unchanged repeat from 9.91 s to 5.43 s. The locked conflict checks, two native publication phases and recovery evidence remain in place."
-comments[11]{created_at,author,text}:
+resolution: "The disposable preview runs without transaction journals, each write stores one compact recovery proposal instead of two complete plans, and history that was already read is reused."
+expected_result: "Large imports are clearly faster with the same documents, exports, conflict checks and crash recovery."
+actual_result: "300 files: first import 134.9 s to 76.4 s, unchanged repeat 9.0 s to 5.7 s. Exports are equal and four hard kills during writes lose and duplicate nothing."
+comments[12]{created_at,author,text}:
   "2026-12-23T21:00:05.250Z",codex-sol,"Owner baseline for 60, 120 and 300 new files: 19.9 s, 41.5 s and 134.9 s. The unchanged 300-file repeat was 9.0 s. Reproducing with a packed extension and measuring the SDK and package costs before changing the write path."
   "2026-12-23T21:14:23.059Z",codex-sol,"Packed CLI reproduction on the local four-core host: 60 first/repeat 19.54/2.72 s, 120 first/repeat 41.98/5.08 s, 300 first/repeat 144.38/9.91 s. The 300-file baseline overlapped a profiling run. The instrumented 120-file first import spent 17.81 s in one private SDK batch, 5.83 s in 478 item-level intent saves, 0.96 s in 120 locked complete lists and 26.46 s in 239 live SDK coordinators inclusive of their work. Replacing the scratch transaction and retaining one compact proposal per write measured 81.83 s first and 6.36 s repeat at 300 in an intermediate packed run."
   "2026-12-23T21:14:24.235Z",codex-sol,"The SDK create and update dependency defaults differ in source_kind. Folding the stages would also change which live policies run and when a dependent is admitted relative to peer writes. Keep edge-free births, native link updates and per-write publication journals. Locked complete slug checks stay per create because the public metadata projection cursor is derived and cannot certify freshness against all writers at the hook boundary."
@@ -22,6 +26,7 @@ comments[11]{created_at,author,text}:
   "2026-12-23T22:12:01.479Z",codex-sol,"The linked PM test run passed all 300 tests across 31 files, with no failures or skips, including the 500 seeded import-state sequences and the full-depth forward crash and peer schedules. The final source and tests passed the npm and Bun typecheck, lint, docstring and duplication gates. Production dependency audit and publish attestation also passed."
   "2026-12-23T22:13:23.779Z",codex-sol,"The final-source import-state property rerun passed the supported 50-seed quick workload and all 150 steps. The full linked run began before the planning read recheck was restored, and the affected peer-history replacement test also passed after that restore."
   "2026-12-23T22:24:30.329Z",codex-sol,"The npm and Bun release:check:remaining gates passed. Each ran six packed consumer acceptance tests with no failures or skips. Changelog regeneration added a link to an existing dependency entry. The item is open and the codex-sol claim has been released."
+  "2026-12-23T22:36:31.744Z",claude-orchestrator,"Orchestrator verification with the packed build: 300 files first 76.4 s, repeat 5.7 s (released version 134.9 s and 9.0 s). Exports equal the released version after masking the policy digest, which covers random item ids. Four SIGKILLs at 18, 146, 300 and 300 written items: the next run completes, every slug exists once, the export is equal and history drift is zero. Reading history replies to eight tampered streams exactly like getItemAt. The targets of 45 s and 5 s are not met; the remaining time is mostly native SDK writes."
 files[17]{path,scope}:
   src/native-host.ts,project
   src/native-revision.ts,project
@@ -44,4 +49,5 @@ tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,
   node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/import-*.test.ts test/native-revision*.test.ts test/portable-forward*.test.ts test/portable.test.ts test/portable-admission.test.ts test/portable-collision.test.ts test/portable-critical.test.ts test/portable-document-aba.test.ts test/portable-host.test.ts test/portable-identity.test.ts test/portable-import-operations.test.ts test/portable-lossless.test.ts test/portable-origin.test.ts test/portable-ownership.test.ts test/portable-plan.test.ts test/portable-preview.test.ts test/portable-publication.test.ts test/portable-recovery-controls.test.ts test/portable-validation.test.ts test/sdk-adoption.test.ts test/sdk-final-round.test.ts,project,3600,codex-sol,"2026-12-23T21:16:44.406Z",local_mutation,perf/import-batch
 docs[1]{path,scope}:
   docs/sdk-adoption.md,project
+close_reason: "Fixed slow imports of many memories: importing 300 files takes about half the time, and repeating an unchanged import about 40 percent less."
 body: ""

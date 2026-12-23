@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Speed up first import of many portable memories ([pm-memory-import-speed](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-import-speed.toon))
+
 ### Dependencies
 
 - Bump the dependencies group across 1 directory with 3 updates ([#184](https://github.com/unbraind/pm-memory/pull/184))
