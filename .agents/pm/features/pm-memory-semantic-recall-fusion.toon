@@ -2,14 +2,19 @@ id: pm-memory-semantic-recall-fusion
 title: Preserve vector recall with exact lexical evidence
 description: "On 64 invented paraphrases, shipped hybrid recall@1 is 18/64 versus 47/64 for cosine; recall@5 is 43/64 versus 58/64 and MRR is 0.442726 versus 0.820197."
 type: Feature
-status: in_progress
+status: closed
 priority: 2
 tags: []
 created_at: "2026-12-23T12:59:29.784Z"
-updated_at: "2026-12-23T13:21:51.779Z"
+updated_at: "2026-12-23T13:26:52.510Z"
+closed_at: "2026-12-23T13:26:52.486Z"
+completed_at: "2026-12-23T13:26:52.486Z"
 author: codex-sol
 acceptance_criteria: "Explain rank reversals from per-query scores and freeze a deterministic design and held-out split before evaluating candidate rules.; Held-out recall@1, recall@5 and MRR are within 1/N of cosine; invented exact-lookup queries are within 1/N of lexical on all three metrics.; Preserve byte-identical lexical off ranking, deterministic ties, prior semantics and the consolidation threshold; commit model and fixture provenance, per-query ranks, regression and docs."
 parent: pm-memory-0kwy
+resolution: "The score is the signed cosine plus one point for a query literal that a single memory contains, plus the small pin and age prior."
+expected_result: The mix reaches the recall of the vectors alone and keeps exact lookups.
+actual_result: "Held out recall@1 71.9 percent, recall@5 90.6 percent, MRR 0.815, equal to cosine alone; 16 of 16 identifier queries first. Two benchmark runs give identical results."
 comments[5]{created_at,author,text}:
   "2026-12-23T12:59:48.706Z",codex-sol,"Freeze paraphrase IDs as their unique gold slugs, sort by ascending SHA-256 hex of the UTF-8 ID, and use the first 32 for design and the last 32 for held-out evaluation. Keep the archived 64-memory fixture byte-identical. Use a separate invented corpus for exact lookups. The archived results contain ranks only; reproduce their scores with the same locally installed model digest before assessing candidate rules."
   "2026-12-23T13:01:41.316Z",codex-sol,"The matching local model reproduced all archived gold ranks. Of 47 cosine-first results, 32 lost first place in the old mix. Their median weighted lexical deficit was 0.237326 versus a median weighted cosine lead of 0.047780. Six old winners received full lexical weight from one term. On design (top-1 and top-5 counts, MRR), cosine was 24/29/0.825497, absolute lexical saturation 15/18/0.524762, min-max cosine 20/28/0.751079, RRF with k=60 12/18/0.475434, and exact-only 24/29/0.825497. Chose signed cosine plus a single unit boost for a whole rare literal and the existing 0.01 prior. A sole query token can be plain; a prose token must look like an identifier. A literal must occur in exactly one document. Exact lookup scores 16/16/1.000000 versus lexical 15/16/0.968750. This choice is frozen before running the held-out comparison."
@@ -29,4 +34,5 @@ docs[3]{path,scope}:
   ARCHITECTURE.md,project
   CHANGELOG.md,project
   README.md,project
+close_reason: "Semantic recall finds the right memory first in 72 percent of held-out questions instead of 31 percent, and exact identifiers always come first."
 body: ""
