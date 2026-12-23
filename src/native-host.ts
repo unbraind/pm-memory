@@ -107,7 +107,10 @@ async function guardedHostMutation(store: Store, id: string, guard: BeforeMutati
 export function guardedHostUpdate(store: Store, client: Store['client'], id: string, guard: BeforeMutationHook, options: Record<string, unknown>, prepared = false): Promise<UpdateResult> {
   return guardedHostMutation(store, id, guard, () => client.get(id, { full: true }), async () => {
     const revision = { ...options };
-    if (!prepared) {
+    // Dependency-only updates have no guidance to compare. Host discovery
+    // still reads the item and native policies still guard the actual write.
+    const dependencyOnly = Object.entries(options).every(([key, value]) => value === undefined || ['dep', 'depRemove', 'author', 'message'].includes(key));
+    if (!prepared && !dependencyOnly) {
       const { item } = await client.get(id, { full: true });
       nativeContentRevision(revision, item);
     }

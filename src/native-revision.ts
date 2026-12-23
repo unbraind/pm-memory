@@ -1,4 +1,4 @@
-import { canonicalDocument, serializeItemDocument, readSettings, resolveTransactionSchema, resolveItemTypeRegistry, locateItem, readLocatedItem, getHistoryPath, readHistoryEntries, hashHistoryStream, verifyHistoryEntries, runWithActiveExtensions, setActiveExtensionHooks, update } from '@unbrained/pm-cli/sdk';
+import { canonicalDocument, serializeItemDocument, readSettings, resolveTransactionSchema, resolveItemTypeRegistry, locateItem, readLocatedItem, getHistoryPath, readHistoryEntries, hashHistoryStream, verifyHistoryEntries, ensureMaterializedHistoryTarget, replayHistoryToTarget, resolveHistoryTarget, runWithActiveExtensions, setActiveExtensionHooks, update } from '@unbrained/pm-cli/sdk';
 import type { HistoryEntry, ItemDocument, PmSettings } from '@unbrained/pm-cli/sdk';
 import type { BeforeMutationHook } from '@unbrained/pm-cli/sdk/authoring';
 import type { Store } from './store.ts';
@@ -8,8 +8,15 @@ import { guardedHostUpdate } from './native-host.ts';
 
 /** Hydrated schema inferred from the SDK serializer's public resolver. */
 export type TrackerSchema = Awaited<ReturnType<typeof resolveTransactionSchema>>['schema'];
+/** Settings and schema shared by one read-only corpus observation. */
+export interface NativeReadContext { settings: PmSettings; schema: TrackerSchema }
 /** Resolve the same hydrated schema used by native SDK mutations. */
 export async function trackerSchema(workspace: string, settings?: PmSettings): Promise<TrackerSchema> { return (await resolveTransactionSchema(workspace, settings ?? await readSettings(workspace))).schema; }
+/** Capture both the SDK settings schema for history replay and the hydrated mutation schema. */
+export async function nativeReadContext(workspace: string, settings?: PmSettings): Promise<NativeReadContext> {
+  settings ??= await readSettings(workspace);
+  return { settings, schema: await trackerSchema(workspace, settings) };
+}
 
 /** Complete SDK document and immutable history position; no attribution is an ownership token. */
 export interface NativeProof { hash: string | null; history: string; length: number; version: string | null }
@@ -75,9 +82,17 @@ export async function commitNativeFields(store: Store, id: string, expected: Nat
 }
 /** Hash both native reads and SDK hook documents through the identical SDK canonical serializer. */
 export function documentHash(document: ItemDocument | null, schema?: TrackerSchema): string | null { return document === null ? null : digest(serializeItemDocument(canonicalDocument(document, { schema }), { schema })); }
+/** Resolve and verify a historical version from the same SDK stream used for its proof. */
+export function historicalDocument(entries: readonly HistoryEntry[], id: string, version: number, schema: PmSettings['schema']): ItemDocument {
+  const target = resolveHistoryTarget(String(version), entries);
+  const replayed = ensureMaterializedHistoryTarget(replayHistoryToTarget(entries, target.historyIndex), target);
+  const document = canonicalDocument(replayed as ItemDocument, { schema });
+  if (document.metadata.id !== id) throw new Error('Native history identifies another item');
+  return document;
+}
 /** Read the SDK document together with the history stream that verified it. */
-export async function nativeStateWithHistory(store: Store, id: string): Promise<{ document: ItemDocument | null; proof: NativeProof; entries: HistoryEntry[] }> {
-  const settings = await readSettings(store.workspace); const schema = await trackerSchema(store.workspace, settings);
+export async function nativeStateWithHistory(store: Store, id: string, context?: NativeReadContext): Promise<{ document: ItemDocument | null; proof: NativeProof; entries: HistoryEntry[] }> {
+  const { settings, schema } = context ?? await nativeReadContext(store.workspace);
   const located = await locateItem(store.workspace, id, settings.id_prefix, settings.item_format, resolveItemTypeRegistry(settings).type_to_folder);
   const entries = await readHistoryEntries(getHistoryPath(store.workspace, id), id);
   const document = located === null ? null : (await readLocatedItem(located, { schema })).document;
@@ -86,19 +101,25 @@ export async function nativeStateWithHistory(store: Store, id: string): Promise<
 }
 
 /** Read verified native content without retaining its history stream. */
-export async function nativeState(store: Store, id: string): Promise<{ document: ItemDocument | null; proof: NativeProof }> {
-  const { document, proof } = await nativeStateWithHistory(store, id);
+export async function nativeState(store: Store, id: string, context?: NativeReadContext): Promise<{ document: ItemDocument | null; proof: NativeProof }> {
+  const { document, proof } = await nativeStateWithHistory(store, id, context);
   return { document, proof };
 }
 
 /** Bind the exact planning corpus to immutable history before exposing the read boundary. */
-export async function observeTargets(store: Store, corpus: Awaited<ReturnType<Store['client']['listAllComplete']>>['items']): Promise<ReadonlyMap<string, Awaited<ReturnType<typeof nativeState>>>> {
-  const schema = await trackerSchema(store.workspace);
+export async function observeTargets(store: Store, corpus: Awaited<ReturnType<Store['client']['listAllComplete']>>['items'], context?: NativeReadContext): Promise<ReadonlyMap<string, Awaited<ReturnType<typeof nativeState>>>> {
+  const native = context ?? await nativeReadContext(store.workspace);
   const observed = new Map<string, Awaited<ReturnType<typeof nativeState>>>();
-  for (const { body, ...metadata } of corpus) {
-    const state = await nativeState(store, metadata.id);
-    if (documentHash({ metadata, body: String(body ?? '') }, schema) !== state.proof.hash) throw new MemoryError('conflict', 'Observed native corpus changed before history capture', 'Export the current item and retry; no newer base was adopted');
-    observed.set(metadata.id, state);
+  for (let offset = 0; offset < corpus.length; offset += 16) {
+    const batch = await Promise.allSettled(corpus.slice(offset, offset + 16).map(async ({ body, ...metadata }) => {
+      const state = await nativeState(store, metadata.id, native);
+      if (documentHash({ metadata, body: String(body ?? '') }, native.schema) !== state.proof.hash) throw new MemoryError('conflict', 'Observed native corpus changed before history capture', 'Export the current item and retry; no newer base was adopted');
+      return [metadata.id, state] as const;
+    }));
+    for (const row of batch) {
+      if (row.status === 'rejected') throw row.reason;
+      observed.set(...row.value);
+    }
   }
   return observed;
 }

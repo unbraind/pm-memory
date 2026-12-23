@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { canonicalDocument, parseItemDocument, certifyCompleteListResult, getItemAt, getHistoryPath, readHistoryEntries, hashHistoryStream, runWithActiveExtensions, create, update, commitWorkspaceTransaction, itemDocumentToMutationOptions, resolveRuntimeFieldRegistry, readItemRevision, readWorkspaceTransaction, withExpectedItemRevisions, isItemRevisionConflict } from '@unbrained/pm-cli/sdk';
+import { canonicalDocument, parseItemDocument, certifyCompleteListResult, getHistoryPath, readHistoryEntries, hashHistoryStream, runWithActiveExtensions, create, update, commitWorkspaceTransaction, itemDocumentToMutationOptions, resolveRuntimeFieldRegistry, readItemRevision, readWorkspaceTransaction, withExpectedItemRevisions, isItemRevisionConflict } from '@unbrained/pm-cli/sdk';
 import type { ItemDocument, WorkspaceTransactionJsonValue, WorkspaceTransactionCommitResult } from '@unbrained/pm-cli/sdk';
 import type { BeforeMutationHook } from '@unbrained/pm-cli/sdk/authoring';
 import type { ImportPlan, PortableMutation } from './portable-plan.ts';
@@ -12,7 +12,7 @@ import { birthDocument, canonicalBirth } from './portable-preview.ts';
 import { digest, MemoryError } from './core.ts';
 
 import { guardedHostCreate, guardedHostUpdate } from './native-host.ts';
-import { installStandaloneGuard, documentHash, nativeState, nativeStateWithHistory, sameNativeProof, trackerSchema } from './native-revision.ts';
+import { installStandaloneGuard, documentHash, historicalDocument, nativeReadContext, nativeState, nativeStateWithHistory, sameNativeProof, trackerSchema } from './native-revision.ts';
 import type { NativeProof } from './native-revision.ts';
 
 export { validNativeProof } from './native-revision.ts';
@@ -65,8 +65,9 @@ export function assertBase(id: string, base: ItemDocument | null, before: ItemDo
 async function publicationResult(store: Store, pending: Publication): Promise<{ owner: string; targets: OwnedTarget[] } | undefined> {
   const entries = await readHistoryEntries(getHistoryPath(store.workspace, pending.id), pending.id); const length = pending.before.length + 1;
   if (pending.message === undefined || entries.length < length || entries[pending.before.length].message !== pending.message || hashHistoryStream(entries.slice(0, pending.before.length)) !== pending.before.history) return undefined;
-  const { document } = await getItemAt(pending.id, String(length), { pmRoot: store.workspace });
-  if (documentHash(document, await trackerSchema(store.workspace)) !== pending.proposed) return undefined;
+  const { settings, schema } = await nativeReadContext(store.workspace);
+  const document = historicalDocument(entries, pending.id, length, settings.schema);
+  if (documentHash(document, schema) !== pending.proposed) return undefined;
   const target = { ...pending.target, proof: { hash: pending.proposed, length, history: hashHistoryStream(entries.slice(0, length)), version: document.metadata.updated_at } };
   return { owner: 'pm-memory-policy-ownership:1', targets: [target] };
 }
@@ -161,7 +162,7 @@ async function writeForward(store: Store, plan: ImportPlan, mutation: PortableMu
           throw new CompletedInput();
         }
         plan.publication = { id: mutation.id, transactionId: identity.transactionId, message, stepId, before: state.proof, proposed: documentHash(context.after, schema)!, target };
-        await savePlan(store, plan);
+        await savePlan(store, plan, true);
       } catch (error) { failure = error; throw error; }
     };
     if (store.hostClient === undefined) installStandaloneGuard(guard, 'pm-memory-forward-base');
@@ -201,7 +202,9 @@ async function writeForward(store: Store, plan: ImportPlan, mutation: PortableMu
   }, compensate: retainForwardWrites }], onTransition: options.onTransition });
   if (completed !== undefined) Object.assign(plan.expected.find(row => row.id === mutation.id)!, { length: completed.length, history: completed.history, version: completed.version });
   if (plan.publication !== undefined) await assertPublicationResolved(store, plan.publication, receipt.results[stepId]);
-  delete plan.publication; await savePlan(store, plan);
+  // A committed receipt can be recovered idempotently if we stop here. Leave
+  // its proposal on disk until the next publication or the end of the import.
+  delete plan.publication;
   await options.onStep?.('publication');
 }
 /** Close runtime skips over all represented dependencies and report every affected item. */

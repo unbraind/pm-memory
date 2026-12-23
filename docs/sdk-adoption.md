@@ -26,6 +26,14 @@ document with that birth, normalizing only the two generated timestamps. The
 hook avoids a redundant TOON encode/decode pass within the SDK's five-second
 budget. The birth history seal and publication hash retain their existing format.
 
+The private preview runs native SDK creates and updates in order and checks
+slug uniqueness in its single-writer copy. Deleting the copy handles preview
+failure. In the live tracker the locked create guard still checks the complete
+corpus for a competing slug. Each native write records a compact, checksummed
+proposal in the existing intent envelope. Its committed journal proves the
+write, so recovery can settle that proposal even if the import stopped before
+replacing or removing it. Recovery then replans against the current tracker.
+
 ## Native mutation guards
 
 Guard discovery is a read-only evaluation with `dry_run: true`. The SDK

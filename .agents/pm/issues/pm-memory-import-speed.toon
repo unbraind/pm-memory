@@ -1,0 +1,39 @@
+id: pm-memory-import-speed
+title: Speed up first import of many portable memories
+description: "Measure first and unchanged portable imports and reduce repeated write and planning work while preserving per-item conflict detection, forward recovery, and ownership."
+type: Issue
+status: in_progress
+priority: 2
+tags[2]: performance,portable-import
+created_at: "2026-12-23T20:59:59.756Z"
+updated_at: "2026-12-23T21:19:21.453Z"
+assignee: codex-sol
+claim_principal: codex-sol
+author: codex-sol
+acceptance_criteria: "Measure 60, 120 and 300 files with the packed CLI extension and preserve the existing import and recovery contracts."
+comments[4]{created_at,author,text}:
+  "2026-12-23T21:00:05.250Z",codex-sol,"Owner baseline for 60, 120 and 300 new files: 19.9 s, 41.5 s and 134.9 s. The unchanged 300-file repeat was 9.0 s. Reproducing with a packed extension and measuring the SDK and package costs before changing the write path."
+  "2026-12-23T21:14:23.059Z",codex-sol,"Packed CLI reproduction on the local four-core host: 60 first/repeat 19.54/2.72 s, 120 first/repeat 41.98/5.08 s, 300 first/repeat 144.38/9.91 s. The 300-file baseline overlapped a profiling run. The instrumented 120-file first import spent 17.81 s in one private SDK batch, 5.83 s in 478 item-level intent saves, 0.96 s in 120 locked complete lists and 26.46 s in 239 live SDK coordinators inclusive of their work. Replacing the scratch transaction and retaining one compact proposal per write measured 81.83 s first and 6.36 s repeat at 300 in an intermediate packed run."
+  "2026-12-23T21:14:24.235Z",codex-sol,"The SDK create and update dependency defaults differ in source_kind. Folding the stages would also change which live policies run and when a dependent is admitted relative to peer writes. Keep edge-free births, native link updates and per-write publication journals. Locked complete slug checks stay per create because the public metadata projection cursor is derived and cannot certify freshness against all writers at the hook boundary."
+  "2026-12-23T21:19:21.453Z",codex-sol,"Behavioral reverts verified independently. The older intent path made 12 replacements instead of 7 for three linked files. Restoring the preview batch left a coordinator journal in the disposable tracker. Restoring the extra host reads caused four get dispatches instead of two. Both operation tests passed after all changes were restored. Typecheck, lint, docstring and duplication gates passed, with 0 percent duplication."
+files[15]{path,scope}:
+  src/native-host.ts,project
+  src/native-revision.ts,project
+  src/portable-ownership.ts,project
+  src/portable-plan.ts,project
+  src/portable-preview.ts,project
+  src/portable-write.ts,project
+  src/portable.ts,project
+  src/store.ts,project
+  src/transfer.ts,project
+  test/portable-forward-cases.ts,project
+  test/portable-import-operations.test.ts,project
+  test/portable-ownership.test.ts,project
+  test/portable-plan.test.ts,project
+  test/portable-publication.test.ts,project
+  test/portable-recovery-controls.test.ts,project
+tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/import-*.test.ts test/native-revision*.test.ts test/portable-forward*.test.ts test/portable.test.ts test/portable-admission.test.ts test/portable-collision.test.ts test/portable-critical.test.ts test/portable-document-aba.test.ts test/portable-host.test.ts test/portable-identity.test.ts test/portable-import-operations.test.ts test/portable-lossless.test.ts test/portable-origin.test.ts test/portable-ownership.test.ts test/portable-plan.test.ts test/portable-preview.test.ts test/portable-publication.test.ts test/portable-recovery-controls.test.ts test/portable-validation.test.ts test/sdk-adoption.test.ts test/sdk-final-round.test.ts,project,3600,codex-sol,"2026-12-23T21:16:44.406Z",local_mutation,perf/import-batch
+docs[1]{path,scope}:
+  docs/sdk-adoption.md,project
+body: ""
