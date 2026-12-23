@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Preserve vector recall with exact lexical evidence ([pm-memory-semantic-recall-fusion](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/features/pm-memory-semantic-recall-fusion.toon))
+
 ### Fixed
 
 - Use all four cores of a hosted runner for the CI tests ([pm-memory-ci-test-concurrency](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-ci-test-concurrency.toon))

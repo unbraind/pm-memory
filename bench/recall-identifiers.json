@@ -1,0 +1,182 @@
+{
+  "memories": [
+    {
+      "slug": "canopy-ledger",
+      "title": "Dispatch audit replay",
+      "body": "The quartz dispatcher stores replay markers under QZ_BATCH_MARK."
+    },
+    {
+      "slug": "paper-dispatch",
+      "title": "Batch marker maintenance",
+      "body": "Use QZ_BATCH_MARK_SHADOW for trial dispatches and discard the trial markers after replay."
+    },
+    {
+      "slug": "tide-mirror",
+      "title": "Mirror recovery",
+      "body": "A stalled copy signals TIDE-431 when the source lease expires."
+    },
+    {
+      "slug": "tide-receiver",
+      "title": "Lease expiration response",
+      "body": "TIDE-432 flags a lease that expired on the receiver during finalization."
+    },
+    {
+      "slug": "orchard-blueprint",
+      "title": "Channel routing overrides",
+      "body": "Make local route amendments in orchard.routes.yaml before running the planner."
+    },
+    {
+      "slug": "orchard-linter",
+      "title": "Review route changes",
+      "body": "The route checker selects orchard.routes.yaml.example when no project overrides have been created."
+    },
+    {
+      "slug": "drift-queue",
+      "title": "Spool quarantine",
+      "body": "A spool marked veltrune must stay sealed until the next intake pass."
+    },
+    {
+      "slug": "drift-cleanup",
+      "title": "Quarantine cleanup",
+      "body": "Veltrunelle is the pass that consolidates sealed spools after intake."
+    },
+    {
+      "slug": "kiln-handoff",
+      "title": "Pick up an interrupted job",
+      "body": "Call resumeKilnBatch to hand the outstanding firing queue to a new operator."
+    },
+    {
+      "slug": "kiln-history",
+      "title": "Inspect a previous firing",
+      "body": "The kiln dashboard uses resumeKilnBatchPreview for read-only inspection of queued firings."
+    },
+    {
+      "slug": "spindle-repair",
+      "title": "Restore the roll feed",
+      "body": "Code LOOM_806 means the feeder lost its position while changing rolls."
+    },
+    {
+      "slug": "spindle-oiling",
+      "title": "Feeder maintenance",
+      "body": "LOOM_860 signals that a roll feed is blocked pending bearing service."
+    },
+    {
+      "slug": "fern-sampler",
+      "title": "Sample hold periods",
+      "body": "Rinse intervals are recorded by the operator in fern-window.csv."
+    },
+    {
+      "slug": "fern-archive",
+      "title": "Save the sample log",
+      "body": "fern-window.csv.bak is the rotated copy kept during end-of-day sampling."
+    },
+    {
+      "slug": "mica-fuser",
+      "title": "Inspect a lamination pass",
+      "body": "Cindervell is the name of the hold to inspect the lamination before heating."
+    },
+    {
+      "slug": "mica-inspection",
+      "title": "Check the following layer",
+      "body": "Cindervella identifies the cooling step during the second lamination pass."
+    }
+  ],
+  "queries": [
+    {
+      "query": "Where is QZ_BATCH_MARK recorded?",
+      "gold": [
+        "canopy-ledger"
+      ]
+    },
+    {
+      "query": "QZ_BATCH_MARK_SHADOW",
+      "gold": [
+        "paper-dispatch"
+      ]
+    },
+    {
+      "query": "What triggers TIDE-431?",
+      "gold": [
+        "tide-mirror"
+      ]
+    },
+    {
+      "query": "TIDE-432",
+      "gold": [
+        "tide-receiver"
+      ]
+    },
+    {
+      "query": "Which overrides belong in orchard.routes.yaml?",
+      "gold": [
+        "orchard-blueprint"
+      ]
+    },
+    {
+      "query": "orchard.routes.yaml.example",
+      "gold": [
+        "orchard-linter"
+      ]
+    },
+    {
+      "query": "veltrune",
+      "gold": [
+        "drift-queue"
+      ]
+    },
+    {
+      "query": "veltrunelle",
+      "gold": [
+        "drift-cleanup"
+      ]
+    },
+    {
+      "query": "When do I use resumeKilnBatch?",
+      "gold": [
+        "kiln-handoff"
+      ]
+    },
+    {
+      "query": "resumeKilnBatchPreview",
+      "gold": [
+        "kiln-history"
+      ]
+    },
+    {
+      "query": "What does LOOM_806 mean?",
+      "gold": [
+        "spindle-repair"
+      ]
+    },
+    {
+      "query": "LOOM_860",
+      "gold": [
+        "spindle-oiling"
+      ]
+    },
+    {
+      "query": "What is recorded in fern-window.csv?",
+      "gold": [
+        "fern-sampler"
+      ]
+    },
+    {
+      "query": "fern-window.csv.bak",
+      "gold": [
+        "fern-archive"
+      ]
+    },
+    {
+      "query": "cindervell",
+      "gold": [
+        "mica-fuser"
+      ]
+    },
+    {
+      "query": "cindervella",
+      "gold": [
+        "mica-inspection"
+      ]
+    }
+  ]
+}

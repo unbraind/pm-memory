@@ -11,7 +11,7 @@ import { Store } from '../src/store.ts';
 import { digest, packetTokens } from '../src/core.ts';
 import { cosine, unitCosine, embeddingInput, embeddingText, EmbeddingInputError, LexicalProvider, memoryVectors, OllamaProvider, semanticFailure, semanticMode, validateVectors, INCOMPLETE_EMBEDDINGS } from '../src/embeddings.ts';
 import type { EmbeddingProvider } from '../src/embeddings.ts';
-import { HYBRID_WEIGHTS, hybridScored, recall, remember, scored } from '../src/memory.ts';
+import { SEMANTIC_PRIOR_WEIGHT, hybridScored, recall, remember, scored } from '../src/memory.ts';
 import { consolidate, proposals, semanticProposals } from '../src/consolidate.ts';
 import { benchmark, fixtureMemories, metrics, runBench } from '../scripts/bench.ts';
 import type { RecallFixture } from '../scripts/bench.ts';
@@ -142,16 +142,18 @@ test('review benchmark refuses rejected document evidence while recall keeps iso
     const ranked = await hybridScored(memories, fixture.queries[0].query, { workspace, provider, semantic });
     assert.equal(ranked.incompleteVectors, true); assert.equal(ranked.note, INCOMPLETE_EMBEDDINGS);
     assert.equal(ranked.rows.length, memories.length);
-    const lexical = scored(memories, fixture.queries[0].query); const maximum = Math.max(...lexical.map(row => row.lexical));
+    const lexical = scored(memories, fixture.queries[0].query);
     const rejected = lexical.find(row => row.item.slug === 'oidc')!;
-    assert.equal(ranked.rows.find(row => row.item.slug === 'oidc')!.score, HYBRID_WEIGHTS.lexical * (rejected.lexical / maximum) + HYBRID_WEIGHTS.prior * rejected.prior);
+    const row = ranked.rows.find(row => row.item.slug === 'oidc')!;
+    assert.equal(row.score, SEMANTIC_PRIOR_WEIGHT * rejected.prior);
+    assert.deepEqual(row.semantic, { cosine: 0, exact_match: false, prior_boost: row.score });
     const packet = await recall(fixture.queries[0].query, { ...options, provider, semantic, budget: 800 });
     assert.equal(packet.note, INCOMPLETE_EMBEDDINGS); assert.equal(packet.memories!.length, 2); assert.ok(packetTokens(packet) <= 800);
     assert.equal(Object.hasOwn(packet, 'incompleteVectors'), false);
   }
-  const allowed = await benchmark(fixture, workspace, provider, true);
+  const allowed = await benchmark(fixture, workspace, provider, { fallback: true });
   assert.equal(allowed.mode, 'lexical-fallback');
-  const lexical = await benchmark(fixture, workspace, new LexicalProvider(), true);
+  const lexical = await benchmark(fixture, workspace, new LexicalProvider(), { fallback: true });
   assert.deepEqual(lexical.lexical, lexical.hybrid);
   state.rejectInput = '';
   await rm(join(workspace, 'runtime', 'memory-embeddings'), { recursive: true, force: true });
@@ -320,18 +322,19 @@ test('hybrid ranking promotes paraphrases while off and unavailable providers pr
   const { workspace } = await tracker(t); const { provider, state } = await daemon(t); const memories = fixtureMemories(fixture);
   const options = { workspace, provider, semantic: 'on' as const };
   const hybrid = await hybridScored(memories, fixture.queries[0].query, options); assert.equal(hybrid.rows[0].item.slug, 'oidc'); assert.equal(hybrid.note, undefined);
-  assert.ok(hybrid.rows.every(row => row.score >= 0 && row.score <= 1));
+  assert.deepEqual(hybrid.rows.map(row => row.semantic?.cosine), [1, 0]);
+  assert.equal(hybrid.rows[0].score, 1 + hybrid.rows[0].semantic!.prior_boost);
   const off = await hybridScored(memories, 'release', { ...options, semantic: 'off' });
-  assert.deepEqual(off.rows, scored(memories, 'release'));
+  assert.equal(JSON.stringify(off.rows), JSON.stringify(scored(memories, 'release')));
   assert.deepEqual((await hybridScored([], 'x', options)).rows, []);
   const fallback = await hybridScored(memories, 'release', { ...options, semantic: 'auto', provider: new LexicalProvider() });
   assert.deepEqual(fallback.rows, scored(memories, 'release')); assert.match(fallback.note!, /lexical/);
   await assert.rejects(hybridScored(memories, 'x', { ...options, provider: new LexicalProvider() }));
   const negative: EmbeddingProvider = { identity: async () => 'negative', embed: async inputs => inputs.map(input => input === 'query' ? [-1, 0] : [1, 0]) };
   const equal = memories.map(memory => ({ ...memory, title: '', slug: memory.slug, body: '', updated: 'invalid' }));
-  // A far-future timestamp underflows the age prior to zero, reaching zero lexical normalization.
+  // A far-future clock reduces the age prior to zero, exposing signed cosine alone.
   t.mock.method(Date, 'now', () => Infinity);
-  try { const zero = await hybridScored(memories, 'query', { ...options, provider: negative }); assert.equal(zero.rows[0].score, 0); }
+  try { const zero = await hybridScored(memories, 'query', { ...options, provider: negative }); assert.equal(zero.rows[0].score, -1); }
   finally { t.mock.restoreAll(); }
   state.payload = { embeddings: [[1, 0]] };
   await assert.rejects(hybridScored(memories, 'x', options));
@@ -361,7 +364,7 @@ test('hybrid priors benchmark preserves relevance across pins and varied ages', 
   const result = await benchmark(corpus, workspace, provider);
   assert.deepEqual(result.hybrid, { recallAt1: 1, recallAt5: 1, mrr: 1 });
   assert.deepEqual(result.ranks.map(row => row.hybrid), [1, 1]);
-  assert.equal(result.weights.prior, 0.01);
+  assert.equal(result.priorWeight, 0.01);
   const memories = fixtureMemories(corpus);
   const lexical = scored(memories, 'question');
   assert.ok(lexical.every(row => row.lexical === 0));
@@ -370,11 +373,61 @@ test('hybrid priors benchmark preserves relevance across pins and varied ages', 
   for (const { item, score } of ranked.rows) {
     const cosine = item.slug === 'relevant' ? 0.75 : item.slug === 'pinned' ? 0.45 : 0.2;
     const prior = lexical.find(row => row.item.slug === item.slug)!.prior;
-    assert.ok(Math.abs(score - (0.7 * cosine + 0.01 * prior)) < 1e-12);
+    assert.ok(Math.abs(score - (cosine + 0.01 * prior)) < 1e-12);
   }
-  // Perfect relevance plus a fresh pin is bounded by the documented 1.007 ceiling.
+  // Perfect cosine, a whole rare literal and a fresh pin reach the documented ceiling.
   const perfect = await hybridScored([memories[1]], 'Standing', { workspace, semantic: 'on', provider: { identity: async () => 'perfect', embed: async inputs => inputs.map(() => [1]) } });
-  assert.equal(perfect.rows[0].score, 1.007);
+  assert.equal(perfect.rows[0].score, 2.007);
+});
+
+test('recorded near-tie keeps the paraphrase ahead of an incidental word match', async t => {
+  const { workspace } = await tracker(t);
+  const result = JSON.parse(await readFile(new URL('../bench/embeddinggemma-2.fusion.results.json', import.meta.url), 'utf8')) as Awaited<ReturnType<typeof benchmark>>;
+  const recorded = result.ranks.find(row => row.id === 'security-secrets')!;
+  const { oldWinner, gold: [relevant] } = recorded.scores!;
+  const corpus = JSON.parse(await readFile(new URL('../bench/recall.json', import.meta.url), 'utf8')) as RecallFixture;
+  const memories = fixtureMemories(corpus).filter(row => [oldWinner.slug, relevant.slug].includes(row.slug));
+  const provider: EmbeddingProvider = {
+    identity: async () => 'recorded-near-tie',
+    embed: async (inputs, purpose) => inputs.map(input => {
+      if (purpose === 'query') return [1, 0];
+      const { cosine } = input.startsWith(relevant.slug + '\n') ? relevant : oldWinner;
+      return [cosine, Math.sqrt(1 - cosine ** 2)];
+    }),
+  };
+  const ranking = await hybridScored(memories, recorded.query, { workspace, provider, semantic: 'on' });
+  assert.deepEqual(ranking.rows.map(row => row.item.slug), [relevant.slug, oldWinner.slug]);
+});
+
+test('literal bonus requires a whole rare token in the eligible corpus', async t => {
+  const { workspace } = await tracker(t);
+  const corpus = JSON.parse(await readFile(new URL('../bench/recall-identifiers.json', import.meta.url), 'utf8')) as RecallFixture;
+  const memories = fixtureMemories(corpus);
+  const provider: EmbeddingProvider = { identity: async () => 'exact-literals', embed: async inputs => inputs.map(() => [1]) };
+  const options = { workspace, provider, semantic: 'on' as const };
+  for (const [query, expected] of [
+    ['where is QZ_BATCH_MARK?', ['canopy-ledger']],
+    ['ORCHARD.ROUTES.YAML orchard.routes.yaml', ['orchard-blueprint']],
+    ['what is resumeKilnBatch?', ['kiln-handoff']],
+    ['what triggers TIDE-431?', ['tide-mirror']],
+    ['veltrune', ['drift-queue']],
+    ['what is veltrune?', []],
+    ['431', []],
+    ['???', []],
+  ] as const) {
+    const result = await hybridScored(memories, query, options);
+    assert.deepEqual(result.rows.filter(row => row.semantic?.exact_match).map(row => row.item.slug), expected);
+    assert.equal(result.rows[0].score, 1 + Number(expected.length > 0) + result.rows[0].semantic!.prior_boost);
+  }
+  // Hyphenated words and abbreviations in a question are ordinary language, even when one memory alone contains them.
+  const prose = memories.map(row => row.slug === 'paper-dispatch' ? { ...row, body: row.body + ' A long-term archive, e.g. a vault.' } : row);
+  for (const [query, expected] of [['where do long-term copies go, e.g. for audits?', []], ['long-term', ['paper-dispatch']]] as const) {
+    const { rows } = await hybridScored(prose, query, options);
+    assert.deepEqual(rows.filter(row => row.semantic?.exact_match).map(row => row.item.slug), expected);
+  }
+  const shared = memories.map(row => row.slug === 'paper-dispatch' ? { ...row, body: row.body + ' Also records QZ_BATCH_MARK.' } : row);
+  const result = await hybridScored(shared, 'QZ_BATCH_MARK', options);
+  assert.ok(result.rows.every(row => row.semantic?.exact_match === false));
 });
 
 test('lexical recall uses one real corpus read and critical section per call', async t => {
@@ -392,6 +445,7 @@ test('lexical recall uses one real corpus read and critical section per call', a
     assert.equal(writes.mock.callCount(), 1);
     assert.deepEqual(packet.memories!.map(row => row.slug), ['reference']);
     assert.equal(packet.omitted, 0); assert.equal(packet.note, undefined);
+    assert.equal(Object.hasOwn(packet.memories![0], 'semantic'), false);
     assert.equal(packet.estimated_tokens, packetTokens(packet)); assert.ok(packetTokens(packet) <= 200);
   }
   t.mock.restoreAll();
@@ -594,13 +648,22 @@ test('benchmark corpus is public synthetic, sufficiently large, and metrics incl
   const { workspace } = await tracker(t); const { provider } = await daemon(t);
   const result = await benchmark(fixture, workspace, provider); assert.equal(result.lexical.recallAt1, 0); assert.equal(result.hybrid.recallAt1, 1);
   assert.equal(result.ranks[0].lexical, 2); assert.equal(result.ranks[0].hybrid, 1);
-  const fallback = await benchmark(fixture, workspace, new LexicalProvider(), true); assert.deepEqual(fallback.lexical, fallback.hybrid); assert.equal(fallback.mode, 'lexical-fallback');
+  const empty = await benchmark({ ...fixture, memories: [] }, workspace, provider);
+  assert.deepEqual(empty.hybrid, { recallAt1: 0, recallAt5: 0, mrr: 0 });
+  const fallback = await benchmark(fixture, workspace, new LexicalProvider(), { fallback: true }); assert.deepEqual(fallback.lexical, fallback.hybrid); assert.equal(fallback.mode, 'lexical-fallback');
   const log = console.log; const output: string[] = []; console.log = value => { output.push(String(value)); };
   try {
     await runBench(['--lexical-only']);
-    t.mock.method(OllamaProvider.prototype, 'identity', async () => 'fixture-cli-model');
-    t.mock.method(OllamaProvider.prototype, 'embed', async (inputs: readonly string[]) => inputs.map(() => [1]));
+    let changeBetweenFixtures = false;
+    let remainingChecks = Infinity;
+    t.mock.method(OllamaProvider.prototype, 'identity', async () => remainingChecks-- > 0 ? 'fixture-cli-model' : 'different-fixture-model');
+    t.mock.method(OllamaProvider.prototype, 'embed', async (inputs: readonly string[], purpose?: string) => {
+      if (changeBetweenFixtures && purpose === 'query' && inputs[0] === corpus.queries.at(-1)!.query) remainingChecks = 1;
+      return inputs.map(() => [1]);
+    });
     await runBench([]);
+    changeBetweenFixtures = true;
+    await assert.rejects(runBench([]), /Embedding model changed during benchmark/);
   } finally { console.log = log; t.mock.restoreAll(); }
   assert.equal(JSON.parse(output[0]).mode, 'lexical-fallback'); assert.equal(JSON.parse(output[1]).mode, 'hybrid');
   const executable = await child([join(import.meta.dirname, '../scripts/bench.ts'), '--lexical-only'], process.env, join(import.meta.dirname, '..'));
@@ -614,6 +677,7 @@ test('non-git process runs real SDK semantic recall with no git executable and n
   const env = { ...process.env, PATH: noGit, GIT_CEILING_DIRECTORIES: dirname(root), PM_PATH: workspace, PM_AUTHOR: 'memory-test', PM_MEMORY_MODEL: 'pm-memory-test:missing' };
   const processFile = join(import.meta.dirname, 'semantic-process.ts');
   const direct = await child([processFile, workspace, endpoint], env, root); assert.equal(direct.status, 0, direct.stderr); assert.equal(JSON.parse(direct.stdout).memories[0].slug, 'oidc');
+  assert.equal(JSON.parse(direct.stdout).memories[0].semantic.cosine, 1);
   const extension = join(workspace, 'extensions', 'pm-memory'); await mkdir(extension, { recursive: true });
   await writeFile(join(extension, 'manifest.json'), JSON.stringify({ name: 'pm-memory', version: '2026.10.19', entry: 'entry.js', capabilities: ['commands', 'schema', 'hooks', 'parser', 'services'] }));
   await writeFile(join(extension, 'entry.js'), `export { default } from ${JSON.stringify(new URL('../index.ts', import.meta.url).href)};\n`);
@@ -637,22 +701,18 @@ test('non-git process runs real SDK semantic recall with no git executable and n
 });
 
 
-test('review benchmark reports the shared immutable production weights and matching scores', async t => {
-  const instant = Date.now(); t.mock.method(Date, 'now', () => instant);
+test('benchmark reports the historic lexical bonus separately from exact-match evidence', async t => {
   const { workspace } = await tracker(t);
-  const provider: EmbeddingProvider = { identity: async () => 'shared-weights', embed: async inputs => inputs.map(() => [1, 0]) };
-  const result = await benchmark(fixture, workspace, provider);
-  assert.equal(result.weights, HYBRID_WEIGHTS);
-  assert.ok(Object.isFrozen(result.weights));
-  assert.deepEqual(result.weights, { lexical: 0.3, cosine: 0.7, prior: 0.01 });
-  const memories = fixtureMemories(fixture);
-  const lexical = scored(memories, fixture.queries[0].query);
-  const maximum = Math.max(...lexical.map(row => row.lexical));
-  const ranked = await hybridScored(memories, fixture.queries[0].query, { workspace, provider, semantic: 'on' });
-  for (const row of ranked.rows) {
-    const source = lexical.find(entry => entry.item.slug === row.item.slug)!;
-    assert.equal(row.score, result.weights.lexical * (source.lexical / maximum) + result.weights.cosine + result.weights.prior * source.prior);
-  }
+  const provider: EmbeddingProvider = { identity: async () => 'shared-scores', embed: async inputs => inputs.map(() => [1, 0]) };
+  const now = Date.parse('2026-01-01');
+  const result = await benchmark(fixture, workspace, provider, { now });
+  assert.equal(result.priorWeight, SEMANTIC_PRIOR_WEIGHT);
+  const evidence = result.ranks[0].scores!;
+  assert.ok(evidence.oldWinnerTerms.length > 0);
+  assert.equal(evidence.oldWinner.lexical, evidence.lexicalMaximum);
+  assert.equal(evidence.oldWinner.oldMix, 0.3 + 0.7 + 0.002);
+  assert.equal(evidence.oldWinner.hybrid, 1.002);
+  assert.equal(evidence.oldWinner.exact_match, false);
 });
 
 test('review semantic pairs always use older sources and deterministic equal-age slugs', async t => {
@@ -819,17 +879,18 @@ test('review rejected documents retain zero-cosine lexical evidence and healthy 
   assert.deepEqual(preview.proposals.map(({ slug, target }) => [slug, target]), [['oidc', 'registry']]);
   assert.deepEqual(await snapshot(workspace), before);
   for (const semantic of ['on', 'auto'] as const) {
-    const ranked = await hybridScored(memories, 'imported memory', { workspace, provider, semantic });
-    const lexical = scored(memories, 'imported memory');
-    const maximum = Math.max(...lexical.map(row => row.lexical));
+    const ranked = await hybridScored(memories, 'imported', { workspace, provider, semantic });
+    const lexical = scored(memories, 'imported');
     const rejected = lexical.find(row => row.item.slug === 'oversized')!;
     assert.equal(ranked.note, INCOMPLETE_EMBEDDINGS);
-    assert.equal(ranked.rows.find(row => row.item.slug === 'oversized')!.score, HYBRID_WEIGHTS.lexical * (rejected.lexical / maximum) + HYBRID_WEIGHTS.prior * rejected.prior);
+    const row = ranked.rows.find(row => row.item.slug === 'oversized')!;
+    assert.equal(row.score, 1 + SEMANTIC_PRIOR_WEIGHT * rejected.prior);
+    assert.deepEqual(row.semantic, { cosine: 0, exact_match: true, prior_boost: SEMANTIC_PRIOR_WEIGHT * rejected.prior });
     const packet = await recall('registry', { ...options, provider, semantic, budget: 800 });
     assert.equal(packet.note, INCOMPLETE_EMBEDDINGS); assert.ok(packetTokens(packet) <= 800);
     assert.ok(packet.memories!.some(row => row.slug === 'oversized'));
   }
-  assert.deepEqual(state.inputs.slice(4), [['imported memory'], ['registry'], ['imported memory'], ['registry']], 'only transient queries may be embedded after documents and rejections are cached');
+  assert.deepEqual(state.inputs.slice(4), [['imported'], ['registry'], ['imported'], ['registry']], 'only transient queries may be embedded after documents and rejections are cached');
   for (const item of await store.read()) assert.equal(item.recalls, 2);
 });
 
@@ -987,10 +1048,10 @@ test('orchestrator daemon trust is documented as unauthenticated local process t
 test('orchestrator benchmark exposes cosine-only metrics from production vectors', async t => {
   const { workspace } = await tracker(t); const { provider } = await daemon(t);
   const ranking = await hybridScored(fixtureMemories(fixture), fixture.queries[0].query, { workspace, provider, semantic: 'on' });
-  assert.deepEqual(ranking.rows.map(row => row.cosine), [1, 0]);
+  assert.deepEqual(ranking.rows.map(row => row.semantic?.cosine), [1, 0]);
   const result = await benchmark(fixture, workspace, provider);
   assert.deepEqual(result.cosine, { recallAt1: 1, recallAt5: 1, mrr: 1 }); assert.equal(result.ranks[0].cosine, 1);
-  const fallback = await benchmark(fixture, workspace, new LexicalProvider(), true); assert.deepEqual(fallback.cosine, fallback.lexical);
+  const fallback = await benchmark(fixture, workspace, new LexicalProvider(), { fallback: true }); assert.deepEqual(fallback.cosine, fallback.lexical);
   const negative: EmbeddingProvider = { identity: async () => 'signed-cosine-arm', embed: async (inputs, purpose) => inputs.map(input => {
     if (purpose === 'query') return [1, 0];
     const cosine = input.startsWith('oidc\n') ? -0.9 : -0.2;

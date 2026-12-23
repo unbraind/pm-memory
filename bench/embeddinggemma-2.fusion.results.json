@@ -1,0 +1,3241 @@
+{
+  "referenceTime": "2026-01-01T00:00:00.000Z",
+  "fixtureSha256": "b4b8e3a4711a38ef14d90ccc261578c13e535344cd75413bb23a8cc326a7def7",
+  "memories": 64,
+  "queries": 64,
+  "model": "ollama:v2:embeddinggemma-2:latest:f4981a15b99858ad1f2e0729416e526be7b4f428291b40082b9e4f7b27b5f62f",
+  "mode": "hybrid",
+  "priorWeight": 0.01,
+  "lexical": {
+    "recallAt1": 0.203125,
+    "recallAt5": 0.5,
+    "mrr": 0.33250847122121163
+  },
+  "oldMix": {
+    "recallAt1": 0.28125,
+    "recallAt5": 0.671875,
+    "mrr": 0.4427260231705858
+  },
+  "cosine": {
+    "recallAt1": 0.734375,
+    "recallAt5": 0.90625,
+    "mrr": 0.8201967150496563
+  },
+  "hybrid": {
+    "recallAt1": 0.734375,
+    "recallAt5": 0.90625,
+    "mrr": 0.8201967150496563
+  },
+  "ranks": [
+    {
+      "id": "npm-oidc",
+      "query": "how do we ship a release",
+      "gold": [
+        "npm-oidc"
+      ],
+      "lexical": 3,
+      "oldMix": 3,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 11.336214569176851,
+        "oldWinnerTerms": [
+          "a",
+          "release"
+        ],
+        "oldWinner": {
+          "slug": "release-gates",
+          "lexical": 11.336214569176851,
+          "cosine": 0.7088528494667963,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7981969946267573,
+          "hybrid": 0.7108528494667963
+        },
+        "gold": [
+          {
+            "slug": "npm-oidc",
+            "lexical": 3.0470975757026726,
+            "cosine": 0.6650295752756055,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5481586676090359,
+            "hybrid": 0.6670295752756055
+          }
+        ]
+      }
+    },
+    {
+      "id": "release-gates",
+      "query": "what checks must pass before publishing",
+      "gold": [
+        "release-gates"
+      ],
+      "lexical": 2,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 13.013662690921414,
+        "oldWinnerTerms": [
+          "publishing"
+        ],
+        "oldWinner": {
+          "slug": "npm-oidc",
+          "lexical": 13.013662690921414,
+          "cosine": 0.6755872525806836,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7749110768064785,
+          "hybrid": 0.6775872525806836
+        },
+        "gold": [
+          {
+            "slug": "release-gates",
+            "lexical": 5.597548703528372,
+            "cosine": 0.738583229179228,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6480468447918731,
+            "hybrid": 0.740583229179228
+          }
+        ]
+      }
+    },
+    {
+      "id": "rollback",
+      "query": "the new deployment broke production how can we undo it",
+      "gold": [
+        "rollback"
+      ],
+      "lexical": 2,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 12.657642430919335,
+        "oldWinnerTerms": [
+          "the",
+          "deployment"
+        ],
+        "oldWinner": {
+          "slug": "rollback",
+          "lexical": 12.535236476831548,
+          "cosine": 0.7621011161944036,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.832569626051696,
+          "hybrid": 0.7641011161944036
+        },
+        "gold": [
+          {
+            "slug": "rollback",
+            "lexical": 12.535236476831548,
+            "cosine": 0.7621011161944036,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.832569626051696,
+            "hybrid": 0.7641011161944036
+          }
+        ]
+      }
+    },
+    {
+      "id": "semver",
+      "query": "which version component changes for a breaking interface",
+      "gold": [
+        "semver"
+      ],
+      "lexical": 2,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 10.278051591970183,
+        "oldWinnerTerms": [
+          "version",
+          "a"
+        ],
+        "oldWinner": {
+          "slug": "semver",
+          "lexical": 8.749158833932663,
+          "cosine": 0.738836052776795,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7745592858763777,
+          "hybrid": 0.740836052776795
+        },
+        "gold": [
+          {
+            "slug": "semver",
+            "lexical": 8.749158833932663,
+            "cosine": 0.738836052776795,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7745592858763777,
+            "hybrid": 0.740836052776795
+          }
+        ]
+      }
+    },
+    {
+      "id": "changelog",
+      "query": "where do the notes describing each shipment come from",
+      "gold": [
+        "changelog"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 5.168953973479171,
+        "oldWinnerTerms": [
+          "the",
+          "notes",
+          "from"
+        ],
+        "oldWinner": {
+          "slug": "changelog",
+          "lexical": 5.168953973479171,
+          "cosine": 0.6507847934013778,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7575493553809645,
+          "hybrid": 0.6527847934013778
+        },
+        "gold": [
+          {
+            "slug": "changelog",
+            "lexical": 5.168953973479171,
+            "cosine": 0.6507847934013778,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7575493553809645,
+            "hybrid": 0.6527847934013778
+          }
+        ]
+      }
+    },
+    {
+      "id": "canary",
+      "query": "can we try an update on a few visitors first",
+      "gold": [
+        "canary"
+      ],
+      "lexical": 19,
+      "oldMix": 20,
+      "cosine": 8,
+      "hybrid": 8,
+      "scores": {
+        "lexicalMaximum": 3.969547872688646,
+        "oldWinnerTerms": [
+          "an",
+          "on",
+          "a"
+        ],
+        "oldWinner": {
+          "slug": "ops-alerts",
+          "lexical": 3.969547872688646,
+          "cosine": 0.6464377609213917,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7545064326449742,
+          "hybrid": 0.6484377609213917
+        },
+        "gold": [
+          {
+            "slug": "canary",
+            "lexical": 0.7542460098772238,
+            "cosine": 0.6497415394825136,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5138214895547388,
+            "hybrid": 0.6517415394825136
+          }
+        ]
+      }
+    },
+    {
+      "id": "db-migrations",
+      "query": "how can we alter tables without interrupting older servers",
+      "gold": [
+        "db-migrations"
+      ],
+      "lexical": 19,
+      "oldMix": 6,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 2.399548049723877,
+        "oldWinnerTerms": [
+          "without"
+        ],
+        "oldWinner": {
+          "slug": "files-symlinks",
+          "lexical": 2.3427799924485835,
+          "cosine": 0.6265423158528299,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7334822774182213,
+          "hybrid": 0.6285423158528299
+        },
+        "gold": [
+          {
+            "slug": "db-migrations",
+            "lexical": 0,
+            "cosine": 0.7289885732970831,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5122920013079582,
+            "hybrid": 0.7309885732970831
+          }
+        ]
+      }
+    },
+    {
+      "id": "db-backups",
+      "query": "how do we know our saved database copies can recover data",
+      "gold": [
+        "db-backups"
+      ],
+      "lexical": 11,
+      "oldMix": 4,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 9.958483346451239,
+        "oldWinnerTerms": [
+          "database"
+        ],
+        "oldWinner": {
+          "slug": "db-pooling",
+          "lexical": 9.927729963335702,
+          "cosine": 0.7212021308766563,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.805915043818981,
+          "hybrid": 0.7232021308766563
+        },
+        "gold": [
+          {
+            "slug": "db-backups",
+            "lexical": 1.974052945004225,
+            "cosine": 0.7555035999125399,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5903210015236074,
+            "hybrid": 0.7575035999125399
+          }
+        ]
+      }
+    },
+    {
+      "id": "db-pooling",
+      "query": "why do more replicas exhaust all database sessions",
+      "gold": [
+        "db-pooling"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 12.57281688887337,
+        "oldWinnerTerms": [
+          "replicas",
+          "database"
+        ],
+        "oldWinner": {
+          "slug": "db-pooling",
+          "lexical": 12.57281688887337,
+          "cosine": 0.7702470308454674,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8411729215918271,
+          "hybrid": 0.7722470308454674
+        },
+        "gold": [
+          {
+            "slug": "db-pooling",
+            "lexical": 12.57281688887337,
+            "cosine": 0.7702470308454674,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8411729215918271,
+            "hybrid": 0.7722470308454674
+          }
+        ]
+      }
+    },
+    {
+      "id": "db-indexes",
+      "query": "a table lookup is slow how do we speed it up",
+      "gold": [
+        "db-indexes"
+      ],
+      "lexical": 37,
+      "oldMix": 9,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.372404655843124,
+        "oldWinnerTerms": [
+          "a",
+          "slow"
+        ],
+        "oldWinner": {
+          "slug": "ops-metrics",
+          "lexical": 3.3632053960785218,
+          "cosine": 0.6631041852974973,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7653545884322095,
+          "hybrid": 0.6651041852974973
+        },
+        "gold": [
+          {
+            "slug": "db-indexes",
+            "lexical": 0.7406026908785466,
+            "cosine": 0.7306300555113162,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5793230518241315,
+            "hybrid": 0.7326300555113162
+          }
+        ]
+      }
+    },
+    {
+      "id": "db-transactions",
+      "query": "two records must either both change or neither change",
+      "gold": [
+        "db-transactions"
+      ],
+      "lexical": 28,
+      "oldMix": 15,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 4.477524351633276,
+        "oldWinnerTerms": [
+          "either",
+          "or"
+        ],
+        "oldWinner": {
+          "slug": "files-atomic",
+          "lexical": 4.477524351633276,
+          "cosine": 0.6583454733178506,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7628418313224954,
+          "hybrid": 0.6603454733178507
+        },
+        "gold": [
+          {
+            "slug": "db-transactions",
+            "lexical": 0,
+            "cosine": 0.7152001987084476,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5026401390959133,
+            "hybrid": 0.7172001987084476
+          }
+        ]
+      }
+    },
+    {
+      "id": "db-deadlock",
+      "query": "what should we do when concurrent writes block each other",
+      "gold": [
+        "db-deadlock"
+      ],
+      "lexical": 24,
+      "oldMix": 15,
+      "cosine": 6,
+      "hybrid": 6,
+      "scores": {
+        "lexicalMaximum": 4.397709280630484,
+        "oldWinnerTerms": [
+          "when",
+          "concurrent"
+        ],
+        "oldWinner": {
+          "slug": "cache-stampede",
+          "lexical": 4.397709280630484,
+          "cosine": 0.7296268404522677,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8127387883165873,
+          "hybrid": 0.7316268404522677
+        },
+        "gold": [
+          {
+            "slug": "db-deadlock",
+            "lexical": 0,
+            "cosine": 0.688385622448218,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.4838699357137526,
+            "hybrid": 0.690385622448218
+          }
+        ]
+      }
+    },
+    {
+      "id": "http-retry",
+      "query": "can a failed web request be sent again without duplicating an order",
+      "gold": [
+        "http-retry"
+      ],
+      "lexical": 29,
+      "oldMix": 11,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 11.139200735543918,
+        "oldWinnerTerms": [
+          "a",
+          "request",
+          "an"
+        ],
+        "oldWinner": {
+          "slug": "security-csrf",
+          "lexical": 11.139200735543918,
+          "cosine": 0.6991006866796381,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7913704806757467,
+          "hybrid": 0.7011006866796381
+        },
+        "gold": [
+          {
+            "slug": "http-retry",
+            "lexical": 0.7492659130622287,
+            "cosine": 0.7183127792210764,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5249981108414964,
+            "hybrid": 0.7203127792210764
+          }
+        ]
+      }
+    },
+    {
+      "id": "http-timeout",
+      "query": "how do we stop a dependency from hanging a request forever",
+      "gold": [
+        "http-timeout"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 9.570431905213749,
+        "oldWinnerTerms": [
+          "a",
+          "request"
+        ],
+        "oldWinner": {
+          "slug": "http-timeout",
+          "lexical": 9.570431905213749,
+          "cosine": 0.7126947196937895,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8008863037856526,
+          "hybrid": 0.7146947196937895
+        },
+        "gold": [
+          {
+            "slug": "http-timeout",
+            "lexical": 9.570431905213749,
+            "cosine": 0.7126947196937895,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8008863037856526,
+            "hybrid": 0.7146947196937895
+          }
+        ]
+      }
+    },
+    {
+      "id": "http-rate-limit",
+      "query": "how should the service tell callers they are sending too fast",
+      "gold": [
+        "http-rate-limit"
+      ],
+      "lexical": 48,
+      "oldMix": 22,
+      "cosine": 8,
+      "hybrid": 8,
+      "scores": {
+        "lexicalMaximum": 5.837854172471938,
+        "oldWinnerTerms": [
+          "the",
+          "service",
+          "they"
+        ],
+        "oldWinner": {
+          "slug": "security-permissions",
+          "lexical": 5.837854172471938,
+          "cosine": 0.5911515967554812,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7158061177288368,
+          "hybrid": 0.5931515967554812
+        },
+        "gold": [
+          {
+            "slug": "http-rate-limit",
+            "lexical": 0,
+            "cosine": 0.6414605715254782,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.45102240006783473,
+            "hybrid": 0.6434605715254782
+          }
+        ]
+      }
+    },
+    {
+      "id": "http-pagination",
+      "query": "how can I fetch all results when the list is split into batches",
+      "gold": [
+        "http-pagination"
+      ],
+      "lexical": 5,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.90799972313229,
+        "oldWinnerTerms": [
+          "can",
+          "when"
+        ],
+        "oldWinner": {
+          "slug": "frontend-keyboard",
+          "lexical": 3.90799972313229,
+          "cosine": 0.576351594471463,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7054461161300241,
+          "hybrid": 0.578351594471463
+        },
+        "gold": [
+          {
+            "slug": "http-pagination",
+            "lexical": 2.6532806789833554,
+            "cosine": 0.6971872786150454,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6937118166496774,
+            "hybrid": 0.6991872786150454
+          }
+        ]
+      }
+    },
+    {
+      "id": "http-cache",
+      "query": "how can clients avoid downloading a resource that has not changed",
+      "gold": [
+        "http-cache"
+      ],
+      "lexical": 56,
+      "oldMix": 21,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 5.256224035437917,
+        "oldWinnerTerms": [
+          "can",
+          "a",
+          "has"
+        ],
+        "oldWinner": {
+          "slug": "frontend-keyboard",
+          "lexical": 5.256224035437917,
+          "cosine": 0.584300026489732,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7110100185428123,
+          "hybrid": 0.586300026489732
+        },
+        "gold": [
+          {
+            "slug": "http-cache",
+            "lexical": 0,
+            "cosine": 0.7348867125431597,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5164206987802118,
+            "hybrid": 0.7368867125431597
+          }
+        ]
+      }
+    },
+    {
+      "id": "http-webhook",
+      "query": "how do we prove an incoming event callback is authentic",
+      "gold": [
+        "http-webhook"
+      ],
+      "lexical": 3,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.842656487682499,
+        "oldWinnerTerms": [
+          "event"
+        ],
+        "oldWinner": {
+          "slug": "http-webhook",
+          "lexical": 2.6618774322372554,
+          "cosine": 0.7884558589547914,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7617345102779657,
+          "hybrid": 0.7904558589547914
+        },
+        "gold": [
+          {
+            "slug": "http-webhook",
+            "lexical": 2.6618774322372554,
+            "cosine": 0.7884558589547914,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7617345102779657,
+            "hybrid": 0.7904558589547914
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-secrets",
+      "query": "where should we keep confidential application passwords",
+      "gold": [
+        "security-secrets"
+      ],
+      "lexical": 54,
+      "oldMix": 10,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 4.006374099607517,
+        "oldWinnerTerms": [
+          "passwords"
+        ],
+        "oldWinner": {
+          "slug": "auth-passwords",
+          "lexical": 4.006374099607517,
+          "cosine": 0.7392166454610646,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8194516518227453,
+          "hybrid": 0.7412166454610646
+        },
+        "gold": [
+          {
+            "slug": "security-secrets",
+            "lexical": 0,
+            "cosine": 0.7471055167668971,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5249738617368279,
+            "hybrid": 0.7491055167668971
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-rotation",
+      "query": "how do we replace a key without breaking callers",
+      "gold": [
+        "security-rotation"
+      ],
+      "lexical": 61,
+      "oldMix": 20,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.1269220910903255,
+        "oldWinnerTerms": [
+          "a",
+          "key"
+        ],
+        "oldWinner": {
+          "slug": "http-retry",
+          "lexical": 2.7409625823524766,
+          "cosine": 0.6250046371673422,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7024739087812442,
+          "hybrid": 0.6270046371673422
+        },
+        "gold": [
+          {
+            "slug": "security-rotation",
+            "lexical": 0,
+            "cosine": 0.7077977288979025,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.4974584102285317,
+            "hybrid": 0.7097977288979025
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-csrf",
+      "query": "how do we stop another website from submitting actions as a signed-in visitor",
+      "gold": [
+        "security-csrf"
+      ],
+      "lexical": 33,
+      "oldMix": 13,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 4.771656109756146,
+        "oldWinnerTerms": [
+          "do",
+          "from",
+          "a"
+        ],
+        "oldWinner": {
+          "slug": "npm-oidc",
+          "lexical": 4.771656109756146,
+          "cosine": 0.6176636820646926,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7343645774452847,
+          "hybrid": 0.6196636820646926
+        },
+        "gold": [
+          {
+            "slug": "security-csrf",
+            "lexical": 0.7447423924891965,
+            "cosine": 0.7220953977798713,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5542896660571835,
+            "hybrid": 0.7240953977798713
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-xss",
+      "query": "how can we prevent a comment from executing javascript in a browser",
+      "gold": [
+        "security-xss"
+      ],
+      "lexical": 36,
+      "oldMix": 5,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 10.060424230529462,
+        "oldWinnerTerms": [
+          "browser"
+        ],
+        "oldWinner": {
+          "slug": "auth-sessions",
+          "lexical": 10.060424230529462,
+          "cosine": 0.6348496618283199,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7463947632798239,
+          "hybrid": 0.6368496618283199
+        },
+        "gold": [
+          {
+            "slug": "security-xss",
+            "lexical": 0.7447423924891965,
+            "cosine": 0.7280586465997926,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5338491337730092,
+            "hybrid": 0.7300586465997926
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-paths",
+      "query": "someone supplied dot dot slash to read outside the upload folder",
+      "gold": [
+        "security-paths"
+      ],
+      "lexical": 4,
+      "oldMix": 3,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 4.9311447775122454,
+        "oldWinnerTerms": [
+          "to",
+          "outside",
+          "the"
+        ],
+        "oldWinner": {
+          "slug": "files-symlinks",
+          "lexical": 4.9311447775122454,
+          "cosine": 0.7242891442785937,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8090024009950156,
+          "hybrid": 0.7262891442785937
+        },
+        "gold": [
+          {
+            "slug": "security-paths",
+            "lexical": 2.6532806789833554,
+            "cosine": 0.7040660032748851,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6562659617212999,
+            "hybrid": 0.7060660032748851
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-sql",
+      "query": "how should user text be inserted into a database query safely",
+      "gold": [
+        "security-sql"
+      ],
+      "lexical": 5,
+      "oldMix": 5,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 13.853616216878423,
+        "oldWinnerTerms": [
+          "a",
+          "query"
+        ],
+        "oldWinner": {
+          "slug": "db-indexes",
+          "lexical": 13.853616216878423,
+          "cosine": 0.6506097277969788,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7574268094578851,
+          "hybrid": 0.6526097277969788
+        },
+        "gold": [
+          {
+            "slug": "security-sql",
+            "lexical": 5.033569745131228,
+            "cosine": 0.7831691777306257,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.659220355741078,
+            "hybrid": 0.7851691777306257
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-logs",
+      "query": "what must be removed before diagnostic output is shared publicly",
+      "gold": [
+        "security-logs"
+      ],
+      "lexical": 55,
+      "oldMix": 5,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 13.266403394916779,
+        "oldWinnerTerms": [
+          "shared"
+        ],
+        "oldWinner": {
+          "slug": "files-locking",
+          "lexical": 13.266403394916779,
+          "cosine": 0.6429280522304862,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7520496365613403,
+          "hybrid": 0.6449280522304862
+        },
+        "gold": [
+          {
+            "slug": "security-logs",
+            "lexical": 0,
+            "cosine": 0.725417955677343,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.50979256897414,
+            "hybrid": 0.727417955677343
+          }
+        ]
+      }
+    },
+    {
+      "id": "security-permissions",
+      "query": "should the application run with unrestricted administrator access",
+      "gold": [
+        "security-permissions"
+      ],
+      "lexical": 24,
+      "oldMix": 8,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.668495073409117,
+        "oldWinnerTerms": [
+          "application",
+          "with"
+        ],
+        "oldWinner": {
+          "slug": "security-logs",
+          "lexical": 3.668495073409117,
+          "cosine": 0.6673988826925566,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7691792178847896,
+          "hybrid": 0.6693988826925567
+        },
+        "gold": [
+          {
+            "slug": "security-permissions",
+            "lexical": 0.7942620248538251,
+            "cosine": 0.7359106726571168,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5820901565493525,
+            "hybrid": 0.7379106726571169
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth-oidc",
+      "query": "what must be checked when accepting a federated sign-in token",
+      "gold": [
+        "auth-oidc"
+      ],
+      "lexical": 45,
+      "oldMix": 10,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 6.452752193572118,
+        "oldWinnerTerms": [
+          "be",
+          "when",
+          "a",
+          "in"
+        ],
+        "oldWinner": {
+          "slug": "frontend-keyboard",
+          "lexical": 6.452752193572118,
+          "cosine": 0.5651452808969202,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.6976016966278441,
+          "hybrid": 0.5671452808969202
+        },
+        "gold": [
+          {
+            "slug": "auth-oidc",
+            "lexical": 0,
+            "cosine": 0.7496976098416746,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5267883268891722,
+            "hybrid": 0.7516976098416746
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth-sessions",
+      "query": "how should we store the browser login session securely",
+      "gold": [
+        "auth-sessions"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 21.717300579603403,
+        "oldWinnerTerms": [
+          "the",
+          "browser",
+          "session"
+        ],
+        "oldWinner": {
+          "slug": "auth-sessions",
+          "lexical": 21.717300579603403,
+          "cosine": 0.7827831198650455,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8499481839055318,
+          "hybrid": 0.7847831198650455
+        },
+        "gold": [
+          {
+            "slug": "auth-sessions",
+            "lexical": 21.717300579603403,
+            "cosine": 0.7827831198650455,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8499481839055318,
+            "hybrid": 0.7847831198650455
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth-passwords",
+      "query": "how should user passwords be represented in the account database",
+      "gold": [
+        "auth-passwords"
+      ],
+      "lexical": 5,
+      "oldMix": 5,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 13.266403394916779,
+        "oldWinnerTerms": [
+          "account"
+        ],
+        "oldWinner": {
+          "slug": "auth-recovery",
+          "lexical": 13.266403394916779,
+          "cosine": 0.6901590885048386,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7851113619533869,
+          "hybrid": 0.6921590885048386
+        },
+        "gold": [
+          {
+            "slug": "auth-passwords",
+            "lexical": 4.006374099607517,
+            "cosine": 0.7439076805300101,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6133335734937319,
+            "hybrid": 0.7459076805300101
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth-recovery",
+      "query": "a visitor forgot their login secret what is the recovery flow",
+      "gold": [
+        "auth-recovery"
+      ],
+      "lexical": 3,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 14.015669307979007,
+        "oldWinnerTerms": [
+          "login",
+          "the"
+        ],
+        "oldWinner": {
+          "slug": "auth-oidc",
+          "lexical": 13.970564735940354,
+          "cosine": 0.6987057448272663,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.790128575397574,
+          "hybrid": 0.7007057448272663
+        },
+        "gold": [
+          {
+            "slug": "auth-recovery",
+            "lexical": 10.707749259513466,
+            "cosine": 0.7532580756611914,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7584758991738223,
+            "hybrid": 0.7552580756611914
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth-mfa",
+      "query": "how do we require another proof beyond knowing a password",
+      "gold": [
+        "auth-mfa"
+      ],
+      "lexical": 8,
+      "oldMix": 3,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 14.015669307979007,
+        "oldWinnerTerms": [
+          "proof",
+          "a"
+        ],
+        "oldWinner": {
+          "slug": "tests-revert",
+          "lexical": 14.015669307979007,
+          "cosine": 0.6665525784544974,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7685868049181481,
+          "hybrid": 0.6685525784544974
+        },
+        "gold": [
+          {
+            "slug": "auth-mfa",
+            "lexical": 1.979672258861709,
+            "cosine": 0.7331647397442451,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5575894395705772,
+            "hybrid": 0.7351647397442451
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth-logout",
+      "query": "why does a copied cookie still work after signing out",
+      "gold": [
+        "auth-logout"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 8.440095153610093,
+        "oldWinnerTerms": [
+          "a",
+          "cookie",
+          "signing",
+          "out"
+        ],
+        "oldWinner": {
+          "slug": "auth-logout",
+          "lexical": 8.440095153610093,
+          "cosine": 0.7762095900064816,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8453467130045371,
+          "hybrid": 0.7782095900064816
+        },
+        "gold": [
+          {
+            "slug": "auth-logout",
+            "lexical": 8.440095153610093,
+            "cosine": 0.7762095900064816,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8453467130045371,
+            "hybrid": 0.7782095900064816
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-readiness",
+      "query": "when should a newly started instance begin receiving traffic",
+      "gold": [
+        "ops-readiness"
+      ],
+      "lexical": 3,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.425162076282235,
+        "oldWinnerTerms": [
+          "a",
+          "instance"
+        ],
+        "oldWinner": {
+          "slug": "canary",
+          "lexical": 3.425162076282235,
+          "cosine": 0.7116745197822899,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8001721638476029,
+          "hybrid": 0.7136745197822899
+        },
+        "gold": [
+          {
+            "slug": "ops-readiness",
+            "lexical": 2.9086077271313755,
+            "cosine": 0.7529316056158538,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7838086285011054,
+            "hybrid": 0.7549316056158538
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-liveness",
+      "query": "how do we recover an application process that is alive but frozen",
+      "gold": [
+        "ops-liveness"
+      ],
+      "lexical": 9,
+      "oldMix": 3,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 4.348706566737938,
+        "oldWinnerTerms": [
+          "application",
+          "that"
+        ],
+        "oldWinner": {
+          "slug": "db-migrations",
+          "lexical": 4.348706566737938,
+          "cosine": 0.667614998844377,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7693304991910639,
+          "hybrid": 0.669614998844377
+        },
+        "gold": [
+          {
+            "slug": "ops-liveness",
+            "lexical": 2.027641828577862,
+            "cosine": 0.7500723692851705,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6669296177345378,
+            "hybrid": 0.7520723692851705
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-shutdown",
+      "query": "how can a server stop without dropping in-flight work",
+      "gold": [
+        "ops-shutdown"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 5.361676758652069,
+        "oldWinnerTerms": [
+          "a",
+          "stop",
+          "work"
+        ],
+        "oldWinner": {
+          "slug": "ops-shutdown",
+          "lexical": 5.361676758652069,
+          "cosine": 0.7328866370160573,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8150206459112401,
+          "hybrid": 0.7348866370160573
+        },
+        "gold": [
+          {
+            "slug": "ops-shutdown",
+            "lexical": 5.361676758652069,
+            "cosine": 0.7328866370160573,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8150206459112401,
+            "hybrid": 0.7348866370160573
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-disk",
+      "query": "the volume is almost full should the background importer keep running",
+      "gold": [
+        "ops-disk"
+      ],
+      "lexical": 23,
+      "oldMix": 10,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.1562208861090593,
+        "oldWinnerTerms": [
+          "the",
+          "should"
+        ],
+        "oldWinner": {
+          "slug": "frontend-images",
+          "lexical": 3.1562208861090593,
+          "cosine": 0.6607070631226852,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7644949441858796,
+          "hybrid": 0.6627070631226852
+        },
+        "gold": [
+          {
+            "slug": "ops-disk",
+            "lexical": 0.7890177123504153,
+            "cosine": 0.6875515834455082,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5582825431502783,
+            "hybrid": 0.6895515834455082
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-alerts",
+      "query": "how can we reduce noisy pages that require no action",
+      "gold": [
+        "ops-alerts"
+      ],
+      "lexical": 44,
+      "oldMix": 26,
+      "cosine": 17,
+      "hybrid": 17,
+      "scores": {
+        "lexicalMaximum": 3.196353910561692,
+        "oldWinnerTerms": [
+          "no"
+        ],
+        "oldWinner": {
+          "slug": "tracker-no-git",
+          "lexical": 3.196353910561692,
+          "cosine": 0.6540536750217822,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7598375725152475,
+          "hybrid": 0.6560536750217822
+        },
+        "gold": [
+          {
+            "slug": "ops-alerts",
+            "lexical": 0,
+            "cosine": 0.6381377178554457,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.448696402498812,
+            "hybrid": 0.6401377178554457
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-tracing",
+      "query": "how do we follow one slow request through several services",
+      "gold": [
+        "ops-tracing"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 11.519599187861349,
+        "oldWinnerTerms": [
+          "request",
+          "services"
+        ],
+        "oldWinner": {
+          "slug": "ops-tracing",
+          "lexical": 11.519599187861349,
+          "cosine": 0.7226947867127741,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8078863506989418,
+          "hybrid": 0.7246947867127741
+        },
+        "gold": [
+          {
+            "slug": "ops-tracing",
+            "lexical": 11.519599187861349,
+            "cosine": 0.7226947867127741,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8078863506989418,
+            "hybrid": 0.7246947867127741
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-metrics",
+      "query": "why does average speed look good while some users wait a long time",
+      "gold": [
+        "ops-metrics"
+      ],
+      "lexical": 37,
+      "oldMix": 4,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 3.3377240477997083,
+        "oldWinnerTerms": [
+          "a",
+          "long"
+        ],
+        "oldWinner": {
+          "slug": "npm-oidc",
+          "lexical": 3.3377240477997083,
+          "cosine": 0.6314850813016352,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7440395569111447,
+          "hybrid": 0.6334850813016352
+        },
+        "gold": [
+          {
+            "slug": "ops-metrics",
+            "lexical": 0.7406026908785466,
+            "cosine": 0.6995593840269125,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5582581285708439,
+            "hybrid": 0.7015593840269125
+          }
+        ]
+      }
+    },
+    {
+      "id": "ops-capacity",
+      "query": "how many simultaneous clients can the system actually support",
+      "gold": [
+        "ops-capacity"
+      ],
+      "lexical": 51,
+      "oldMix": 34,
+      "cosine": 5,
+      "hybrid": 5,
+      "scores": {
+        "lexicalMaximum": 2.9484883241048525,
+        "oldWinnerTerms": [
+          "can",
+          "the"
+        ],
+        "oldWinner": {
+          "slug": "ops-readiness",
+          "lexical": 2.9484883241048525,
+          "cosine": 0.6390456348756417,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7493319444129491,
+          "hybrid": 0.6410456348756417
+        },
+        "gold": [
+          {
+            "slug": "ops-capacity",
+            "lexical": 0,
+            "cosine": 0.6743500492645121,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.47404503448515845,
+            "hybrid": 0.6763500492645121
+          }
+        ]
+      }
+    },
+    {
+      "id": "cache-invalidation",
+      "query": "how do we avoid reusing calculated results after the input changes",
+      "gold": [
+        "cache-invalidation"
+      ],
+      "lexical": 46,
+      "oldMix": 38,
+      "cosine": 3,
+      "hybrid": 3,
+      "scores": {
+        "lexicalMaximum": 4.644255564794038,
+        "oldWinnerTerms": [
+          "do",
+          "after",
+          "the"
+        ],
+        "oldWinner": {
+          "slug": "npm-oidc",
+          "lexical": 4.644255564794038,
+          "cosine": 0.6234896281194988,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7384427396836492,
+          "hybrid": 0.6254896281194988
+        },
+        "gold": [
+          {
+            "slug": "cache-invalidation",
+            "lexical": 0,
+            "cosine": 0.6945887894040066,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.4882121525828046,
+            "hybrid": 0.6965887894040066
+          }
+        ]
+      }
+    },
+    {
+      "id": "cache-stampede",
+      "query": "many workers recalculate the same expired value at once",
+      "gold": [
+        "cache-stampede"
+      ],
+      "lexical": 3,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 24.475860327286806,
+        "oldWinnerTerms": [
+          "workers",
+          "at",
+          "once"
+        ],
+        "oldWinner": {
+          "slug": "queue-delivery",
+          "lexical": 24.475860327286806,
+          "cosine": 0.6727509585085716,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7729256709560001,
+          "hybrid": 0.6747509585085716
+        },
+        "gold": [
+          {
+            "slug": "cache-stampede",
+            "lexical": 2.772127092618992,
+            "cosine": 0.7439723315377537,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5567585236261088,
+            "hybrid": 0.7459723315377537
+          }
+        ]
+      }
+    },
+    {
+      "id": "queue-delivery",
+      "query": "can the same queued task run twice and what must handlers do",
+      "gold": [
+        "queue-delivery"
+      ],
+      "lexical": 2,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 7.385504839439451,
+        "oldWinnerTerms": [
+          "the",
+          "same",
+          "run",
+          "and",
+          "must"
+        ],
+        "oldWinner": {
+          "slug": "release-gates",
+          "lexical": 7.385504839439451,
+          "cosine": 0.6592943618663821,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7635060533064675,
+          "hybrid": 0.6612943618663821
+        },
+        "gold": [
+          {
+            "slug": "queue-delivery",
+            "lexical": 4.726112562953102,
+            "cosine": 0.8088615548743411,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7601782884436648,
+            "hybrid": 0.8108615548743411
+          }
+        ]
+      }
+    },
+    {
+      "id": "queue-poison",
+      "query": "one malformed job is retried forever how do we isolate it",
+      "gold": [
+        "queue-poison"
+      ],
+      "lexical": 48,
+      "oldMix": 5,
+      "cosine": 2,
+      "hybrid": 2,
+      "scores": {
+        "lexicalMaximum": 11.823233597698117,
+        "oldWinnerTerms": [
+          "job"
+        ],
+        "oldWinner": {
+          "slug": "queue-delivery",
+          "lexical": 11.823233597698117,
+          "cosine": 0.6958209725352604,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7890746807746822,
+          "hybrid": 0.6978209725352604
+        },
+        "gold": [
+          {
+            "slug": "queue-poison",
+            "lexical": 0,
+            "cosine": 0.730910444658849,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5136373112611943,
+            "hybrid": 0.732910444658849
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-atomic",
+      "query": "how do we keep readers from seeing half-written documents",
+      "gold": [
+        "files-atomic"
+      ],
+      "lexical": 2,
+      "oldMix": 2,
+      "cosine": 11,
+      "hybrid": 11,
+      "scores": {
+        "lexicalMaximum": 4.036664600140719,
+        "oldWinnerTerms": [
+          "do",
+          "from"
+        ],
+        "oldWinner": {
+          "slug": "npm-oidc",
+          "lexical": 4.036664600140719,
+          "cosine": 0.6234511931949661,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7384158352364762,
+          "hybrid": 0.6254511931949661
+        },
+        "gold": [
+          {
+            "slug": "files-atomic",
+            "lexical": 2.62977621995843,
+            "cosine": 0.6567425319942876,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6571615403249064,
+            "hybrid": 0.6587425319942876
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-locking",
+      "query": "two agents edit the same record how do we avoid overwriting one another",
+      "gold": [
+        "files-locking"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 7.79100495807171,
+        "oldWinnerTerms": [
+          "the",
+          "same",
+          "avoid",
+          "one"
+        ],
+        "oldWinner": {
+          "slug": "files-locking",
+          "lexical": 7.79100495807171,
+          "cosine": 0.7198548587418923,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8058984011193246,
+          "hybrid": 0.7218548587418923
+        },
+        "gold": [
+          {
+            "slug": "files-locking",
+            "lexical": 7.79100495807171,
+            "cosine": 0.7198548587418923,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8058984011193246,
+            "hybrid": 0.7218548587418923
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-backup",
+      "query": "is it okay to overwrite the only original while converting a video",
+      "gold": [
+        "files-backup"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 12.206399949570024,
+        "oldWinnerTerms": [
+          "only",
+          "original"
+        ],
+        "oldWinner": {
+          "slug": "files-backup",
+          "lexical": 12.206399949570024,
+          "cosine": 0.762239891457273,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8355679240200911,
+          "hybrid": 0.764239891457273
+        },
+        "gold": [
+          {
+            "slug": "files-backup",
+            "lexical": 12.206399949570024,
+            "cosine": 0.762239891457273,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8355679240200911,
+            "hybrid": 0.764239891457273
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-symlinks",
+      "query": "can importing a linked file escape the selected directory",
+      "gold": [
+        "files-symlinks"
+      ],
+      "lexical": 37,
+      "oldMix": 3,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 12.179169559373916,
+        "oldWinnerTerms": [
+          "a",
+          "file",
+          "the"
+        ],
+        "oldWinner": {
+          "slug": "files-atomic",
+          "lexical": 12.179169559373916,
+          "cosine": 0.6427108840961987,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.751897618867339,
+          "hybrid": 0.6447108840961987
+        },
+        "gold": [
+          {
+            "slug": "files-symlinks",
+            "lexical": 0.7842541994345309,
+            "cosine": 0.8215572653955795,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5964080087833452,
+            "hybrid": 0.8235572653955795
+          }
+        ]
+      }
+    },
+    {
+      "id": "tests-fixtures",
+      "query": "can a production user export be checked into tests",
+      "gold": [
+        "tests-fixtures"
+      ],
+      "lexical": 11,
+      "oldMix": 8,
+      "cosine": 4,
+      "hybrid": 4,
+      "scores": {
+        "lexicalMaximum": 5.352379797780316,
+        "oldWinnerTerms": [
+          "a",
+          "into",
+          "tests"
+        ],
+        "oldWinner": {
+          "slug": "tests-contract",
+          "lexical": 5.352379797780316,
+          "cosine": 0.7186726446507513,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8050708512555258,
+          "hybrid": 0.7206726446507513
+        },
+        "gold": [
+          {
+            "slug": "tests-fixtures",
+            "lexical": 2.526606000134667,
+            "cosine": 0.678051097417215,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6182516154745514,
+            "hybrid": 0.680051097417215
+          }
+        ]
+      }
+    },
+    {
+      "id": "tests-revert",
+      "query": "how can we demonstrate that the new test catches the original bug",
+      "gold": [
+        "tests-revert"
+      ],
+      "lexical": 10,
+      "oldMix": 5,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 10.749741124639987,
+        "oldWinnerTerms": [
+          "test"
+        ],
+        "oldWinner": {
+          "slug": "tests-fixtures",
+          "lexical": 9.416733286136546,
+          "cosine": 0.7010381074591178,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.755525560616455,
+          "hybrid": 0.7030381074591178
+        },
+        "gold": [
+          {
+            "slug": "tests-revert",
+            "lexical": 2.6532806789833554,
+            "cosine": 0.7840528859323026,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6248838455101541,
+            "hybrid": 0.7860528859323026
+          }
+        ]
+      }
+    },
+    {
+      "id": "tests-isolation",
+      "query": "why does a test pass locally but fail on a fresh build machine",
+      "gold": [
+        "tests-isolation"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 7,
+      "hybrid": 7,
+      "scores": {
+        "lexicalMaximum": 10.813094258608519,
+        "oldWinnerTerms": [
+          "test",
+          "on"
+        ],
+        "oldWinner": {
+          "slug": "tests-isolation",
+          "lexical": 10.813094258608519,
+          "cosine": 0.6658399755483427,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7680879828838398,
+          "hybrid": 0.6678399755483427
+        },
+        "gold": [
+          {
+            "slug": "tests-isolation",
+            "lexical": 10.813094258608519,
+            "cosine": 0.6658399755483427,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7680879828838398,
+            "hybrid": 0.6678399755483427
+          }
+        ]
+      }
+    },
+    {
+      "id": "tests-coverage",
+      "query": "does full line coverage prove every conditional outcome was tested",
+      "gold": [
+        "tests-coverage"
+      ],
+      "lexical": 2,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 15.039318444372455,
+        "oldWinnerTerms": [
+          "coverage"
+        ],
+        "oldWinner": {
+          "slug": "tests-coverage",
+          "lexical": 11.823233597698117,
+          "cosine": 0.7423474594190752,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.757489685808403,
+          "hybrid": 0.7443474594190752
+        },
+        "gold": [
+          {
+            "slug": "tests-coverage",
+            "lexical": 11.823233597698117,
+            "cosine": 0.7423474594190752,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.757489685808403,
+            "hybrid": 0.7443474594190752
+          }
+        ]
+      }
+    },
+    {
+      "id": "tests-contract",
+      "query": "how do we check that the package customers install actually works",
+      "gold": [
+        "tests-contract"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 5.747934302935832,
+        "oldWinnerTerms": [
+          "the",
+          "package",
+          "install"
+        ],
+        "oldWinner": {
+          "slug": "tests-contract",
+          "lexical": 5.747934302935832,
+          "cosine": 0.7881003326283199,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8536702328398238,
+          "hybrid": 0.7901003326283199
+        },
+        "gold": [
+          {
+            "slug": "tests-contract",
+            "lexical": 5.747934302935832,
+            "cosine": 0.7881003326283199,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8536702328398238,
+            "hybrid": 0.7901003326283199
+          }
+        ]
+      }
+    },
+    {
+      "id": "tests-determinism",
+      "query": "why do equally relevant search hits swap position between runs",
+      "gold": [
+        "tests-determinism"
+      ],
+      "lexical": 60,
+      "oldMix": 5,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 2.6709160664050113,
+        "oldWinnerTerms": [
+          "between"
+        ],
+        "oldWinner": {
+          "slug": "ops-tracing",
+          "lexical": 2.6709160664050113,
+          "cosine": 0.6269183434492588,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7408428404144811,
+          "hybrid": 0.6289183434492588
+        },
+        "gold": [
+          {
+            "slug": "tests-determinism",
+            "lexical": 0,
+            "cosine": 0.6866834756133559,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.4826784329293491,
+            "hybrid": 0.6886834756133559
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-keyboard",
+      "query": "can someone operate the interface without a mouse",
+      "gold": [
+        "frontend-keyboard"
+      ],
+      "lexical": 4,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.7001818937008113,
+        "oldWinnerTerms": [
+          "operate",
+          "a"
+        ],
+        "oldWinner": {
+          "slug": "tracker-no-git",
+          "lexical": 3.372404655843124,
+          "cosine": 0.6544689862618213,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7335530640343463,
+          "hybrid": 0.6564689862618213
+        },
+        "gold": [
+          {
+            "slug": "frontend-keyboard",
+            "lexical": 2.899214137990226,
+            "cosine": 0.7087543732307084,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.733187922204482,
+            "hybrid": 0.7107543732307084
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-motion",
+      "query": "how should animations behave for visitors sensitive to movement",
+      "gold": [
+        "frontend-motion"
+      ],
+      "lexical": 35,
+      "oldMix": 11,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.8883655589746633,
+        "oldWinnerTerms": [
+          "should",
+          "to"
+        ],
+        "oldWinner": {
+          "slug": "frontend-images",
+          "lexical": 3.8883655589746633,
+          "cosine": 0.6443395706587248,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7530376994611073,
+          "hybrid": 0.6463395706587248
+        },
+        "gold": [
+          {
+            "slug": "frontend-motion",
+            "lexical": 0,
+            "cosine": 0.7771733962353208,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5460213773647246,
+            "hybrid": 0.7791733962353208
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-labels",
+      "query": "how does a screen reader know what a form field means",
+      "gold": [
+        "frontend-labels"
+      ],
+      "lexical": 2,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 15.095904462033278,
+        "oldWinnerTerms": [
+          "a",
+          "form"
+        ],
+        "oldWinner": {
+          "slug": "frontend-labels",
+          "lexical": 12.574927167294076,
+          "cosine": 0.7286952870529478,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7619874710218328,
+          "hybrid": 0.7306952870529478
+        },
+        "gold": [
+          {
+            "slug": "frontend-labels",
+            "lexical": 12.574927167294076,
+            "cosine": 0.7286952870529478,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.7619874710218328,
+            "hybrid": 0.7306952870529478
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-layout",
+      "query": "how can the same page fit a phone and a desktop",
+      "gold": [
+        "frontend-layout"
+      ],
+      "lexical": 60,
+      "oldMix": 18,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 4.0942959141824975,
+        "oldWinnerTerms": [
+          "the",
+          "same",
+          "a",
+          "and"
+        ],
+        "oldWinner": {
+          "slug": "files-atomic",
+          "lexical": 4.0942959141824975,
+          "cosine": 0.6045976604237876,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7252183622966513,
+          "hybrid": 0.6065976604237876
+        },
+        "gold": [
+          {
+            "slug": "frontend-layout",
+            "lexical": 0.5990539829082098,
+            "cosine": 0.737961740971394,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5624675044471408,
+            "hybrid": 0.739961740971394
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-images",
+      "query": "how do we stop pictures from pushing the page around while loading",
+      "gold": [
+        "frontend-images"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 14.100961327755714,
+        "oldWinnerTerms": [
+          "the",
+          "loading"
+        ],
+        "oldWinner": {
+          "slug": "frontend-images",
+          "lexical": 14.100961327755714,
+          "cosine": 0.767815749926327,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8394710249484287,
+          "hybrid": 0.769815749926327
+        },
+        "gold": [
+          {
+            "slug": "frontend-images",
+            "lexical": 14.100961327755714,
+            "cosine": 0.767815749926327,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8394710249484287,
+            "hybrid": 0.769815749926327
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend-errors",
+      "query": "should a failed submission erase everything the visitor typed",
+      "gold": [
+        "frontend-errors"
+      ],
+      "lexical": 15,
+      "oldMix": 3,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 3.8607865188620965,
+        "oldWinnerTerms": [
+          "should",
+          "a",
+          "the"
+        ],
+        "oldWinner": {
+          "slug": "files-atomic",
+          "lexical": 3.8607865188620965,
+          "cosine": 0.6332307714459434,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7452615400121603,
+          "hybrid": 0.6352307714459434
+        },
+        "gold": [
+          {
+            "slug": "frontend-errors",
+            "lexical": 1.5289965919237274,
+            "cosine": 0.7012328739992297,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6116727349830965,
+            "hybrid": 0.7032328739992297
+          }
+        ]
+      }
+    },
+    {
+      "id": "git-tags",
+      "query": "can an existing published version marker be moved to another commit",
+      "gold": [
+        "git-tags"
+      ],
+      "lexical": 2,
+      "oldMix": 2,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 9.673331166341507,
+        "oldWinnerTerms": [
+          "an",
+          "version"
+        ],
+        "oldWinner": {
+          "slug": "semver",
+          "lexical": 9.673331166341507,
+          "cosine": 0.6589777691814871,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.763284438427041,
+          "hybrid": 0.6609777691814871
+        },
+        "gold": [
+          {
+            "slug": "git-tags",
+            "lexical": 7.994912824055439,
+            "cosine": 0.7207735216487016,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.754488506971718,
+            "hybrid": 0.7227735216487016
+          }
+        ]
+      }
+    },
+    {
+      "id": "git-review",
+      "query": "what belongs in the description when asking someone to inspect a change",
+      "gold": [
+        "git-review"
+      ],
+      "lexical": 37,
+      "oldMix": 26,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 4.430851077350933,
+        "oldWinnerTerms": [
+          "the",
+          "to",
+          "inspect"
+        ],
+        "oldWinner": {
+          "slug": "files-symlinks",
+          "lexical": 4.430851077350933,
+          "cosine": 0.6198094272988864,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.7358665991092205,
+          "hybrid": 0.6218094272988864
+        },
+        "gold": [
+          {
+            "slug": "git-review",
+            "lexical": 0.7970945610383273,
+            "cosine": 0.701521123805012,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.5470337339688792,
+            "hybrid": 0.703521123805012
+          }
+        ]
+      }
+    },
+    {
+      "id": "git-commits",
+      "query": "how can we avoid accidentally committing temporary generated files",
+      "gold": [
+        "git-commits"
+      ],
+      "lexical": 5,
+      "oldMix": 3,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 4.858014149239633,
+        "oldWinnerTerms": [
+          "temporary",
+          "files"
+        ],
+        "oldWinner": {
+          "slug": "files-atomic",
+          "lexical": 4.814978749548311,
+          "cosine": 0.7285218794989884,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8093077235734397,
+          "hybrid": 0.7305218794989884
+        },
+        "gold": [
+          {
+            "slug": "git-commits",
+            "lexical": 2.357009897447691,
+            "cosine": 0.7625245541538689,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.6813211009906871,
+            "hybrid": 0.7645245541538689
+          }
+        ]
+      }
+    },
+    {
+      "id": "tracker-no-git",
+      "query": "can project memory work in a folder with no repository",
+      "gold": [
+        "tracker-no-git"
+      ],
+      "lexical": 1,
+      "oldMix": 1,
+      "cosine": 1,
+      "hybrid": 1,
+      "scores": {
+        "lexicalMaximum": 5.513335946680677,
+        "oldWinnerTerms": [
+          "in",
+          "a",
+          "no"
+        ],
+        "oldWinner": {
+          "slug": "tracker-no-git",
+          "lexical": 5.513335946680677,
+          "cosine": 0.7736695857322727,
+          "exact_match": false,
+          "prior_boost": 0.002,
+          "oldMix": 0.8435687100125908,
+          "hybrid": 0.7756695857322727
+        },
+        "gold": [
+          {
+            "slug": "tracker-no-git",
+            "lexical": 5.513335946680677,
+            "cosine": 0.7736695857322727,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8435687100125908,
+            "hybrid": 0.7756695857322727
+          }
+        ]
+      }
+    }
+  ],
+  "splits": {
+    "design": {
+      "queryIds": [
+        "db-deadlock",
+        "security-csrf",
+        "http-cache",
+        "tests-coverage",
+        "tracker-no-git",
+        "files-symlinks",
+        "tests-contract",
+        "ops-capacity",
+        "ops-tracing",
+        "security-xss",
+        "http-rate-limit",
+        "ops-disk",
+        "frontend-layout",
+        "security-rotation",
+        "auth-mfa",
+        "auth-recovery",
+        "ops-readiness",
+        "semver",
+        "security-sql",
+        "changelog",
+        "db-transactions",
+        "files-locking",
+        "tests-determinism",
+        "frontend-keyboard",
+        "files-atomic",
+        "git-review",
+        "release-gates",
+        "db-migrations",
+        "http-webhook",
+        "security-secrets",
+        "cache-invalidation",
+        "tests-revert"
+      ],
+      "metrics": {
+        "lexical": {
+          "recallAt1": 0.15625,
+          "recallAt5": 0.4375,
+          "mrr": 0.2846533874553145
+        },
+        "oldMix": {
+          "recallAt1": 0.25,
+          "recallAt5": 0.59375,
+          "mrr": 0.4011377495268748
+        },
+        "cosine": {
+          "recallAt1": 0.75,
+          "recallAt5": 0.90625,
+          "mrr": 0.825497159090909
+        },
+        "hybrid": {
+          "recallAt1": 0.75,
+          "recallAt5": 0.90625,
+          "mrr": 0.825497159090909
+        }
+      }
+    },
+    "heldOut": {
+      "queryIds": [
+        "security-logs",
+        "git-commits",
+        "cache-stampede",
+        "queue-delivery",
+        "ops-alerts",
+        "auth-logout",
+        "auth-passwords",
+        "http-pagination",
+        "ops-shutdown",
+        "queue-poison",
+        "db-pooling",
+        "ops-liveness",
+        "git-tags",
+        "files-backup",
+        "db-indexes",
+        "tests-fixtures",
+        "npm-oidc",
+        "http-timeout",
+        "security-paths",
+        "auth-oidc",
+        "security-permissions",
+        "tests-isolation",
+        "auth-sessions",
+        "frontend-images",
+        "rollback",
+        "frontend-errors",
+        "canary",
+        "db-backups",
+        "frontend-labels",
+        "ops-metrics",
+        "http-retry",
+        "frontend-motion"
+      ],
+      "metrics": {
+        "lexical": {
+          "recallAt1": 0.25,
+          "recallAt5": 0.5625,
+          "mrr": 0.3803635549871088
+        },
+        "oldMix": {
+          "recallAt1": 0.3125,
+          "recallAt5": 0.75,
+          "mrr": 0.4843142968142969
+        },
+        "cosine": {
+          "recallAt1": 0.71875,
+          "recallAt5": 0.90625,
+          "mrr": 0.8148962710084033
+        },
+        "hybrid": {
+          "recallAt1": 0.71875,
+          "recallAt5": 0.90625,
+          "mrr": 0.8148962710084033
+        }
+      }
+    }
+  },
+  "identifiers": {
+    "fixtureSha256": "4aecf8d208c22723afafa299952bcbb0abae7d0083f2a39052249aee6039e8ab",
+    "memories": 16,
+    "queries": 16,
+    "model": "ollama:v2:embeddinggemma-2:latest:f4981a15b99858ad1f2e0729416e526be7b4f428291b40082b9e4f7b27b5f62f",
+    "mode": "hybrid",
+    "priorWeight": 0.01,
+    "lexical": {
+      "recallAt1": 0.9375,
+      "recallAt5": 1,
+      "mrr": 0.96875
+    },
+    "oldMix": {
+      "recallAt1": 0.9375,
+      "recallAt5": 1,
+      "mrr": 0.96875
+    },
+    "cosine": {
+      "recallAt1": 0.875,
+      "recallAt5": 1,
+      "mrr": 0.9375
+    },
+    "hybrid": {
+      "recallAt1": 1,
+      "recallAt5": 1,
+      "mrr": 1
+    },
+    "ranks": [
+      {
+        "id": "canopy-ledger",
+        "query": "Where is QZ_BATCH_MARK recorded?",
+        "gold": [
+          "canopy-ledger"
+        ],
+        "lexical": 2,
+        "oldMix": 2,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 9.98172794841384,
+          "oldWinnerTerms": [
+            "qz",
+            "batch",
+            "mark"
+          ],
+          "oldWinner": {
+            "slug": "paper-dispatch",
+            "lexical": 9.98172794841384,
+            "cosine": 0.800702617055684,
+            "exact_match": false,
+            "prior_boost": 0.002,
+            "oldMix": 0.8624918319389787,
+            "hybrid": 0.802702617055684
+          },
+          "gold": [
+            {
+              "slug": "canopy-ledger",
+              "lexical": 4.357458448672723,
+              "cosine": 0.8276923625515109,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.7123477036064593,
+              "hybrid": 1.829692362551511
+            }
+          ]
+        }
+      },
+      {
+        "id": "paper-dispatch",
+        "query": "QZ_BATCH_MARK_SHADOW",
+        "gold": [
+          "paper-dispatch"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 11.679155377190447,
+          "oldWinnerTerms": [
+            "qz",
+            "batch",
+            "mark",
+            "shadow"
+          ],
+          "oldWinner": {
+            "slug": "paper-dispatch",
+            "lexical": 11.679155377190447,
+            "cosine": 0.8425881470462663,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8918117029323864,
+            "hybrid": 1.8445881470462664
+          },
+          "gold": [
+            {
+              "slug": "paper-dispatch",
+              "lexical": 11.679155377190447,
+              "cosine": 0.8425881470462663,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8918117029323864,
+              "hybrid": 1.8445881470462664
+            }
+          ]
+        }
+      },
+      {
+        "id": "tide-mirror",
+        "query": "What triggers TIDE-431?",
+        "gold": [
+          "tide-mirror"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 3.9290624953869737,
+          "oldWinnerTerms": [
+            "tide",
+            "431"
+          ],
+          "oldWinner": {
+            "slug": "tide-mirror",
+            "lexical": 3.9290624953869737,
+            "cosine": 0.7615088432212942,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8350561902549059,
+            "hybrid": 1.7635088432212942
+          },
+          "gold": [
+            {
+              "slug": "tide-mirror",
+              "lexical": 3.9290624953869737,
+              "cosine": 0.7615088432212942,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8350561902549059,
+              "hybrid": 1.7635088432212942
+            }
+          ]
+        }
+      },
+      {
+        "id": "tide-receiver",
+        "query": "TIDE-432",
+        "gold": [
+          "tide-receiver"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 3.9077313470582618,
+          "oldWinnerTerms": [
+            "tide",
+            "432"
+          ],
+          "oldWinner": {
+            "slug": "tide-receiver",
+            "lexical": 3.9077313470582618,
+            "cosine": 0.7471335003567501,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8249934502497249,
+            "hybrid": 1.74913350035675
+          },
+          "gold": [
+            {
+              "slug": "tide-receiver",
+              "lexical": 3.9077313470582618,
+              "cosine": 0.7471335003567501,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8249934502497249,
+              "hybrid": 1.74913350035675
+            }
+          ]
+        }
+      },
+      {
+        "id": "orchard-blueprint",
+        "query": "Which overrides belong in orchard.routes.yaml?",
+        "gold": [
+          "orchard-blueprint"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 2,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 13.664039620954133,
+          "oldWinnerTerms": [
+            "overrides",
+            "in",
+            "orchard",
+            "routes",
+            "yaml"
+          ],
+          "oldWinner": {
+            "slug": "orchard-blueprint",
+            "lexical": 13.664039620954133,
+            "cosine": 0.8374748784370423,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8882324149059295,
+            "hybrid": 1.8394748784370423
+          },
+          "gold": [
+            {
+              "slug": "orchard-blueprint",
+              "lexical": 13.664039620954133,
+              "cosine": 0.8374748784370423,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8882324149059295,
+              "hybrid": 1.8394748784370423
+            }
+          ]
+        }
+      },
+      {
+        "id": "orchard-linter",
+        "query": "orchard.routes.yaml.example",
+        "gold": [
+          "orchard-linter"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 6.688291402983527,
+          "oldWinnerTerms": [
+            "orchard",
+            "routes",
+            "yaml",
+            "example"
+          ],
+          "oldWinner": {
+            "slug": "orchard-linter",
+            "lexical": 6.688291402983527,
+            "cosine": 0.8337631735789369,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8856342215052557,
+            "hybrid": 1.8357631735789368
+          },
+          "gold": [
+            {
+              "slug": "orchard-linter",
+              "lexical": 6.688291402983527,
+              "cosine": 0.8337631735789369,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8856342215052557,
+              "hybrid": 1.8357631735789368
+            }
+          ]
+        }
+      },
+      {
+        "id": "drift-queue",
+        "query": "veltrune",
+        "gold": [
+          "drift-queue"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 1.720265660406325,
+          "oldWinnerTerms": [
+            "veltrune"
+          ],
+          "oldWinner": {
+            "slug": "drift-queue",
+            "lexical": 1.720265660406325,
+            "cosine": 0.7555492251175557,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8308844575822889,
+            "hybrid": 1.7575492251175557
+          },
+          "gold": [
+            {
+              "slug": "drift-queue",
+              "lexical": 1.720265660406325,
+              "cosine": 0.7555492251175557,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8308844575822889,
+              "hybrid": 1.7575492251175557
+            }
+          ]
+        }
+      },
+      {
+        "id": "drift-cleanup",
+        "query": "veltrunelle",
+        "gold": [
+          "drift-cleanup"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 1.7384402333453965,
+          "oldWinnerTerms": [
+            "veltrunelle"
+          ],
+          "oldWinner": {
+            "slug": "drift-cleanup",
+            "lexical": 1.7384402333453965,
+            "cosine": 0.7518763334047772,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.828313433383344,
+            "hybrid": 1.7538763334047773
+          },
+          "gold": [
+            {
+              "slug": "drift-cleanup",
+              "lexical": 1.7384402333453965,
+              "cosine": 0.7518763334047772,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.828313433383344,
+              "hybrid": 1.7538763334047773
+            }
+          ]
+        }
+      },
+      {
+        "id": "kiln-handoff",
+        "query": "When do I use resumeKilnBatch?",
+        "gold": [
+          "kiln-handoff"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 1.6974274287766085,
+          "oldWinnerTerms": [
+            "resumekilnbatch"
+          ],
+          "oldWinner": {
+            "slug": "kiln-handoff",
+            "lexical": 1.6974274287766085,
+            "cosine": 0.7951738957664196,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8586217270364938,
+            "hybrid": 1.7971738957664196
+          },
+          "gold": [
+            {
+              "slug": "kiln-handoff",
+              "lexical": 1.6974274287766085,
+              "cosine": 0.7951738957664196,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8586217270364938,
+              "hybrid": 1.7971738957664196
+            }
+          ]
+        }
+      },
+      {
+        "id": "kiln-history",
+        "query": "resumeKilnBatchPreview",
+        "gold": [
+          "kiln-history"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 1.704547098100783,
+          "oldWinnerTerms": [
+            "resumekilnbatchpreview"
+          ],
+          "oldWinner": {
+            "slug": "kiln-history",
+            "lexical": 1.704547098100783,
+            "cosine": 0.7842178995663326,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8509525296964329,
+            "hybrid": 1.7862178995663325
+          },
+          "gold": [
+            {
+              "slug": "kiln-history",
+              "lexical": 1.704547098100783,
+              "cosine": 0.7842178995663326,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8509525296964329,
+              "hybrid": 1.7862178995663325
+            }
+          ]
+        }
+      },
+      {
+        "id": "spindle-repair",
+        "query": "What does LOOM_806 mean?",
+        "gold": [
+          "spindle-repair"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 3.1364892679359127,
+          "oldWinnerTerms": [
+            "loom",
+            "806"
+          ],
+          "oldWinner": {
+            "slug": "spindle-repair",
+            "lexical": 3.1364892679359127,
+            "cosine": 0.7524290356091997,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8287003249264397,
+            "hybrid": 1.7544290356091998
+          },
+          "gold": [
+            {
+              "slug": "spindle-repair",
+              "lexical": 3.1364892679359127,
+              "cosine": 0.7524290356091997,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8287003249264397,
+              "hybrid": 1.7544290356091998
+            }
+          ]
+        }
+      },
+      {
+        "id": "spindle-oiling",
+        "query": "LOOM_860",
+        "gold": [
+          "spindle-oiling"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 3.150459015556782,
+          "oldWinnerTerms": [
+            "loom",
+            "860"
+          ],
+          "oldWinner": {
+            "slug": "spindle-oiling",
+            "lexical": 3.150459015556782,
+            "cosine": 0.7487696632977638,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8261387643084346,
+            "hybrid": 1.7507696632977638
+          },
+          "gold": [
+            {
+              "slug": "spindle-oiling",
+              "lexical": 3.150459015556782,
+              "cosine": 0.7487696632977638,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8261387643084346,
+              "hybrid": 1.7507696632977638
+            }
+          ]
+        }
+      },
+      {
+        "id": "fern-sampler",
+        "query": "What is recorded in fern-window.csv?",
+        "gold": [
+          "fern-sampler"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 2,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 8.223426678015542,
+          "oldWinnerTerms": [
+            "recorded",
+            "in",
+            "fern",
+            "window",
+            "csv"
+          ],
+          "oldWinner": {
+            "slug": "fern-sampler",
+            "lexical": 8.223426678015542,
+            "cosine": 0.8093752830830696,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8685626981581487,
+            "hybrid": 1.8113752830830696
+          },
+          "gold": [
+            {
+              "slug": "fern-sampler",
+              "lexical": 8.223426678015542,
+              "cosine": 0.8093752830830696,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8685626981581487,
+              "hybrid": 1.8113752830830696
+            }
+          ]
+        }
+      },
+      {
+        "id": "fern-archive",
+        "query": "fern-window.csv.bak",
+        "gold": [
+          "fern-archive"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 6.688291402983527,
+          "oldWinnerTerms": [
+            "fern",
+            "window",
+            "csv",
+            "bak"
+          ],
+          "oldWinner": {
+            "slug": "fern-archive",
+            "lexical": 6.688291402983527,
+            "cosine": 0.8351133889645713,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.8865793722751998,
+            "hybrid": 1.8371133889645714
+          },
+          "gold": [
+            {
+              "slug": "fern-archive",
+              "lexical": 6.688291402983527,
+              "cosine": 0.8351133889645713,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.8865793722751998,
+              "hybrid": 1.8371133889645714
+            }
+          ]
+        }
+      },
+      {
+        "id": "mica-fuser",
+        "query": "cindervell",
+        "gold": [
+          "mica-fuser"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 1.720265660406325,
+          "oldWinnerTerms": [
+            "cindervell"
+          ],
+          "oldWinner": {
+            "slug": "mica-fuser",
+            "lexical": 1.720265660406325,
+            "cosine": 0.6945629156112234,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.7881940409278563,
+            "hybrid": 1.6965629156112234
+          },
+          "gold": [
+            {
+              "slug": "mica-fuser",
+              "lexical": 1.720265660406325,
+              "cosine": 0.6945629156112234,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.7881940409278563,
+              "hybrid": 1.6965629156112234
+            }
+          ]
+        }
+      },
+      {
+        "id": "mica-inspection",
+        "query": "cindervella",
+        "gold": [
+          "mica-inspection"
+        ],
+        "lexical": 1,
+        "oldMix": 1,
+        "cosine": 1,
+        "hybrid": 1,
+        "scores": {
+          "lexicalMaximum": 1.7290021227219006,
+          "oldWinnerTerms": [
+            "cindervella"
+          ],
+          "oldWinner": {
+            "slug": "mica-inspection",
+            "lexical": 1.7290021227219006,
+            "cosine": 0.6912119973017632,
+            "exact_match": true,
+            "prior_boost": 0.002,
+            "oldMix": 0.7858483981112342,
+            "hybrid": 1.6932119973017632
+          },
+          "gold": [
+            {
+              "slug": "mica-inspection",
+              "lexical": 1.7290021227219006,
+              "cosine": 0.6912119973017632,
+              "exact_match": true,
+              "prior_boost": 0.002,
+              "oldMix": 0.7858483981112342,
+              "hybrid": 1.6932119973017632
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
