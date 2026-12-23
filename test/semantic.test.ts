@@ -413,6 +413,7 @@ test('literal bonus requires a whole rare token in the eligible corpus', async t
     ['veltrune', ['drift-queue']],
     ['what is veltrune?', []],
     ['431', []],
+    ['???', []],
   ] as const) {
     const result = await hybridScored(memories, query, options);
     assert.deepEqual(result.rows.filter(row => row.semantic?.exact_match).map(row => row.item.slug), expected);
