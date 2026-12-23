@@ -2,9 +2,9 @@ import { contentRevision } from './content.ts';
 import { isCanceled, statusRegistry } from './lifecycle.ts';
 import { randomBytes } from 'node:crypto';
 import { parseMutationReceipt, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
-import type { Memory, MemoryOptions, Packet, RememberOptions, RecallRow, GuidanceOptions } from './types.ts';
+import type { Memory, MemoryOptions, Packet, RememberOptions, RecallRow, GuidanceOptions, SemanticRecallEvidence } from './types.ts';
 import { accounted, budget, digest, kind, MemoryError, pack, privacy, similarity, slug, text, words } from './core.ts';
-import { unitVector, unitCosine, memoryVectors, OllamaProvider, semanticFailure, semanticMode, validateVectors, INCOMPLETE_EMBEDDINGS } from './embeddings.ts';
+import { embeddingText, unitVector, unitCosine, memoryVectors, OllamaProvider, semanticFailure, semanticMode, validateVectors, INCOMPLETE_EMBEDDINGS } from './embeddings.ts';
 import type { SemanticOptions } from './embeddings.ts';
 import { memoryRevision, readUtility } from './utility.ts';
 import { eligibleGuidance, guidancePolicy, guidanceState } from './guidance.ts';
@@ -60,9 +60,13 @@ export async function remember(fact: string, options: RememberOptions): Promise<
 }
 /** Filter archived memories and lossless index artifacts out of active retrieval. */
 export function active(memories: readonly Memory[]): Memory[] { return memories.filter(item => !isCanceled(item) && !item.artifact); }
+/** Favor pins and recently revised content independently of query relevance. */
+function recallPrior(item: Memory, now: number): number {
+  const ageDays = Math.max(0, (now - Date.parse(item.updated)) / 86400000);
+  return (item.pinned ? 0.5 : 0) + 0.2 / (1 + ageDays);
+}
 /** Rank normalized lexical evidence with inverse document frequency, length normalization and bounded priors. */
-export function scored(memories: readonly Memory[], query: string): { item: Memory; score: number; lexical: number; prior: number }[] {
-  const now = Date.now();
+export function scored(memories: readonly Memory[], query: string, now = Date.now()): { item: Memory; score: number; lexical: number; prior: number }[] {
   const terms = [...words(query)];
   const documents = memories.map(item => words([item.slug, item.title, item.description, item.body, item.why, item.how, ...item.tags].join(' ')));
   const idf = new Map(terms.map(term => [term, Math.log(1 + memories.length / (1 + documents.filter(doc => doc.has(term)).length))]));
@@ -71,36 +75,59 @@ export function scored(memories: readonly Memory[], query: string): { item: Memo
     const hook = words(item.description);
     const key = words(item.slug);
     const lexical = terms.reduce((sum, term) => sum + (documents[index].has(term) ? (heading.has(term) ? 5 : hook.has(term) ? 2 : key.has(term) ? 1.5 : 1) * idf.get(term)! / (1 + Math.log(1 + documents[index].size) / 10) : 0), 0);
-    const ageDays = Math.max(0, (now - Date.parse(item.updated)) / 86400000);
-    const prior = (item.pinned ? 0.5 : 0) + 0.2 / (1 + ageDays);
+    const prior = recallPrior(item, now);
     return { item, score: lexical * 10 + prior, lexical, prior };
   });
   return scores.sort((a, b) => b.score - a.score || a.item.slug.localeCompare(b.item.slug));
 }
 /** Preserve the public ranking projection while exposing scores in recall rows. */
 export function rank(memories: readonly Memory[], query: string): Memory[] { return scored(memories, query).map(entry => entry.item); }
-/** Shared production coefficients reported by the retrieval benchmark. */
-export const HYBRID_WEIGHTS = Object.freeze({ lexical: 0.3, cosine: 0.7, prior: 0.01 });
-/** Blend relevance and cosine with a bounded prior, exposing incomplete document vectors. */
-export async function hybridScored(memories: readonly Memory[], query: string, options: MemoryOptions & SemanticOptions): Promise<{ rows: { item: Memory; score: number; cosine?: number }[]; note?: string; incompleteVectors?: true }> {
-  const rows = scored(memories, query); const mode = semanticMode(options.semantic);
-  if (mode === 'off' || memories.length === 0) return { rows };
+/** Keep separators inside whole identifiers and filenames. */
+function literalTokens(value: string): string[] {
+  return value.match(/[\p{L}\p{N}_]+(?:[.-][\p{L}\p{N}_]+)*/gu) ?? [];
+}
+/** Find corpus-unique literal matches for a bare term or identifier-like prose tokens. */
+function exactMatches(memories: readonly Memory[], query: string): Set<string> {
+  const terms = literalTokens(query);
+  const anchors = new Map(terms
+    .filter(term => /\p{L}/u.test(term) && (terms.length === 1 || /[._\d-]|\p{Ll}\p{Lu}/u.test(term)))
+    .map(term => [term.toLowerCase(), new Set<string>()]));
+  if (anchors.size === 0) return new Set();
+  for (const item of memories) {
+    for (const token of literalTokens(embeddingText(item))) anchors.get(token.toLowerCase())?.add(item.slug);
+  }
+  const matches = new Set<string>();
+  for (const owners of anchors.values()) {
+    if (owners.size === 1) for (const slug of owners) matches.add(slug);
+  }
+  return matches;
+}
+/** Shared pin and age coefficient for the semantic ranker. */
+export const SEMANTIC_PRIOR_WEIGHT = 0.01;
+/** Rank by signed cosine and whole rare literals, exposing incomplete document vectors. */
+export async function hybridScored(memories: readonly Memory[], query: string, options: MemoryOptions & SemanticOptions, now = Date.now()): Promise<{ rows: { item: Memory; score: number; semantic?: SemanticRecallEvidence }[]; note?: string; incompleteVectors?: true }> {
+  const mode = semanticMode(options.semantic);
+  if (mode === 'off' || memories.length === 0) return { rows: scored(memories, query, now) };
   try {
     const provider = options.provider ?? new OllamaProvider();
     const vectors = await memoryVectors(memories, options.workspace, provider);
-    if (vectors === undefined) return { rows, note: semanticFailure(mode) };
+    if (vectors === undefined) return { rows: scored(memories, query, now), note: semanticFailure(mode) };
     const [queryVector] = validateVectors(await provider.embed([query], 'query'), 1);
     const available = vectors.filter(vector => vector !== undefined);
     validateVectors([...available, queryVector], available.length + 1);
     const unit = vectors.map(vector => vector === undefined ? undefined : unitVector(vector)); const queryUnit = unitVector(queryVector);
-    const maximum = rows.reduce((max, row) => Math.max(max, row.lexical), -Infinity);
-    const positions = new Map(memories.map((item, index) => [item.slug, index]));
-    return { ...(available.length < vectors.length ? { incompleteVectors: true as const, note: INCOMPLETE_EMBEDDINGS } : {}), rows: rows.map(({ item, lexical, prior }) => {
-      const cosine = unitCosine(unit[positions.get(item.slug)!] ?? [], queryUnit);
-      return { item, cosine, score: HYBRID_WEIGHTS.lexical * (maximum === 0 ? 0 : lexical / maximum) + HYBRID_WEIGHTS.cosine * Math.max(0, cosine) + HYBRID_WEIGHTS.prior * prior };
-    }).sort((a, b) => b.score - a.score || a.item.slug.localeCompare(b.item.slug)) };
-  } catch (error) { return { rows, note: semanticFailure(mode, error) }; }
+    const exact = exactMatches(memories, query);
+    const rows = memories.map((item, index) => {
+      const cosine = unitCosine(unit[index] ?? [], queryUnit);
+      const exact_match = exact.has(item.slug);
+      const prior_boost = SEMANTIC_PRIOR_WEIGHT * recallPrior(item, now);
+      return { item, score: cosine + Number(exact_match) + prior_boost, semantic: { cosine, exact_match, prior_boost } };
+    }).sort((a, b) => b.score - a.score || a.item.slug.localeCompare(b.item.slug));
+    return { rows, ...(available.length < vectors.length ? { incompleteVectors: true as const, note: INCOMPLETE_EMBEDDINGS } : {}) };
+  } catch (error) { return { rows: scored(memories, query, now), note: semanticFailure(mode, error) }; }
 }
+/** Round the total and numeric score components for compact, budgeted display. */
+function displayScore(score: number): number { return Math.round(score * 1000) / 1000; }
 /** Return a query-centered excerpt without charging oversized full memory bodies to the packet. */
 function excerpt(item: Memory, query: string, size: number): string {
   const source = [item.body, item.why, item.how].filter(Boolean).join('\n');
@@ -118,7 +145,13 @@ async function commitRecall(store: Store, current: readonly Memory[], ranked: Aw
   const visible = new Set(eligibleGuidance(ranked.rows.map(row => row.item), policy, now).map(item => item.id));
   const rankedRows = ranked.rows.filter(row => visible.has(row.item.id));
   const memories = rankedRows.map(row => row.item);
-  const rows: RecallRow[] = rankedRows.map(({ item, score }) => ({ ...(item.validity === undefined ? {} : { validity: guidanceState(item, now), valid_from: item.validity.from, valid_until: item.validity.until }), slug: item.slug, kind: item.kind, pinned: item.pinned, source: item.source, description: (item.description || item.why || item.body).replace(/\s+/g, ' ').slice(0, 60).toWellFormed(), score: Math.round(score * 1000) / 1000 }));
+  const rows: RecallRow[] = rankedRows.map(({ item, score, semantic }) => ({
+    ...(item.validity === undefined ? {} : { validity: guidanceState(item, now), valid_from: item.validity.from, valid_until: item.validity.until }),
+    slug: item.slug, kind: item.kind, pinned: item.pinned, source: item.source,
+    description: (item.description || item.why || item.body).replace(/\s+/g, ' ').slice(0, 60).toWellFormed(),
+    score: displayScore(score),
+    ...(semantic === undefined ? {} : { semantic: { ...semantic, cosine: displayScore(semantic.cosine), prior_boost: displayScore(semantic.prior_boost) } }),
+  }));
   const receipt = randomBytes(12).toString('hex');
   const packet = recallPacket(rows, memories, query, limit, ranked.note, receipt);
   const emitted = packet.memories!.map(row => current.find(memory => memory.slug === row.slug)!);

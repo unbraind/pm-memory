@@ -1,0 +1,32 @@
+id: pm-memory-semantic-recall-fusion
+title: Preserve vector recall with exact lexical evidence
+description: "On 64 invented paraphrases, shipped hybrid recall@1 is 18/64 versus 47/64 for cosine; recall@5 is 43/64 versus 58/64 and MRR is 0.442726 versus 0.820197."
+type: Feature
+status: in_progress
+priority: 2
+tags: []
+created_at: "2026-12-23T12:59:29.784Z"
+updated_at: "2026-12-23T13:21:51.779Z"
+author: codex-sol
+acceptance_criteria: "Explain rank reversals from per-query scores and freeze a deterministic design and held-out split before evaluating candidate rules.; Held-out recall@1, recall@5 and MRR are within 1/N of cosine; invented exact-lookup queries are within 1/N of lexical on all three metrics.; Preserve byte-identical lexical off ranking, deterministic ties, prior semantics and the consolidation threshold; commit model and fixture provenance, per-query ranks, regression and docs."
+parent: pm-memory-0kwy
+comments[5]{created_at,author,text}:
+  "2026-12-23T12:59:48.706Z",codex-sol,"Freeze paraphrase IDs as their unique gold slugs, sort by ascending SHA-256 hex of the UTF-8 ID, and use the first 32 for design and the last 32 for held-out evaluation. Keep the archived 64-memory fixture byte-identical. Use a separate invented corpus for exact lookups. The archived results contain ranks only; reproduce their scores with the same locally installed model digest before assessing candidate rules."
+  "2026-12-23T13:01:41.316Z",codex-sol,"The matching local model reproduced all archived gold ranks. Of 47 cosine-first results, 32 lost first place in the old mix. Their median weighted lexical deficit was 0.237326 versus a median weighted cosine lead of 0.047780. Six old winners received full lexical weight from one term. On design (top-1 and top-5 counts, MRR), cosine was 24/29/0.825497, absolute lexical saturation 15/18/0.524762, min-max cosine 20/28/0.751079, RRF with k=60 12/18/0.475434, and exact-only 24/29/0.825497. Chose signed cosine plus a single unit boost for a whole rare literal and the existing 0.01 prior. A sole query token can be plain; a prose token must look like an identifier. A literal must occur in exactly one document. Exact lookup scores 16/16/1.000000 versus lexical 15/16/0.968750. This choice is frozen before running the held-out comparison."
+  "2026-12-23T13:06:47.059Z",codex-sol,"Held-out production results match signed cosine exactly at 23/32 recall@1, 29/32 recall@5 and 0.814896 MRR. Exact lookups score 16/16, 16/16 and 1.000000; lexical scores 15/16, 16/16 and 0.968750. Ordinary CLI and SDK recall use the semantic total and display its components. Task and federated recall use the lexical scorer. Consolidation compares its own cosine at 0.90. No other score consumer uses the semantic total."
+  "2026-12-23T13:13:26.348Z",codex-sol,Compared semantic-off score and order bytes with the original implementation across all 80 queries under varied pins and content ages. The recorded near-tie regression fails under the historical formula and passes with the new formula. The first targeted run found two stale test assumptions about score range and the rejected-input mock. Updated those assertions and verified the corrected cases before rerunning the linked command.
+  "2026-12-23T13:21:50.890Z",codex-sol,"Final linked run passed all 85 targeted tests with zero failures, skips or cancellations. The project keeps linked result persistence disabled, so this comment records the result. Build:test, typecheck, lint, duplication, docstring and changelog:check passed after changelog:full. The stored benchmark ranks reproduce every README row and pass both acceptance thresholds. Scope remains the two invented fixtures on the single installed EmbeddingGemma revision."
+files[6]{path,scope}:
+  bench/embeddinggemma-2.fusion.results.json,project
+  bench/recall-identifiers.json,project
+  scripts/bench.ts,project
+  src/memory.ts,project
+  src/types.ts,project
+  test/semantic.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/semantic.test.ts test/consolidate.test.ts test/task-recall.test.ts test/task-federation.test.ts test/privacy-audit.test.ts,project,codex-sol,"2026-12-23T13:08:12.940Z",local_mutation,feat/semantic-recall-fusion
+docs[3]{path,scope}:
+  ARCHITECTURE.md,project
+  CHANGELOG.md,project
+  README.md,project
+body: ""

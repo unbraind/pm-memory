@@ -116,6 +116,15 @@ export interface Memory {
   /** Native supersession targets, distinct from general related links. */
   supersedes?: string[];
 }
+/** Components of a semantic recall score, independently rounded in packets. */
+export interface SemanticRecallEvidence {
+  /** Signed embedding similarity, or zero when a document embedding was rejected. */
+  cosine: number;
+  /** Whether a whole query literal unique to this memory adds one point. */
+  exact_match: boolean;
+  /** The scaled pin and content-age contribution. */
+  prior_boost: number;
+}
 /** A ranked, bounded recall row. */
 export interface RecallRow {
   /** Latest-window status; absent on legacy unbounded memories. */
@@ -138,6 +147,8 @@ export interface RecallRow {
   description?: string;
   /** Deterministic ranking score. */
   score?: number;
+  /** Score components included when semantic ranking succeeds. */
+  semantic?: SemanticRecallEvidence;
   /** Query-centered excerpt. */
   text?: string;
 }

@@ -1,8 +1,9 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HYBRID_WEIGHTS, hybridScored, scored } from '../src/memory.ts';
-import { LexicalProvider, OllamaProvider } from '../src/embeddings.ts';
+import { SEMANTIC_PRIOR_WEIGHT, hybridScored, scored } from '../src/memory.ts';
+import { digest, words } from '../src/core.ts';
+import { embeddingText, LexicalProvider, OllamaProvider } from '../src/embeddings.ts';
 import type { EmbeddingProvider } from '../src/embeddings.ts';
 import type { Memory } from '../src/types.ts';
 import { isMainInvocation } from './main-invocation.ts';
@@ -50,28 +51,86 @@ export function metrics(rankings: readonly string[][], queries: RecallFixture['q
   });
   return { recallAt1: totals.recallAt1 / queries.length, recallAt5: totals.recallAt5 / queries.length, mrr: totals.mrr / queries.length };
 }
+/** Compare the historical formula with the current ranker on the same vectors. */
+async function rankQuery(
+  memories: Memory[], { query, gold }: RecallFixture['queries'][number],
+  { workspace, provider, fallback, now }: { workspace: string; provider: EmbeddingProvider; fallback: boolean; now: number },
+) {
+  const lexicalRows = scored(memories, query, now);
+  const ranked = await hybridScored(memories, query, { workspace, provider, semantic: fallback ? 'auto' : 'on' }, now);
+  if (!fallback && ranked.incompleteVectors) throw new Error('Benchmark requires vectors for every document; clear the runtime cache after correcting input limits');
+  const lexical = lexicalRows.map(row => row.item.slug);
+  const hybrid = ranked.rows.map(row => row.item.slug);
+  if (fallback || memories.length === 0) return { lexical, hybrid, cosine: hybrid, oldMix: hybrid };
+  const bySlug = new Map(ranked.rows.map(row => [row.item.slug, row]));
+  const lexicalMaximum = lexicalRows.reduce((max, row) => Math.max(max, row.lexical), 0);
+  const evidence = lexicalRows.map(({ item, lexical, prior }) => {
+    const row = bySlug.get(item.slug)!;
+    const { cosine, exact_match, prior_boost } = row.semantic!;
+    const oldMix = 0.3 * (lexicalMaximum === 0 ? 0 : lexical / lexicalMaximum) + 0.7 * Math.max(0, cosine) + 0.01 * prior;
+    return { slug: item.slug, lexical, cosine, exact_match, prior_boost, oldMix, hybrid: row.score };
+  });
+  const cosine = [...evidence].sort((a, b) => b.cosine - a.cosine || a.slug.localeCompare(b.slug)).map(row => row.slug);
+  evidence.sort((a, b) => b.oldMix - a.oldMix || a.slug.localeCompare(b.slug));
+  const oldMix = evidence.map(row => row.slug);
+  const oldWinner = evidence[0];
+  const winnerWords = words(embeddingText(bySlug.get(oldWinner.slug)!.item));
+  const oldWinnerTerms = [...words(query)].filter(term => winnerWords.has(term));
+  return { lexical, hybrid, cosine, oldMix, scores: { lexicalMaximum, oldWinnerTerms, oldWinner, gold: evidence.filter(row => gold.includes(row.slug)) } };
+}
+const arms = ['lexical', 'oldMix', 'cosine', 'hybrid'] as const;
+/** Average scores for every arm over the same query indices. */
+function summarize(results: Awaited<ReturnType<typeof rankQuery>>[], queries: RecallFixture['queries'], indices: number[]) {
+  return Object.fromEntries(arms.map(arm => [arm, metrics(indices.map(index => results[index][arm]), indices.map(index => queries[index]))])) as Record<typeof arms[number], Metrics>;
+}
 /** Require complete semantic evidence unless the run explicitly permits fallback. */
-export async function benchmark(fixture: RecallFixture, workspace: string, provider: EmbeddingProvider, fallback = false) {
+export async function benchmark(
+  fixture: RecallFixture, workspace: string, provider: EmbeddingProvider,
+  { fallback = false, now = Date.now(), split = false } = {},
+) {
   const memories = fixtureMemories(fixture);
-  const lexical: string[][] = []; const hybrid: string[][] = []; const cosine: string[][] = [];
   const model = await provider.identity();
-  for (const { query } of fixture.queries) {
-    lexical.push(scored(memories, query).map(row => row.item.slug));
-    const ranked = await hybridScored(memories, query, { workspace, provider, semantic: fallback ? 'auto' : 'on' });
-    if (!fallback && ranked.incompleteVectors) throw new Error('Benchmark requires vectors for every document; clear the runtime cache after correcting input limits');
+  const results: Awaited<ReturnType<typeof rankQuery>>[] = [];
+  for (const query of fixture.queries) {
+    results.push(await rankQuery(memories, query, { workspace, provider, fallback, now }));
     if (await provider.identity() !== model) throw new Error('Embedding model changed during benchmark');
-    hybrid.push(ranked.rows.map(row => row.item.slug));
-    cosine.push((fallback ? ranked.rows : [...ranked.rows].sort((a, b) => b.cosine! - a.cosine! || a.item.slug.localeCompare(b.item.slug))).map(row => row.item.slug));
   }
-  return { memories: memories.length, queries: fixture.queries.length, model, mode: fallback ? 'lexical-fallback' : 'hybrid', weights: HYBRID_WEIGHTS, lexical: metrics(lexical, fixture.queries), hybrid: metrics(hybrid, fixture.queries), cosine: metrics(cosine, fixture.queries), ranks: fixture.queries.map(({ query, gold }, index) => ({ query, gold, lexical: lexical[index].findIndex(slug => gold.includes(slug)) + 1, hybrid: hybrid[index].findIndex(slug => gold.includes(slug)) + 1, cosine: cosine[index].findIndex(slug => gold.includes(slug)) + 1 })) };
+  const indices = results.map((_, index) => index);
+  const ranks = fixture.queries.map(({ query, gold }, index) => {
+    const result = results[index];
+    /** Locate the first relevant memory, reporting a miss as rank zero. */
+    const rank = (arm: typeof arms[number]) => result[arm].findIndex(slug => gold.includes(slug)) + 1;
+    return { id: gold[0], query, gold, lexical: rank('lexical'), oldMix: rank('oldMix'), cosine: rank('cosine'), hybrid: rank('hybrid'), scores: result.scores };
+  });
+  const report = { memories: memories.length, queries: fixture.queries.length, model, mode: fallback ? 'lexical-fallback' : 'hybrid', priorWeight: SEMANTIC_PRIOR_WEIGHT, ...summarize(results, fixture.queries, indices), ranks };
+  if (!split) return report;
+  const byHash = [...indices].sort((a, b) => digest(ranks[a].id).localeCompare(digest(ranks[b].id)));
+  const middle = Math.floor(byHash.length / 2);
+  /** Use the same metric aggregation for the full fixture and each fixed subset. */
+  const group = (positions: number[]) => ({
+    queryIds: positions.map(index => ranks[index].id),
+    metrics: summarize(results, fixture.queries, positions),
+  });
+  return { ...report, splits: { design: group(byHash.slice(0, middle)), heldOut: group(byHash.slice(middle)) } };
+}
+/** Load the checked-in fixture bytes and fingerprint precisely what the run uses. */
+async function measure(name: string, workspace: string, provider: EmbeddingProvider, options: Parameters<typeof benchmark>[3]) {
+  const source = await readFile(new URL(`../bench/${name}.json`, import.meta.url), 'utf8');
+  const result = await benchmark(JSON.parse(source) as RecallFixture, workspace, provider, options);
+  return { fixtureSha256: digest(source), ...result };
 }
 /** Run a reproducible local-only measurement; unavailable models fail explicitly. */
 export async function runBench(args: string[]): Promise<void> {
-  const fixture = JSON.parse(await readFile(new URL('../bench/recall.json', import.meta.url), 'utf8')) as RecallFixture;
   const fallback = args.includes('--lexical-only');
+  const provider = fallback ? new LexicalProvider() : new OllamaProvider();
+  const referenceTime = '2026-01-01T00:00:00.000Z';
+  const now = Date.parse(referenceTime);
   const workspace = await mkdtemp(join(tmpdir(), 'pm-memory-bench-'));
   try {
-    console.log(JSON.stringify(await benchmark(fixture, workspace, fallback ? new LexicalProvider() : new OllamaProvider(), fallback), null, 2));
+    const paraphrases = await measure('recall', workspace, provider, { fallback, now, split: true });
+    const identifiers = await measure('recall-identifiers', workspace, provider, { fallback, now });
+    if (paraphrases.model !== identifiers.model) throw new Error('Embedding model changed during benchmark');
+    console.log(JSON.stringify({ referenceTime, ...paraphrases, identifiers }, null, 2));
   } finally { await rm(workspace, { recursive: true, force: true }); }
 }
 if (isMainInvocation(process.argv, import.meta.url)) await runBench(process.argv.slice(2));

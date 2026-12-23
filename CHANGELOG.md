@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Preserve vector recall with exact lexical evidence ([pm-memory-semantic-recall-fusion](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/features/pm-memory-semantic-recall-fusion.toon))
+
 ### Fixed
 
 - Make the classifier test independent of the temporary folder ([pm-memory-release-tmp-path](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-release-tmp-path.toon))
@@ -10,6 +14,10 @@
 
 - Enable post-stamp coverage matrix in the reusable daily release ([pm-memory-release-shards-pm-ops](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-shards-pm-ops.toon))
 - Move the release caller to the newest pm-ops daily-release pin ([pm-memory-release-caller-contract](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-caller-contract.toon))
+
+### Dependencies
+
+- Bump the pm-toolchain group with 2 updates ([#193](https://github.com/unbraind/pm-memory/pull/193))
 
 ## 2026.12.22 - 2026-12-22
 
