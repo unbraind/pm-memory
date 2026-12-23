@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFile, writeFile } from 'node:fs/promises';
+import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { importDir, exportDir, remember, renew, get, POLICY_MANIFEST, MemoryError } from '../index.ts';
 import type { PortablePolicyManifest } from '../index.ts';
 import { WorkspaceTransactionInterruptedError, canonicalDocument } from '@unbrained/pm-cli/sdk';
 import { policyBody } from '../src/portable.ts';
-import { tracker, snapshot, assertClosedGraph, memoryDocuments, crashAfterCompensation, crashAtStep as crashStep, exportedPolicy, importSubset } from './helpers.ts';
+import { clonedTracker, tracker, snapshot, assertClosedGraph, memoryDocuments, crashAfterCompensation, crashAtStep as crashStep, exportedPolicy, importSubset } from './helpers.ts';
 
 /** Export an actual mixed tracker and expose its harness-editable body. */
 async function scenario(t: Parameters<typeof tracker>[0]) {
@@ -87,11 +87,15 @@ test('mixed bounded exports preserve relationship kinds, provenance and removals
 });
 
 test('recovery and fresh CAS refuse newer remember edits at every journal boundary', async t => {
-  const { source, row } = await editable(t);
+  const source = await scenario(t);
+  const row = source.manifest.guidance.find(item => item.slug === 'alpha')!;
+  const template = await revisionTarget(t, source, row, 'Harness B');
   const boundaries: string[] = ['intent'];
-  /** Plan the same A-to-B change on an independently initialized tracker. */
+  /** Copy the seeded tracker and the completed SDK receipts that own A. */
   const baseline = async () => {
-    return revisionTarget(t, source, row, 'Harness B');
+    const target = await clonedTracker(t, template);
+    await cp(join(template.workspace, 'transactions'), join(target.workspace, 'transactions'), { recursive: true });
+    return target;
   };
   const probe = await baseline();
   await importDir(source.path, { ...probe.options, from: 'agents-md', onTransition: event => { boundaries.push(`${event.transactionId.endsWith('-snapshot') ? 'snapshot' : 'data'}:${event.transition}:${event.stepId ?? ''}`); } });
@@ -109,7 +113,8 @@ test('recovery and fresh CAS refuse newer remember edits at every journal bounda
     assert.equal((await get('alpha', target.options)).body, 'Native peer C', boundary);
     assert.deepEqual((await target.client.listAllComplete({ includeBody: true })).items, before, boundary);
   }
-  for (const step of ['read', 'schema-type', 'previewed', 'prepared']) {
+  const freshBoundaries = ['read', 'schema-type', 'previewed', 'prepared'];
+  for (const step of freshBoundaries) {
     const target = await baseline();
     const alpha = await get('alpha', target.options);
     await preservesNative(importDir(source.path, { ...target.options, from: 'agents-md',
@@ -118,6 +123,7 @@ test('recovery and fresh CAS refuse newer remember edits at every journal bounda
     }), 'alpha');
     assert.equal((await get('alpha', target.options)).body, 'Fresh peer C');
   }
+  t.diagnostic(`REMEMBER_CAS recovery_boundaries=${boundaries.length} recovery_cases=${boundaries.length} fresh_boundaries=${freshBoundaries.length} fresh_cases=${freshBoundaries.length}`);
 });
 
 test('foreign target skips close transitively over the whole plan and imports remain retryable', async t => {
