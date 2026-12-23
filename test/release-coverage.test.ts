@@ -8,6 +8,16 @@ import { fileURLToPath } from 'node:url';
 import { gitEnvironment, testEnvironment } from '../scripts/environment.ts';
 import { FULL_SEQUENCES, MODEL_SHARD_FILE, modelShard } from './portable-model-shards.ts';
 import { coverageShardPlan } from './support/release-coverage.ts';
+import { coverageTestArguments } from './support/coverage-tests.ts';
+
+test('test concurrency defaults to two, follows the environment and rejects invalid values', t => {
+  const saved = process.env.PM_TEST_CONCURRENCY;
+  t.after(() => { if (saved === undefined) delete process.env.PM_TEST_CONCURRENCY; else process.env.PM_TEST_CONCURRENCY = saved; });
+  const flag = (value: string) => { process.env.PM_TEST_CONCURRENCY = value; return coverageTestArguments([]).at(-1); };
+  assert.equal(flag(''), '--test-concurrency=2');
+  assert.equal(flag('4'), '--test-concurrency=4');
+  for (const value of ['0', '1.5', 'many']) assert.throws(() => flag(value), /Invalid PM_TEST_CONCURRENCY/);
+});
 
 test('release coverage partitions the entire suite and every full model sequence exactly once', () => {
   const shards = coverageShardPlan('.', 8);

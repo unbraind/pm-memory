@@ -4,12 +4,17 @@
 
 ### Fixed
 
+- Use all four cores of a hosted runner for the CI tests ([pm-memory-ci-test-concurrency](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-ci-test-concurrency.toon))
 - Make the classifier test independent of the temporary folder ([pm-memory-release-tmp-path](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-release-tmp-path.toon))
 
 ### Other
 
 - Enable post-stamp coverage matrix in the reusable daily release ([pm-memory-release-shards-pm-ops](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-shards-pm-ops.toon))
 - Move the release caller to the newest pm-ops daily-release pin ([pm-memory-release-caller-contract](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-caller-contract.toon))
+
+### Dependencies
+
+- Bump the pm-toolchain group with 2 updates ([#193](https://github.com/unbraind/pm-memory/pull/193))
 
 ## 2026.12.22 - 2026-12-22
 
