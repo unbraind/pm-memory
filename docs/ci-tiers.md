@@ -80,6 +80,9 @@ lock files during delayed shutdown to prove the root cannot be recreated. Fixtur
 retries transient directory races with a bounded retry budget and still throws
 on persistent cleanup failure. Diagnostic assertions remain intact.
 
+`PM_TEST_CONCURRENCY` sets how many test files run at the same time, in `npm test` and in the coverage gate.
+The default of two suits a shared machine. CI uses four, the number of cores of a hosted runner.
+
 Node's `--test-timeout` alone does not kill an idle file after its final passing
 test. An unreferenced per-file watchdog thread now kills the file with failure if it stays
 alive (including teardown or a blocked JavaScript event loop). Normal test files exit naturally; successful results
