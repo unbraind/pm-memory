@@ -116,7 +116,7 @@ export async function captureBirths(store: Store, plan: ImportPlan): Promise<voi
   const nodes = plan.nodes ?? plan.mutations.filter(row => row.op === 'create');
   if (nodes.length === 0) { plan.births = []; return; }
   const births = await withProjection(store, plan, new Set(nodes.map(row => row.id)), async workspace => {
-    await new PmClient({ pmRoot: workspace, author: plan.author, noExtensions: true }).commitItemMutations({ transactionId: plan.nodes === undefined ? plan.transactionId : `${plan.transactionId}-nodes`, mutations: nodes });
+    await new PmClient({ pmRoot: workspace, author: plan.author, noExtensions: true }).commitItemMutations({ transactionId: plan.transactionId, mutations: nodes });
     return projectedBirths(workspace, nodes);
   });
   Object.assign(plan, { births: births.map(row => ({ ...row, document: prior?.find(old => old.id === row.id)?.document ?? row.document })) });

@@ -11,6 +11,7 @@ import { pendingImport, recoverInput, applyImport, savePlan, validateImportPlan,
 import { captureBirths } from '../src/portable-preview.ts';
 import { assertBase, commitPortableBatch } from '../src/portable-write.ts';
 import { capturedPublication } from './portable-publication-helpers.ts';
+import type { ImportPlan } from '../src/portable-plan.ts';
 import { tracker, snapshot, readImportPlan } from './helpers.ts';
 import { nativeHost } from './native-host-helpers.ts';
 import { peerWriter } from './portable-native-peer.ts';
@@ -165,6 +166,8 @@ test('unsealed and sealed birth captures derive only the requested SDK creation 
   await captureBirths(fresh.store, plan); assert.equal(plan.births[0].document, original.document);
   plan.births = [{ id: 'unrelated-birth', document: 'Never adopt this unrelated document' }];
   await captureBirths(fresh.store, plan); assert.equal(plan.births[0].id, original.id); assert.equal(plan.births[0].document, original.document);
+  const underived: ImportPlan = { ...plan }; delete underived.births;
+  await captureBirths(fresh.store, underived); assert.equal(underived.births![0].id, original.id); assert.equal(underived.births![0].document, original.document);
   assert.deepEqual(await snapshot(fresh.workspace), kept);
   await fresh.store.write(() => applyImport(fresh.store, plan, { ...fresh.options, from: 'agents-md' }));
   assert.equal((await fresh.client.listAllComplete({ includeBody: true })).items[0].body, 'Alpha B');
