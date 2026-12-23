@@ -40,6 +40,7 @@ test('required checks run directly on hosted quick jobs; deep preserves all runt
   assert.equal(lookups.length, 5);
   for (const step of lookups as Step[]) assert.equal(step.env?.GH_TOKEN, '${{ github.token }}', step.run);
   for (const config of [ci, deep]) assert.deepEqual(config.permissions, { contents: 'read' });
+  assert.equal(steps.find((step: Step) => step.run === 'npm test').env.TMPDIR, '${{ runner.temp }}');
   for (const config of [ci, codeql]) for (const job of Object.values(config.jobs) as Record<string, unknown>[]) {
     assert.ok(Number(job['timeout-minutes']) > 0 && Number(job['timeout-minutes']) <= 30);
   }

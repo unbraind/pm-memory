@@ -1,0 +1,21 @@
+id: pm-memory-release-tmp-path
+title: Make the classifier test independent of the temporary folder
+description: "The verify classifier test used its fixture root as an example of a temporary path. The release gate sets TMPDIR to a folder below the runner's home directory, where the classifier rightly reports a missing file as stale. The 2026.12.23 release preparation failed on it after 63 minutes, while pull request CI passed."
+type: Issue
+status: closed
+priority: 1
+tags: []
+created_at: "2026-12-23T10:41:28.702Z"
+updated_at: "2026-12-23T10:42:08.361Z"
+deadline: "2026-12-23T00:00:00.000Z"
+closed_at: "2026-12-23T10:41:30.768Z"
+completed_at: "2026-12-23T10:41:30.768Z"
+author: claude-orchestrator
+estimated_minutes: 30
+acceptance_criteria: "The test passes with TMPDIR inside and outside the home directory, and one pull request CI job runs the suite with the release layout."
+repro_steps: "Set TMPDIR to a new folder below the home directory and run node --test test/round2.test.ts on the preceding commit: line 34 reports stale instead of unknown."
+resolution: Use a fixed /tmp path in the classifier test and set TMPDIR to the runner's temp folder in CI.
+expected_result: The suite gives the same result in pull request CI and in the release.
+actual_result: 11 of 11 tests in the two touched files pass with both temp locations.
+close_reason: "Fixed the classifier test: it names a fixed temporary path, and the Node 22 CI job keeps temporary files below the home directory like the release gate."
+body: ""

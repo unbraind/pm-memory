@@ -90,6 +90,8 @@ jobs:
         env:
           # Release tests read public pm-ops tags; anonymous API calls share a small hourly limit.
           GH_TOKEN: ${{ github.token }}
+          # The release gate also keeps temporary files below the runner's home directory.
+          TMPDIR: ${{ runner.temp }}
         run: npm test
 
       - name: Quick npm release gate
