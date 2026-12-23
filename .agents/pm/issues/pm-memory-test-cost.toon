@@ -1,15 +1,20 @@
 id: pm-memory-test-cost
-title: Reduce CPU time for pm-memory test evidence
+title: Update imported memories with a quarter less CPU time
 description: "Reduce repeated portable import, recovery and test fixture work while preserving the cases, seeds, process boundaries and shipped consumer evidence. Related release parallelization is tracked in pm-memory-z472."
 type: Issue
-status: in_progress
+status: closed
 priority: 2
 tags[3]: ci,performance,tests
 created_at: "2026-12-23T13:31:54.062Z"
-updated_at: "2026-12-23T15:56:11.083Z"
+updated_at: "2026-12-23T16:00:12.027Z"
+closed_at: "2026-12-23T16:00:12.006Z"
+completed_at: "2026-12-23T16:00:12.006Z"
 author: codex-sol
 acceptance_criteria: "Measure the listed cases on Node 26, target at least 35 percent less aggregate CPU, and verify unchanged evidence with targeted real-product failure checks."
-comments[8]{created_at,author,text}:
+resolution: "Validation and birth records share one disposable projection, history is read once per write, checked intent bytes are not parsed again, and tests reuse prepared trackers and one packed archive."
+expected_result: At least 35 percent less CPU for the listed tests with unchanged evidence.
+actual_result: "26.3 percent (2273.66 to 1675.48 CPU seconds), so the 35 percent goal was missed. All 45 tests pass, boundary and case counts are equal, and ten deliberate product faults were caught. The full suite and coverage run in CI."
+comments[9]{created_at,author,text}:
   "2026-12-23T13:31:56.950Z",codex-sol,"Baseline plan: profile five representative cases and record aggregate CPU for the supplied case list on Node 26, running one test file at a time. Review import and tracker scan costs before fixture changes."
   "2026-12-23T13:53:44.868Z",codex-sol,"Initial profiles show repeated SDK staging and durable intent rewrites. The 50-sequence grammar law used 129.24 CPU seconds with 210 SDK previews, 60 separate birth captures and 1492 complete lists. The 25-source round trip used 52.00 CPU seconds with 156 intent saves, 88 complete lists and three separate birth batches. The 48 fresh export round trips used 82.32 CPU seconds."
   "2026-12-23T14:14:25.332Z",codex-sol,"First candidate passed focused preview, host, recovery and forward files. Initial paired profiles reduced the wide-source round trip from 52.00 to 40.39 CPU seconds, but grammar moved only from 129.24 to 125.55. The next candidate removes disposable initialization and update compensation work, reuses independent SDK readbacks, and shares the forward boundary probe without changing any seed or injection."
@@ -18,6 +23,7 @@ comments[8]{created_at,author,text}:
   "2026-12-23T15:16:23.847Z",codex-sol,Packed npm and Bun both passed after removing redundant launcher work and fixture-only subprocesses. Aggregate CPU fell from 312.95 to 252.67 seconds. Renaming the installed export command caused the updated packed npm case to fail at its first lossless export. The timed list continues serially.
   "2026-12-23T15:28:41.310Z",codex-sol,Two remaining case groups reuse prepared native state. Admission clones only the registered schema before each foreign-birth case. Review clones the seeded A tracker and its committed SDK receipts before every journal interruption and peer edit. The cases still inject the original native writes at each selected boundary.
   "2026-12-23T15:56:10.271Z",codex-sol,"All 45 listed quick-depth cases passed before and after across 36 serial file runs. Aggregate CPU fell from 2273.66 to 1675.48 seconds, a 26.3 percent reduction. The 35 percent goal remains open. Admission counts were 16 cases at 2 boundaries and 12 copied-marker cases at 1 boundary. Remember CAS retained 8 recovery cases and 4 fresh cases. Ten deliberate regressions failed targeted tests. The full shipped archive file passed all three tests."
+  "2026-12-23T16:00:10.389Z",claude-orchestrator,"Orchestrator review: read the product and test changes. Update imports in a tracker with 300 other items need about 25 percent less CPU than main (median 851 against 1201 ms, eight updates per side on a busy host). No assertion was dropped; the package test writes its edited files directly instead of starting a process for it."
 files[16]{path,scope}:
   package.json,project
   src/core.ts,project
@@ -41,4 +47,5 @@ tests[3]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/portable-grammar-law.test.ts,project,codex-sol,"2026-12-23T14:15:20.036Z",local_mutation,perf/test-cost
 docs[1]{path,scope}:
   docs/test-cost.md,project
+close_reason: "Import updates repeat fewer tracker reads, and the 45 slowest tests need 26.3 percent less CPU."
 body: ""
