@@ -30,10 +30,12 @@ test('verify classifier resolves nested repositories and repeatable roots with c
   assert.deepEqual(extractClaims('Check `deleted-dir/`'), []);
   assert.equal(extractClaims('https://example.test/docs/file.ts').filter(claim => claim.type === 'file').length, 0);
   await assert.rejects(verify({ ...options, root: [] }), /No verification roots/);
-  assert.equal((await checkClaim({ type: 'symbol', value: 'absentSymbol()', context: join(root, 'ephemeral.ts') }, root, false)).verdict, 'unknown');
-  assert.equal((await checkClaim({ type: 'file', value: join(root, 'gone.ts') }, root, false)).verdict, 'unknown');
+  // A fixed temporary path: the release gate keeps the fixture root below the home directory.
+  const ephemeral = join('/tmp', 'memory-ephemeral', 'ephemeral.ts');
+  assert.equal((await checkClaim({ type: 'symbol', value: 'absentSymbol()', context: ephemeral }, root, false)).verdict, 'unknown');
+  assert.equal((await checkClaim({ type: 'file', value: ephemeral }, root, false)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'file', value: '~/notes.ts' }, root, false)).verdict, 'unknown');
-  assert.equal(extractClaims(`Check \`${join(root, 'ephemeral.ts')}\``)[0].value, join(root, 'ephemeral.ts'));
+  assert.equal(extractClaims(`Check \`${ephemeral}\``)[0].value, ephemeral);
   assert.equal((await checkClaim({ type: 'file', value: 'fleet/nested/dist/excluded.ts' }, root, false)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'file', value: 'empty-dir/' }, root, false)).verdict, 'verified');
   await assert.rejects(directoryEvidence(root, 0), /bounded search limit/);
