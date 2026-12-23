@@ -209,6 +209,11 @@ work accounts for about six minutes across both lanes.
 
 ### Prepared-tree matrix interface
 
+The release caller pins pm-ops v2026.12.23 and sets `coverage-shards: 8`. Its
+`verify-script` is `release:check:remaining`, which runs every release gate
+except coverage. The standalone `release:check` stays complete. The paragraphs
+below record the interface this repository asked for before pm-ops shipped it.
+
 The existing caller remains in force. pm-ops v2026.12.22 requires one reusable
 call job with no extra job keys such as `needs`. In addition, caller jobs on
 `github.sha` would miss the stamped `package.json`, lockfile,

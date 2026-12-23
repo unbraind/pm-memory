@@ -74,6 +74,9 @@ jobs:
 
       - name: Check documentation and tracker changes
         if: steps.changes.outputs.code != 'true'
+        env:
+          # Release tests read public pm-ops tags; anonymous API calls share a small hourly limit.
+          GH_TOKEN: ${{ github.token }}
         run: |
           npm run identity:check
           npm run changelog:check
@@ -84,10 +87,16 @@ jobs:
 
       - name: Engines floor build and quick tests
         if: steps.changes.outputs.code == 'true' && matrix.node-version == 22
+        env:
+          # Release tests read public pm-ops tags; anonymous API calls share a small hourly limit.
+          GH_TOKEN: ${{ github.token }}
         run: npm test
 
       - name: Quick npm release gate
         if: steps.changes.outputs.code == 'true' && matrix.node-version == 26
+        env:
+          # Release tests read public pm-ops tags; anonymous API calls share a small hourly limit.
+          GH_TOKEN: ${{ github.token }}
         run: npm run release:check
 
       # test:install already installs the packed archive with npm and Bun and

@@ -71,6 +71,16 @@ test('package-owned approval and preparation inputs are preserved', () => {
   assert.deepEqual(caller.jobs.release.with, {
   "reconcile-only": "${{ (github.event_name == 'schedule' && github.event.schedule == '41 * * * *') || inputs.retire-unpublished == true }}",
   "retire-unpublished": "${{ github.event_name == 'workflow_dispatch' && inputs.retire-unpublished == true }}",
-  "release-enabled": "${{ github.repository == 'unbraind/pm-memory' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && vars.PM_RELEASE_APPROVED == 'true' }}"
+  "release-enabled": "${{ github.repository == 'unbraind/pm-memory' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && vars.PM_RELEASE_APPROVED == 'true' }}",
+  "coverage-shards": 8,
+  "verify-script": "release:check:remaining"
 });
+});
+
+test('the prepared release runs every gate, with coverage in the shard matrix', () => {
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+  const full = scripts['release:check']!.split(' && ');
+  assert.equal(full.filter(step => step === 'npm run coverage').length, 1);
+  assert.deepEqual(scripts['release:check:remaining']!.split(' && '), full.filter(step => step !== 'npm run coverage'));
+  for (const name of ['coverage:collect', 'coverage:report']) assert.ok(Object.hasOwn(scripts, name), name);
 });

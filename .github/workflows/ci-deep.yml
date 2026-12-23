@@ -54,6 +54,9 @@ jobs:
 
       - name: Full npm release gate
         if: matrix.runtime == 'npm'
+        env:
+          # Release tests read public pm-ops tags; anonymous API calls share a small hourly limit.
+          GH_TOKEN: ${{ github.token }}
         run: npm run release:check
 
       - name: Verify Bun can install the package graph
@@ -62,4 +65,7 @@ jobs:
 
       - name: Full Bun release gate
         if: matrix.runtime == 'bun'
+        env:
+          # Release tests read public pm-ops tags; anonymous API calls share a small hourly limit.
+          GH_TOKEN: ${{ github.token }}
         run: bun run release:check
