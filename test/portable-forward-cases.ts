@@ -45,15 +45,28 @@ export function runForwardWorker(): void {
   registerCases(selected);
 }
 
+/** Discover boundaries once in the parent, then require each actual injection to reach its recorded checkpoint. */
+async function forwardBoundaries(discover: () => Promise<string[]>): Promise<string[]> {
+  if (workerCase === undefined) return discover();
+  const labels = JSON.parse(process.env.PM_MEMORY_FORWARD_BOUNDARIES!) as string[];
+  assert.ok(Array.isArray(labels) && labels.every(label => typeof label === 'string'));
+  return labels;
+}
+
+/** Projected and created item ids can vary across equivalent fixture copies. */
+function boundaryKind(label: string): string {
+  return label.replace(/^(preview-(?:located|item|history)):.*$/, '$1:<target>').replace(/\b[0-9a-f]{24}\b/g, '<created-id>');
+}
+
 /** Keep the exact dynamic schedule budget while bounding each child's SDK/coverage cache lifetime. */
-async function forwardCases<T>(t: TestContext, values: readonly T[], run: (value: T, index: number) => Promise<void>): Promise<number> {
+async function forwardCases<T>(t: TestContext, labels: readonly string[], values: readonly T[], run: (value: T, index: number) => Promise<void>): Promise<number> {
   values = values.slice(0, testDepth(values.length));
   assert.ok(values.length > 0, 'A boundary batch must never pass without schedules');
   const name = caseNames.get(t)!;
   if (workerCase === undefined) {
     const width = 5; const starts = Array.from({ length: Math.ceil(values.length / width) }, (_, index) => index * width);
     const templates = JSON.stringify(await Promise.all([...preparedFixtures].map(async ([key, pending]) => { const base = await pending; return { key, workspace: base.target.workspace, path: base.path, manifest: base.manifest }; })));
-    const configurations = starts.map(start => ({ PM_MEMORY_FORWARD_FIXTURES: templates, PM_MEMORY_FORWARD_CASE: name, PM_MEMORY_FORWARD_START: String(start), PM_MEMORY_FORWARD_COUNT: String(Math.min(width, values.length - start)), PM_MEMORY_FORWARD_TOTAL: String(values.length), PM_MEMORY_WORKER_POOL: '1' }));
+    const configurations = starts.map(start => ({ PM_MEMORY_FORWARD_FIXTURES: templates, PM_MEMORY_FORWARD_BOUNDARIES: JSON.stringify(labels), PM_MEMORY_FORWARD_CASE: name, PM_MEMORY_FORWARD_START: String(start), PM_MEMORY_FORWARD_COUNT: String(Math.min(width, values.length - start)), PM_MEMORY_FORWARD_TOTAL: String(values.length), PM_MEMORY_WORKER_POOL: '1' }));
     const receipts = starts.map(start => `FORWARD_BATCH start=${start} count=${Math.min(width, values.length - start)} total=${values.length}`);
     await runModelWorkerPool(t, new URL('./portable-forward.worker.ts', import.meta.url), configurations, receipts);
     assert.equal(configurations.reduce((count, row) => count + Number(row.PM_MEMORY_FORWARD_COUNT), 0), values.length);
@@ -174,7 +187,7 @@ async function importBoundaries(t: TestContext, base: Awaited<ReturnType<typeof 
 
 /** Each sweep retains every observed boundary and refuses a vacuous probe. */
 async function sweepBoundaries(t: TestContext, base: Awaited<ReturnType<typeof fixture>>, linked: boolean) {
-  const labels = await importBoundaries(t, base);
+  const labels = await forwardBoundaries(() => importBoundaries(t, base));
   const start = linked ? labels.indexOf('intent') : 0;
   assert.ok(start >= 0 && labels.length > start, 'Each sweep must observe at least one import boundary');
   return { labels, start };
@@ -188,7 +201,7 @@ function seededBoundaries(labels: readonly string[]) {
 for (const [create, linked] of [[false, false], [true, false], [true, true]] as const) test(create ? linked ? 'peer-linked' : 'peer-create' : 'peer-update', `forward-only ${linked ? 'linked ' : ''}${create ? 'create' : 'update'}: seeded peer operations at every ${linked ? 'linked write' : 'import'} boundary`, { timeout: 7200000 }, async t => {
   const base = await fixture(t, create, true, linked); const seeded = await rows(base.target);
   const task = await base.target.client.create({ title: 'Native dependency keeper' });
-  const peer = await peerWriter(t, base.target.root); withoutGit(t, base.target.root);
+  const peer = workerCase === undefined ? undefined : await peerWriter(t, base.target.root); withoutGit(t, base.target.root);
   const { labels, start } = await sweepBoundaries(t, base, linked);
   const supported = labels.map((label, index) => ({ label, index })).filter(row => row.index >= start);
   let random = SEED;
@@ -197,25 +210,26 @@ for (const [create, linked] of [[false, false], [true, false], [true, true]] as 
     random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
     cases.push({ label, boundary, operation, seed: random });
   }
-  const schedules = await forwardCases(t, cases, async ({ label, boundary, operation, seed }) => {
+  const schedules = await forwardCases(t, labels, cases, async ({ label, boundary, operation, seed }) => {
     if (process.env.PM_MEMORY_FORWARD_PROGRESS === '1') process.stderr.write(`FORWARD_PROGRESS create=${create} boundary=${boundary}:${label} operation=${operation}\n`);
-    const target = await clonedTracker(t, base.target); let count = 0; const state: { injected: boolean; foreignBeforeEdge?: string; pending?: ReturnType<typeof peer>; captured?: { id: string; before: Record<string, unknown>; after?: Record<string, unknown> } } = { injected: false };
+    const target = await clonedTracker(t, base.target); let count = 0; const state: { injected: boolean; foreignBeforeEdge?: string; pending?: ReturnType<NonNullable<typeof peer>>; captured?: { id: string; before: Record<string, unknown>; after?: Record<string, unknown> } } = { injected: false };
     /** The independent native writer may finish after the guarded item's SDK lock releases. */
-    const step = async () => {
+    const step = async (actual: string) => {
       if (state.pending !== undefined && state.captured?.after === undefined) Object.assign(state.captured!, { after: await state.pending!.done as Record<string, unknown> });
       if (count++ !== boundary) return;
+      assert.equal(boundaryKind(actual), boundaryKind(label));
       const values = await rows(target); const alpha = values.find(row => row.memory_slug === 'alpha');
       const id = operation === 3 || alpha === undefined ? task.item.id : alpha.id;
       const before = (await target.client.get(id, { full: true })).item; const captured = { id, before }; Object.assign(state, { captured, injected: true });
       const beta = values.find(row => row.memory_slug === 'beta');
       const options = operation === 0 ? { body: `Peer ${seed}`, description: `Peer description ${seed}` } : operation === 1 ? { priority: seed % 2, ...(beta === undefined ? {} : { dep: [`id=${beta.id},kind=related`] }) } : operation === 2 ? { comment: `Peer comment ${seed}` } : operation === 4 ? { memorySource: 'foreign:peer' } : alpha === undefined ? { description: `Native task ${seed}` } : { dep: [`id=${alpha.id},kind=depends_on`] };
-      const pending = peer(target.workspace, id, target.options.author, 'memory-policy-copied-prefix', operation === 2 ? 'comment' : 'exact', options); Object.assign(state, { pending }); await pending.started;
+      const pending = peer!(target.workspace, id, target.options.author, 'memory-policy-copied-prefix', operation === 2 ? 'comment' : 'exact', options); Object.assign(state, { pending }); await pending.started;
       if (label !== 'write-guard' || id !== alpha?.id) {
         Object.assign(captured, { after: await pending.done as Record<string, unknown> });
         if (linked && operation === 4 && alpha !== undefined && !(beta?.dependencies ?? []).some(edge => edge.id === alpha.id)) Object.assign(state, { foreignBeforeEdge: alpha.id });
       }
     };
-    const options: PortableImportOptions = { ...target.options, from: 'agents-md', onStep: step, onTransition: step };
+    const options: PortableImportOptions = { ...target.options, from: 'agents-md', onStep: step, onTransition: event => step(`${event.transition}:${event.stepId ?? ''}`) };
     try {
       const imported = await importDir(base.path, options); assert.equal(state.injected, true, `seed=${seed} boundary=${label}`);
       if (state.pending !== undefined) Object.assign(state.captured!, { after: await state.pending.done, before: state.pending.witness.before ?? state.captured!.before });
@@ -243,11 +257,15 @@ for (const [create, linked] of [[false, false], [true, false], [true, true]] as 
 for (const [create, linked] of [[false, false], [true, false], [true, true]] as const) test(create ? linked ? 'crash-linked' : 'crash-create' : 'crash-update', `forward-only ${linked ? 'linked ' : ''}${create ? 'create' : 'update'}: crash at every ${linked ? 'linked write ' : ''}boundary then rerun converges`, { timeout: 7200000 }, async t => {
   const base = await fixture(t, create, true, linked); withoutGit(t, base.target.root);
   const { labels, start } = await sweepBoundaries(t, base, linked);
-  await forwardCases(t, labels.slice(start), async (_label, offset) => {
+  const schedules = await forwardCases(t, labels, labels.slice(start), async (_label, offset) => {
     const boundary = start + offset;
     const target = await clonedTracker(t, base.target); let count = 0;
-    const crash = () => { if (count++ === boundary) throw new WorkspaceTransactionInterruptedError(); };
-    await assert.rejects(importDir(base.path, { ...target.options, from: 'agents-md', onStep: crash, onTransition: crash }), WorkspaceTransactionInterruptedError);
+    const crash = (actual: string) => {
+      if (count++ !== boundary) return;
+      assert.equal(boundaryKind(actual), boundaryKind(labels[boundary]));
+      throw new WorkspaceTransactionInterruptedError();
+    };
+    await assert.rejects(importDir(base.path, { ...target.options, from: 'agents-md', onStep: crash, onTransition: event => crash(`${event.transition}:${event.stepId ?? ''}`) }), WorkspaceTransactionInterruptedError);
     const partial = await rows(target); assertClosedGraph(partial);
     await importDir(base.path, { ...target.options, from: 'agents-md' });
     const final = await rows(target); assertClosedGraph(final);
@@ -256,7 +274,7 @@ for (const [create, linked] of [[false, false], [true, false], [true, true]] as 
     const counts = await importDir(base.path, { ...target.options, from: 'agents-md' }); assert.equal(counts.updated, 0); assert.deepEqual(await rows(target), final);
     for (const row of partial) assert.ok(final.some(after => after.id === row.id), `never delete ${labels[boundary]}`);
   });
-  t.diagnostic(`FORWARD_CRASHES create=${create} linked=${linked} boundaries=${labels.length - start}`);
+  t.diagnostic(`FORWARD_CRASHES create=${create} linked=${linked} boundaries=${labels.length - start} cases=${schedules}`);
 });
 
 test('fixed', 'a peer completing the exact item input is reported unchanged using SDK changed_fields', async t => {
@@ -283,54 +301,61 @@ test('bootstrap', 'first-time schema and origin setup retains seeded native peer
   t.diagnostic(`MASTER_SEED=0x${SEED.toString(16)} bootstrap`);
   const base = await fixture(t, true, false); const task = (await base.target.client.create({ title: 'Native bootstrap task' })).item;
   const other = (await base.target.client.create({ title: 'Native reference task' })).item;
-  const peer = await peerWriter(t, base.target.root); withoutGit(t, base.target.root); const labels: string[] = [];
-  await importDir(base.path, { ...(await clonedTracker(t, base.target)).options, from: 'agents-md', onStep: step => { if (['validated', 'read'].includes(step) || step.startsWith('schema-') || step.startsWith('origin-')) labels.push(step); } });
-  await forwardCases(t, seededBoundaries(labels), async ({ label: boundary, seed }) => {
+  const peer = workerCase === undefined ? undefined : await peerWriter(t, base.target.root); withoutGit(t, base.target.root); const labels = await forwardBoundaries(async () => {
+    const observed: string[] = [];
+    await importDir(base.path, { ...(await clonedTracker(t, base.target)).options, from: 'agents-md', onStep: step => { if (['validated', 'read'].includes(step) || step.startsWith('schema-') || step.startsWith('origin-')) observed.push(step); } });
+    return observed;
+  });
+  const schedules = await forwardCases(t, labels, seededBoundaries(labels), async ({ label: boundary, seed }) => {
     if (process.env.PM_MEMORY_FORWARD_PROGRESS === '1') process.stderr.write(`FORWARD_BOOTSTRAP boundary=${boundary} seed=${seed}\n`);
     const target = await clonedTracker(t, base.target); let injected = false;
-    let witness: ReturnType<typeof peer> | undefined;
+    let witness: ReturnType<NonNullable<typeof peer>> | undefined;
     await importDir(base.path, { ...target.options, from: 'agents-md', onStep: async step => {
-      if (!injected && step === boundary) { injected = true; witness = peer(target.workspace, task.id, target.options.author, 'memory-policy-copied-prefix', seed % 2 === 0 ? 'exact' : 'comment', seed % 2 === 0 ? { body: `Native ${seed}`, dep: [`id=${other.id},kind=related`] } : { comment: `Native ${seed}` }); await witness.done; }
+      if (!injected && step === boundary) { injected = true; witness = peer!(target.workspace, task.id, target.options.author, 'memory-policy-copied-prefix', seed % 2 === 0 ? 'exact' : 'comment', seed % 2 === 0 ? { body: `Native ${seed}`, dep: [`id=${other.id},kind=related`] } : { comment: `Native ${seed}` }); await witness.done; }
     } });
     assert.ok(witness, `seed=${seed} bootstrap=${boundary}`); const after = await witness.done as Record<string, unknown>;
     peerPreserved((await target.client.get(task.id, { full: true })).item, witness.witness.before!, after, `seed=${seed} bootstrap=${boundary}`);
     assertClosedGraph(await rows(target)); assert.equal((await importDir(base.path, { ...target.options, from: 'agents-md' })).updated, 0);
   });
-  t.diagnostic(`FORWARD_BOOTSTRAP master_seed=0x${SEED.toString(16)} boundaries=${labels.length}`);
+  t.diagnostic(`FORWARD_BOOTSTRAP master_seed=0x${SEED.toString(16)} boundaries=${labels.length} cases=${schedules}`);
 });
 
 test('recovery', 'recovery: crash and random native edits at every resumed boundary retain peer values and converge', { timeout: 7200000 }, async t => {
   t.diagnostic(`MASTER_SEED=0x${SEED.toString(16)} recovery`);
   const base = await fixture(t); const task = (await base.target.client.create({ title: 'Native recovery reference' })).item;
-  const peer = await peerWriter(t, base.target.root); withoutGit(t, base.target.root);
+  const peer = workerCase === undefined ? undefined : await peerWriter(t, base.target.root); withoutGit(t, base.target.root);
   /** Each schedule interrupts an actual item write, leaving its durable publication intent. */
   const interrupted = async () => {
     const target = await clonedTracker(t, base.target);
     await assert.rejects(importDir(base.path, { ...target.options, from: 'agents-md', onStep: step => { if (step === 'written') throw new WorkspaceTransactionInterruptedError(); } }), WorkspaceTransactionInterruptedError);
     return target;
   };
-  const probe = await interrupted(); const labels: string[] = [];
-  await importDir(base.path, { ...probe.options, from: 'agents-md', onStep: step => { labels.push(step); }, onTransition: event => { labels.push(`${event.transition}:${event.stepId ?? ''}`); } });
-  await forwardCases(t, seededBoundaries(labels), async ({ boundary, seed }) => {
+  const labels = await forwardBoundaries(async () => {
+    const probe = await interrupted(); const observed: string[] = [];
+    await importDir(base.path, { ...probe.options, from: 'agents-md', onStep: step => { observed.push(step); }, onTransition: event => { observed.push(`${event.transition}:${event.stepId ?? ''}`); } });
+    return observed;
+  });
+  const schedules = await forwardCases(t, labels, seededBoundaries(labels), async ({ boundary, seed }) => {
     if (process.env.PM_MEMORY_FORWARD_PROGRESS === '1') process.stderr.write(`FORWARD_RECOVERY boundary=${boundary}:${labels[boundary]} seed=${seed}\n`);
-    const target = await interrupted(); let index = 0; let witness: ReturnType<typeof peer> | undefined; let edited = '';
+    const target = await interrupted(); let index = 0; let witness: ReturnType<NonNullable<typeof peer>> | undefined; let edited = '';
     /** A guard callback can dispatch a native writer whose commit follows item-lock release. */
-    const inject = async () => {
+    const inject = async (label: string) => {
       if (index++ !== boundary) return;
+      assert.equal(boundaryKind(label), boundaryKind(labels[boundary]));
       const alpha = (await rows(target)).find(row => row.memory_slug === 'alpha')!; edited = seed % 4 === 3 ? task.id : alpha.id;
       const mutation = seed % 4 === 0 ? { body: `Recovery peer ${seed}` } : seed % 4 === 1 ? { priority: 1, dep: [`id=${task.id},kind=related`] } : seed % 4 === 2 ? { comment: `Recovery peer ${seed}` } : { dep: [`id=${alpha.id},kind=depends_on`] };
-      witness = peer(target.workspace, edited, target.options.author, 'memory-policy-copied-prefix', seed % 4 === 2 ? 'comment' : 'exact', mutation); await witness.started;
+      witness = peer!(target.workspace, edited, target.options.author, 'memory-policy-copied-prefix', seed % 4 === 2 ? 'comment' : 'exact', mutation); await witness.started;
       if (labels[boundary] !== 'write-guard') await witness.done;
       throw new WorkspaceTransactionInterruptedError();
     };
-    await assert.rejects(importDir(base.path, { ...target.options, from: 'agents-md', onStep: inject, onTransition: inject }), WorkspaceTransactionInterruptedError);
+    await assert.rejects(importDir(base.path, { ...target.options, from: 'agents-md', onStep: inject, onTransition: event => inject(`${event.transition}:${event.stepId ?? ''}`) }), WorkspaceTransactionInterruptedError);
     assert.ok(witness, `seed=${seed} recovery=${labels[boundary]}`); const observed = await witness.done as Record<string, unknown>;
     await importDir(base.path, { ...target.options, from: 'agents-md' });
     peerPreserved((await target.client.get(edited, { full: true })).item, witness.witness.before!, observed, `seed=${seed} recovery=${labels[boundary]}`);
     const final = await rows(target); assertClosedGraph(final); assert.equal(final.filter(row => row.memory_slug === 'alpha').length, 1); assert.equal(final.filter(row => row.memory_slug === 'beta').length, 1);
     assert.equal((await importDir(base.path, { ...target.options, from: 'agents-md' })).updated, 0); assert.deepEqual(await rows(target), final);
   });
-  t.diagnostic(`FORWARD_RECOVERY master_seed=0x${SEED.toString(16)} boundaries=${labels.length} peer_and_crash_each=true`);
+  t.diagnostic(`FORWARD_RECOVERY master_seed=0x${SEED.toString(16)} boundaries=${labels.length} cases=${schedules} peer_and_crash_each=true`);
 });
 
 for (const [recovery, raw] of [[false, false], [true, false], [false, true], [true, true]] as const) test('fixed', `linked dependency final guard retains foreign ${raw ? 'document' : 'ownership'} in ${recovery ? 'recovery' : 'fresh'} import`, async t => {

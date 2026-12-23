@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { PmClient, certifyCompleteListResult, readSettings, writeSettings, runWithActiveExtensions, runWithConfigurationOnlySettings, resolveTransactionSchema, resolveItemTypeRegistry, locateItem, getItemPath, getHistoryPath, getItemAt, canonicalDocument, serializeItemDocument, readHistoryEntries } from '@unbrained/pm-cli/sdk';
 import { validateImportPlan } from './portable-plan.ts';
+import { relationshipPatch } from './portable-ownership.ts';
+import type { OwnedTarget } from './portable-ownership.ts';
 import { Store } from './store.ts';
 import type { ImportPlan, PortableMutation } from './portable-plan.ts';
 import type { PortableImportOptions } from './portable.ts';
@@ -45,15 +47,13 @@ async function withProjection<T>(store: Store, plan: ImportPlan, excluded: Reado
     const selected = { ...settings, item_types: { definitions }, schema: { ...context.schema, files: {} } };
     const registry = resolveItemTypeRegistry(selected);
     const workspace = join(scratch, '.agents', 'pm');
-    const client = new PmClient({ pmRoot: workspace, noExtensions: true, author: plan.author });
-    // Private validation has no authority over the real tracker's host policies.
-    await runWithActiveExtensions({ path: workspace, noExtensions: true }, async () => {
-      await client.init('memory-preview', { defaults: true, agentGuidance: 'skip', mergeFence: false });
-      await writeSettings(workspace, selected);
-    });
+    // The projected SDK settings are sufficient to initialize this disposable
+    // tracker. Project scaffolding and installation hooks have no role here.
+    await mkdir(workspace, { recursive: true });
+    await runWithActiveExtensions({ path: workspace, noExtensions: true }, () => writeSettings(workspace, selected));
     await copyPreviewFile(join(store.workspace, 'memory-origin.json'), join(workspace, 'memory-origin.json'));
     await onStep?.('preview-settings');
-    const items = certifyCompleteListResult(await store.client.listAllComplete({ includeBody: true })).items;
+    const items = certifyCompleteListResult(await store.client.listAllComplete()).items;
     await onStep?.('preview-listed');
     for (const item of items.filter(item => !excluded.has(item.id))) {
       const located = await locateItem(store.workspace, item.id, settings.id_prefix, settings.item_format, registry.type_to_folder);
@@ -89,11 +89,25 @@ export function prepareImportNodes(plan: ImportPlan): PortableMutation[] {
     return { ...row, options: { ...options, message: `bulk-item-transaction ${plan.transactionId}-nodes ${row.id} create` } };
   });
 }
+/** Resolve the relationship update that follows an edge-free birth. */
+export function importNodeLinkMutation(target: Pick<OwnedTarget, 'id' | 'graph'>): PortableMutation[] {
+  const options = relationshipPatch([], target.graph);
+  return Object.keys(options).length === 0 ? [] : [{ op: 'update', id: target.id, options }];
+}
 /** Carry the independent full-birth fingerprint in immutable SDK history, including tracker clones. */
 export function sealBirths(plan: ImportPlan): void {
   const messages = new Map(plan.nodes!.map(row => [row.id, `${row.options!.message} memory-birth-v1:${digest(plan.births!.find(birth => birth.id === row.id)!.document)}`]));
   plan.nodes = plan.nodes!.map(row => ({ ...row, options: { ...row.options, message: messages.get(row.id)! } }));
   plan.births = plan.births!.map(row => ({ ...row, message: messages.get(row.id)! }));
+}
+/** Read the real SDK's first durable item revision from the isolated workspace. */
+async function projectedBirths(workspace: string, nodes: readonly PortableMutation[]): Promise<NonNullable<ImportPlan['births']>> {
+  const schema = await trackerSchema(workspace);
+  return Promise.all(nodes.map(async ({ id }) => ({
+    id,
+    document: birthDocument((await getItemAt(id, '1', { pmRoot: workspace })).document, schema),
+    message: (await readHistoryEntries(getHistoryPath(workspace, id), id))[0].message,
+  })));
 }
 /** Derive expected births exclusively from intended writes through the SDK in a private tracker. */
 export async function captureBirths(store: Store, plan: ImportPlan): Promise<void> {
@@ -103,28 +117,42 @@ export async function captureBirths(store: Store, plan: ImportPlan): Promise<voi
   if (nodes.length === 0) { plan.births = []; return; }
   const births = await withProjection(store, plan, new Set(nodes.map(row => row.id)), async workspace => {
     await new PmClient({ pmRoot: workspace, author: plan.author, noExtensions: true }).commitItemMutations({ transactionId: plan.nodes === undefined ? plan.transactionId : `${plan.transactionId}-nodes`, mutations: nodes });
-    const schema = await trackerSchema(workspace);
-    return Promise.all(nodes.map(async row => ({ id: row.id, document: birthDocument((await getItemAt(row.id, '1', { pmRoot: workspace })).document, schema), message: (await readHistoryEntries(getHistoryPath(workspace, row.id), row.id))[0].message })));
+    return projectedBirths(workspace, nodes);
   });
   Object.assign(plan, { births: births.map(row => ({ ...row, document: prior?.find(old => old.id === row.id)?.document ?? row.document })) });
 }
 /** Keep SDK schema/lifecycle validation while excluding installed code from its snapshot. */
 export async function previewOwnedItems(store: Store, plan: ImportPlan, mutations: PortableMutation[], onStep?: PortableImportOptions['onStep']): Promise<void> {
-  const creates = mutations.some(row => row.op === 'create');
-  if (!creates && !await hasPreviewPackages(store.workspace)) {
+  const nodes = plan.nodes ?? [];
+  const projectionBoundaries = nodes.length > 0 || await hasPreviewPackages(store.workspace);
+  if (!projectionBoundaries && store.hostClient !== undefined) {
     await validateImportPlan(store, plan);
-    const client = new PmClient({ pmRoot: store.workspace, author: plan.author, noExtensions: store.hostClient === undefined });
+    const client = new PmClient({ pmRoot: store.workspace, author: plan.author });
     await client.previewItemMutations({ transactionId: plan.transactionId, mutations });
     return;
   }
-  await withProjection(store, plan, new Set(), async workspace => {
+  const owners = new Map(plan.ownership?.map(target => [target.id, target]));
+  const staged = [...nodes, ...nodes.flatMap(node => importNodeLinkMutation(owners.get(node.id)!)), ...mutations.filter(row => row.op === 'update')];
+  // The projection is already disposable and extension-free. Execute the SDK
+  // batch there so validation and its birth records share the same workspace.
+  const births = await withProjection(store, plan, new Set(), async workspace => {
     const target = new Store({ workspace, author: plan.author });
     await validateImportPlan(target, plan);
-    await new PmClient({ pmRoot: workspace, author: plan.author, noExtensions: true }).previewItemMutations({ transactionId: plan.transactionId, mutations });
-  }, onStep);
-  if (creates) {
-    plan.nodes = prepareImportNodes(plan);
-    await captureBirths(store, plan);
+    const client = new PmClient({ pmRoot: workspace, author: plan.author, noExtensions: true });
+    if (nodes.length === 0) {
+      // SDK updates still validate in order. Discarding the entire projection
+      // handles a late refusal without preparing compensation for each item.
+      for (const row of staged) await client.update(row.id, row.options!);
+      return undefined;
+    }
+    const receipt = await client.commitItemMutations({ transactionId: plan.transactionId, mutations: staged });
+    const created = new Set(Object.values(receipt.results).filter(row => row.op === 'create' && row.disposition === 'applied').map(row => row.id));
+    if (nodes.every(row => created.has(row.id))) return projectedBirths(workspace, nodes);
+    return undefined;
+  }, projectionBoundaries ? onStep : undefined);
+  if (nodes.length > 0) {
+    if (births === undefined) await captureBirths(store, plan);
+    else Object.assign(plan, { births });
     sealBirths(plan);
   }
 }

@@ -1,5 +1,5 @@
 import { canonicalDocument, serializeItemDocument, readSettings, resolveTransactionSchema, resolveItemTypeRegistry, locateItem, readLocatedItem, getHistoryPath, readHistoryEntries, hashHistoryStream, verifyHistoryEntries, runWithActiveExtensions, setActiveExtensionHooks, update } from '@unbrained/pm-cli/sdk';
-import type { ItemDocument } from '@unbrained/pm-cli/sdk';
+import type { HistoryEntry, ItemDocument, PmSettings } from '@unbrained/pm-cli/sdk';
 import type { BeforeMutationHook } from '@unbrained/pm-cli/sdk/authoring';
 import type { Store } from './store.ts';
 import { nativeContentRevision } from './content.ts';
@@ -9,7 +9,7 @@ import { guardedHostUpdate } from './native-host.ts';
 /** Hydrated schema inferred from the SDK serializer's public resolver. */
 export type TrackerSchema = Awaited<ReturnType<typeof resolveTransactionSchema>>['schema'];
 /** Resolve the same hydrated schema used by native SDK mutations. */
-export async function trackerSchema(workspace: string): Promise<TrackerSchema> { return (await resolveTransactionSchema(workspace, await readSettings(workspace))).schema; }
+export async function trackerSchema(workspace: string, settings?: PmSettings): Promise<TrackerSchema> { return (await resolveTransactionSchema(workspace, settings ?? await readSettings(workspace))).schema; }
 
 /** Complete SDK document and immutable history position; no attribution is an ownership token. */
 export interface NativeProof { hash: string | null; history: string; length: number; version: string | null }
@@ -75,14 +75,20 @@ export async function commitNativeFields(store: Store, id: string, expected: Nat
 }
 /** Hash both native reads and SDK hook documents through the identical SDK canonical serializer. */
 export function documentHash(document: ItemDocument | null, schema?: TrackerSchema): string | null { return document === null ? null : digest(serializeItemDocument(canonicalDocument(document, { schema }), { schema })); }
-/** Read the actual SDK document, rejecting a history/file disagreement rather than adopting it. */
-export async function nativeState(store: Store, id: string): Promise<{ document: ItemDocument | null; proof: NativeProof }> {
-  const settings = await readSettings(store.workspace); const schema = await trackerSchema(store.workspace);
+/** Read the SDK document together with the history stream that verified it. */
+export async function nativeStateWithHistory(store: Store, id: string): Promise<{ document: ItemDocument | null; proof: NativeProof; entries: HistoryEntry[] }> {
+  const settings = await readSettings(store.workspace); const schema = await trackerSchema(store.workspace, settings);
   const located = await locateItem(store.workspace, id, settings.id_prefix, settings.item_format, resolveItemTypeRegistry(settings).type_to_folder);
   const entries = await readHistoryEntries(getHistoryPath(store.workspace, id), id);
   const document = located === null ? null : (await readLocatedItem(located, { schema })).document;
   if (!verifyHistoryEntries(entries, document ?? undefined).ok) throw new MemoryError('conflict', 'Native document and history disagree', 'Retain the native record and restore a verified history before retrying');
-  return { document, proof: { hash: documentHash(document, schema), history: hashHistoryStream(entries), length: entries.length, version: document?.metadata.updated_at ?? null } };
+  return { document, entries, proof: { hash: documentHash(document, schema), history: hashHistoryStream(entries), length: entries.length, version: document?.metadata.updated_at ?? null } };
+}
+
+/** Read verified native content without retaining its history stream. */
+export async function nativeState(store: Store, id: string): Promise<{ document: ItemDocument | null; proof: NativeProof }> {
+  const { document, proof } = await nativeStateWithHistory(store, id);
+  return { document, proof };
 }
 
 /** Bind the exact planning corpus to immutable history before exposing the read boundary. */

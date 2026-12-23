@@ -7,10 +7,19 @@ import { WorkspaceTransactionInterruptedError, locateItem, readSettings, resolve
 import { remember, importDir, MemoryError } from '../index.ts';
 import { policyBody } from '../src/portable.ts';
 import { copyPreviewFile, hasPreviewPackages } from '../src/portable-preview.ts';
-import { tracker, exportedPolicy, snapshot } from './helpers.ts';
+import { clonedTracker, tracker, exportedPolicy, snapshot } from './helpers.ts';
 
-/** One native edit with unknown native edges and an installed foreign dependency link. */
-async function projectionScenario(t: Parameters<typeof tracker>[0]) {
+/** Install the same dangling package link in each independently owned tracker. */
+async function foreignPreviewLink(target: Awaited<ReturnType<typeof tracker>>) {
+  const bin = join(target.workspace, 'extensions', 'foreign', 'node_modules', '.bin');
+  await mkdir(bin, { recursive: true });
+  const link = join(bin, 'yaml');
+  await symlink('missing-package-entry', link);
+  return link;
+}
+
+/** Seed a real native edit with an unknown edge outside the portable inventory. */
+async function projectionTemplate(t: Parameters<typeof tracker>[0]) {
   const target = await tracker(t);
   const alpha = await remember('Alpha A', { ...target.options, slug: 'alpha', kind: 'reference' });
   await remember('Beta A', { ...target.options, slug: 'beta', kind: 'reference' });
@@ -20,9 +29,13 @@ async function projectionScenario(t: Parameters<typeof tracker>[0]) {
   const row = manifest.guidance.find(row => row.slug === 'alpha')!;
   await writeFile(join(path, row.path), policyBody(row, 'Harness B'));
   assert.equal(await hasPreviewPackages(target.workspace), false);
-  const bin = join(target.workspace, 'extensions', 'foreign', 'node_modules', '.bin'); await mkdir(bin, { recursive: true });
-  const link = join(bin, 'yaml'); await symlink('missing-package-entry', link);
-  return { target, alpha, task, path, link, row };
+  return { target, alpha, task, path, row };
+}
+
+/** Give a single projection test its own native state and foreign dependency link. */
+async function projectionScenario(t: Parameters<typeof tracker>[0]) {
+  const template = await projectionTemplate(t);
+  return { ...template, link: await foreignPreviewLink(template.target) };
 }
 
 test('SDK preview ignores foreign installed code while retaining native fields and references', async t => {
@@ -54,17 +67,24 @@ test('preview projection admits fresh creations without adopting foreign package
   assert.equal((await fresh.client.listAllComplete()).items.length, 2);
 });
 
+/** Clone native items and their history, then install the case's own foreign link. */
+async function cloneProjection(t: Parameters<typeof tracker>[0], template: Awaited<ReturnType<typeof projectionTemplate>>) {
+  const target = await clonedTracker(t, template.target);
+  return { ...template, target, link: await foreignPreviewLink(target) };
+}
+
 /** Enumerate the public injection boundaries from an actual SDK projection. */
-async function projectionBoundaries(t: Parameters<typeof tracker>[0]): Promise<number> {
-  const scenario = await projectionScenario(t); let count = 0;
+async function projectionBoundaries(t: Parameters<typeof tracker>[0], template: Awaited<ReturnType<typeof projectionTemplate>>): Promise<number> {
+  const scenario = await cloneProjection(t, template); let count = 0;
   await importDir(scenario.path, { ...scenario.target.options, from: 'agents-md', onStep: step => { if (step.startsWith('preview-')) count++; } });
   assert.ok(count >= 13); return count;
 }
 
 test('every private preview write boundary is crash safe and a retry converges once', async t => {
-  const count = await projectionBoundaries(t);
+  const template = await projectionTemplate(t);
+  const count = await projectionBoundaries(t, template);
   for (let boundary = 0; boundary < count; boundary++) {
-    const { target, path, link } = await projectionScenario(t); const before = (await target.client.listAllComplete({ includeBody: true })).items;
+    const { target, path, link } = await cloneProjection(t, template); const before = (await target.client.listAllComplete({ includeBody: true })).items;
     let index = 0; let crashed = false;
     await assert.rejects(importDir(path, { ...target.options, from: 'agents-md', onStep: step => {
       if (step.startsWith('preview-') && index++ === boundary) { crashed = true; throw new WorkspaceTransactionInterruptedError(); }
@@ -74,12 +94,14 @@ test('every private preview write boundary is crash safe and a retry converges o
     assert.equal((await importDir(path, { ...target.options, from: 'agents-md' })).unchanged, 2);
     assert.equal((await target.client.listAllComplete()).items.length, 3); assert.equal(await readlink(link), 'missing-package-entry');
   }
+  t.diagnostic('PREVIEW_CRASHES boundaries=' + count + ' cases=' + count);
 });
 
 test('native edits at every projection boundary win over frozen preview inputs', async t => {
-  const count = await projectionBoundaries(t);
+  const template = await projectionTemplate(t);
+  const count = await projectionBoundaries(t, template);
   for (let boundary = 0; boundary < count; boundary++) {
-    const { target, alpha, task, path } = await projectionScenario(t); let index = 0; let injected = false;
+    const { target, alpha, task, path } = await cloneProjection(t, template); let index = 0; let injected = false;
     const outcome = await importDir(path, { ...target.options, from: 'agents-md', onStep: async step => {
       if (step.startsWith('preview-') && index++ === boundary) {
         await target.client.update(alpha.id, { body: 'Peer C', author: 'peer-agent' }); injected = true;
@@ -97,6 +119,7 @@ test('native edits at every projection boundary win over frozen preview inputs',
     assert.equal(actual.body, 'Peer C'); assert.equal(actual.dependencies![0].id, task.id);
     assert.equal((await target.client.listAllComplete()).items.length, 3);
   }
+  t.diagnostic('PREVIEW_PEERS boundaries=' + count + ' cases=' + count);
 });
 
 test('projection refuses peers deleting a target before or after SDK location', async t => {

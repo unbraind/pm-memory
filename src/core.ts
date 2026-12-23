@@ -81,7 +81,7 @@ function inspectPrivacy(value: string, allowEmail: boolean, aggregate: boolean, 
   privacySize(value, aggregate);
   const views = credentialViews(value);
   for (const view of views) {
-    privacySize(view, aggregate);
+    if (view !== value) privacySize(view, aggregate);
     const rule = sharedCredentialRule(view);
     if (rule !== undefined) throw credentialRefusal(path, rule);
   }

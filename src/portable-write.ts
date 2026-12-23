@@ -12,7 +12,7 @@ import { birthDocument, canonicalBirth } from './portable-preview.ts';
 import { digest, MemoryError } from './core.ts';
 
 import { guardedHostCreate, guardedHostUpdate } from './native-host.ts';
-import { installStandaloneGuard, documentHash, nativeState, sameNativeProof, trackerSchema } from './native-revision.ts';
+import { installStandaloneGuard, documentHash, nativeState, nativeStateWithHistory, sameNativeProof, trackerSchema } from './native-revision.ts';
 import type { NativeProof } from './native-revision.ts';
 
 export { validNativeProof } from './native-revision.ts';
@@ -142,15 +142,16 @@ async function writeForward(store: Store, plan: ImportPlan, mutation: PortableMu
       try {
         await options.onStep?.('write-guard');
         const dependency = await dependencyConflict(store, plan, target); if (dependency !== undefined) throw new ImportMoved(dependency);
-        const state = await nativeState(store, mutation.id);
         if (context.before === null) {
-          const peers = certifyCompleteListResult(await store.client.listAllComplete({ includeBody: true })).items;
+          const peers = certifyCompleteListResult(await store.client.listAllComplete()).items;
           if (peers.some(row => row.id !== mutation.id && row.memory_slug === mutation.options!.memorySlug)) throw new ImportMoved(importConflict(mutation.id, ['memory_slug'], { memory_slug: undefined }, { memory_slug: mutation.options!.memorySlug }));
         }
+        const state = await nativeStateWithHistory(store, mutation.id);
         const fields = assertBase(mutation.id, base, state.document, context.after);
-        const entries = await readHistoryEntries(getHistoryPath(store.workspace, mutation.id), mutation.id);
+        const { entries } = state;
         const expected = plan.expected.find(row => row.id === mutation.id)!;
-        const touched = fields.filter(field => { const path = field === 'body' ? '/body' : `/metadata/${field.replace(/~/g, '~0').replace(/\//g, '~1')}`; return entries.slice(expected.length).some(entry => entry.patch.some(patch => patch.path === path || patch.path.startsWith(`${path}/`))); });
+        const suffixEntries = entries.slice(expected.length);
+        const touched = fields.filter(field => { const path = field === 'body' ? '/body' : `/metadata/${field.replace(/~/g, '~0').replace(/\//g, '~1')}`; return suffixEntries.some(entry => entry.patch.some(patch => patch.path === path || patch.path.startsWith(`${path}/`))); });
         if (touched.length > 0 || hashHistoryStream(entries.slice(0, expected.length)) !== expected.history) throw new ImportMoved(importConflict(mutation.id, [...touched, '$history'], { ...base?.metadata, body: base?.body, $history: expected.history }, { ...state.document?.metadata, body: state.document?.body, $history: state.proof.history }));
         if (birth !== undefined && !isDeepStrictEqual(expectedBirth, canonicalBirth(context.after!, schema))) throw new ImportMoved(importConflict(mutation.id, ['birth'], { birth }, { birth: birthDocument(context.after!, schema) }));
         if (documentHash(context.before, schema) !== state.proof.hash) throw new ImportMoved(importConflict(mutation.id, ['revision'], { revision: documentHash(context.before, schema) }, { revision: state.proof.hash }));

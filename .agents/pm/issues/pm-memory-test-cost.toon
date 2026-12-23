@@ -1,0 +1,39 @@
+id: pm-memory-test-cost
+title: Reduce CPU time for pm-memory test evidence
+description: "Reduce repeated portable import, recovery and test fixture work while preserving the cases, seeds, process boundaries and shipped consumer evidence. Related release parallelization is tracked in pm-memory-z472."
+type: Issue
+status: in_progress
+priority: 2
+tags[3]: ci,performance,tests
+created_at: "2026-12-23T13:31:54.062Z"
+updated_at: "2026-12-23T14:24:18.059Z"
+assignee: codex-sol
+claim_principal: codex-sol
+author: codex-sol
+acceptance_criteria: "Measure the listed cases on Node 26, target at least 35 percent less aggregate CPU, and verify unchanged evidence with targeted real-product failure checks."
+comments[4]{created_at,author,text}:
+  "2026-12-23T13:31:56.950Z",codex-sol,"Baseline plan: profile five representative cases and record aggregate CPU for the supplied case list on Node 26, running one test file at a time. Review import and tracker scan costs before fixture changes."
+  "2026-12-23T13:53:44.868Z",codex-sol,"Initial profiles show repeated SDK staging and durable intent rewrites. The 50-sequence grammar law used 129.24 CPU seconds with 210 SDK previews, 60 separate birth captures and 1492 complete lists. The 25-source round trip used 52.00 CPU seconds with 156 intent saves, 88 complete lists and three separate birth batches. The 48 fresh export round trips used 82.32 CPU seconds."
+  "2026-12-23T14:14:25.332Z",codex-sol,"First candidate passed focused preview, host, recovery and forward files. Initial paired profiles reduced the wide-source round trip from 52.00 to 40.39 CPU seconds, but grammar moved only from 129.24 to 125.55. The next candidate removes disposable initialization and update compensation work, reuses independent SDK readbacks, and shares the forward boundary probe without changing any seed or injection."
+  "2026-12-23T14:24:18.057Z",codex-sol,"Focused Node 26 preview, hosted SDK, recovery and forward checks passed. Preparation recovery exercised 47 checkpoints and 47 cases. Private projection crash and peer sweeps each exercised 13 checkpoints and cases. Seven deliberate product faults failed their targeted tests, including ancestry loss, overwritten peer revisions and broken packed CLI routing. The linked native revision command passed all three tests with pm test progress."
+files[13]{path,scope}:
+  package.json,project
+  src/core.ts,project
+  src/native-revision.ts,project
+  src/portable-plan.ts,project
+  src/portable-preview.ts,project
+  src/portable-write.ts,project
+  test/consumer-helpers.ts,project
+  test/portable-forward-cases.ts,project
+  test/portable-grammar.worker.ts,project
+  test/portable-lossless.test.ts,project
+  test/portable-preview.test.ts,project
+  test/portable.test.ts,project
+  test/support/consumer-archive.ts,project
+tests[3]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/native-revision-capture.test.ts,project,codex-sol,"2026-12-23T14:15:20.036Z",local_mutation,perf/test-cost
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/portable-preview.test.ts,project,codex-sol,"2026-12-23T14:15:20.036Z",local_mutation,perf/test-cost
+  node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/portable-grammar-law.test.ts,project,codex-sol,"2026-12-23T14:15:20.036Z",local_mutation,perf/test-cost
+docs[1]{path,scope}:
+  docs/test-cost.md,project
+body: ""

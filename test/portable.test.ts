@@ -221,15 +221,24 @@ test('foreign adjacent files are skipped and CLI imports render compact TOON and
 });
 
 test('preparation crashes at every schema and preview boundary converge on rerun', async t => {
-  const source = await fixture(t); const probe = await tracker(t); const boundaries: string[] = [];
-  await importDir(source.path, { ...probe.options, from: 'agents-md', onStep: step => { boundaries.push(preparationBoundary(step)); } });
-  assert.ok(boundaries.length > 20);
-  for (const boundary of boundaries) {
-    const target = await tracker(t);
+  const source = await fixture(t); const template = await tracker(t);
+  const probe = await clonedTracker(t, template);
+  const cases: { boundary: string; prefix: typeof template }[] = [];
+  const prefixes = [template];
+  // Save the real schema prefix before each selected write. The next case
+  // still performs that write itself and publishes its own tracker origin.
+  await importDir(source.path, { ...probe.options, from: 'agents-md', onStep: async step => {
+    cases.push({ boundary: preparationBoundary(step), prefix: prefixes.at(-1)! });
+    if (step === 'schema-type' || step.startsWith('schema-field:')) prefixes.push(await clonedTracker(t, probe));
+  } });
+  assert.ok(cases.length > 20);
+  for (const { boundary, prefix: before } of cases) {
+    const target = await clonedTracker(t, before);
     await assert.rejects(importDir(source.path, { ...target.options, from: 'agents-md', onStep: crashAt(boundary) }), WorkspaceTransactionInterruptedError);
     await importDir(source.path, { ...target.options, from: 'agents-md' });
     await assertRecovered(target);
   }
+  t.diagnostic('PREPARATION_CRASHES boundaries=' + cases.length + ' cases=' + cases.length);
 });
 
 test('export crashes and competing exporters at every file-publication boundary converge without overwrites', async t => {
