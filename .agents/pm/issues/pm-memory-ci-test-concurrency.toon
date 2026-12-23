@@ -1,0 +1,15 @@
+id: pm-memory-ci-test-concurrency
+title: Use all four cores of a hosted runner for the CI tests
+description: "The required test jobs take 16 to 30 minutes and are cancelled at their 30 minute limit, because only two test files run at a time on a four-core runner."
+type: Issue
+status: in_progress
+priority: 2
+tags: []
+created_at: "2026-12-23T12:30:41.098Z"
+updated_at: "2026-12-23T12:30:51.092Z"
+deadline: "2026-12-23T00:00:00.000Z"
+author: claude-orchestrator
+estimated_minutes: 30
+acceptance_criteria: "PM_TEST_CONCURRENCY sets the concurrency of npm test and the coverage gate, CI sets four, and both jobs pass clearly below the limit."
+repro_steps: Compare the duration of the test (22) and test (26) jobs of recent pull requests; #182 and #184 were cancelled after 30 minutes.
+body: ""
