@@ -145,14 +145,8 @@ export async function previewOwnedItems(store: Store, plan: ImportPlan, mutation
       for (const row of staged) await client.update(row.id, row.options!);
       return undefined;
     }
-    const receipt = await client.commitItemMutations({ transactionId: plan.transactionId, mutations: staged });
-    const created = new Set(Object.values(receipt.results).filter(row => row.op === 'create' && row.disposition === 'applied').map(row => row.id));
-    if (nodes.every(row => created.has(row.id))) return projectedBirths(workspace, nodes);
-    return undefined;
+    await client.commitItemMutations({ transactionId: plan.transactionId, mutations: staged });
+    return projectedBirths(workspace, nodes);
   }, projectionBoundaries ? onStep : undefined);
-  if (nodes.length > 0) {
-    if (births === undefined) await captureBirths(store, plan);
-    else Object.assign(plan, { births });
-    sealBirths(plan);
-  }
+  if (births !== undefined) { Object.assign(plan, { births }); sealBirths(plan); }
 }

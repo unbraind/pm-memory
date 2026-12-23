@@ -115,12 +115,12 @@ export function planError(error: unknown): never {
 function intentPath(store: Store): string { return join(store.workspace, 'runtime', 'memory-policy-import.json'); }
 /** Read a bounded, checksummed intent without adopting foreign records. */
 async function readIntent(store: Store, strict = true, known?: IntentToken): Promise<IntentToken | undefined | 'foreign'> {
-  let wire: string;
-  try { wire = await readFile(intentPath(store), 'utf8'); }
-  catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : 'foreign'; }
-  if (wire === known?.wire) return known;
-  let value: unknown;
-  try { value = JSON.parse(wire); } catch { return 'foreign'; }
+  let wire: string; let value: unknown;
+  try {
+    wire = await readFile(intentPath(store), 'utf8');
+    if (wire === known?.wire) return known;
+    value = JSON.parse(wire);
+  } catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : 'foreign'; }
   if (value === null || typeof value !== 'object' || !('owner' in value) || value.owner !== 'pm-memory-policy-plan:1') return 'foreign';
   if (!('payload' in value) || typeof value.payload !== 'string' || !('checksum' in value) || digest(value.payload) !== value.checksum) { if (!strict) return 'foreign'; throw new MemoryError('history', 'Invalid portable import intent checksum', 'Preserve the owned intent and restore its verified copy'); }
   if (Object.keys(value).length !== 3) return 'foreign';
