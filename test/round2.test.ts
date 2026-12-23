@@ -31,7 +31,7 @@ test('verify classifier resolves nested repositories and repeatable roots with c
   assert.equal(extractClaims('https://example.test/docs/file.ts').filter(claim => claim.type === 'file').length, 0);
   await assert.rejects(verify({ ...options, root: [] }), /No verification roots/);
   // A fixed temporary path: the release gate keeps the fixture root below the home directory.
-  const ephemeral = '/tmp/memory-ephemeral/ephemeral.ts';
+  const ephemeral = join('/tmp', 'memory-ephemeral', 'ephemeral.ts');
   assert.equal((await checkClaim({ type: 'symbol', value: 'absentSymbol()', context: ephemeral }, root, false)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'file', value: ephemeral }, root, false)).verdict, 'unknown');
   assert.equal((await checkClaim({ type: 'file', value: '~/notes.ts' }, root, false)).verdict, 'unknown');
