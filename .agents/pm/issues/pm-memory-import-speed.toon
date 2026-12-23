@@ -6,7 +6,7 @@ status: closed
 priority: 2
 tags[2]: performance,portable-import
 created_at: "2026-12-23T20:59:59.756Z"
-updated_at: "2026-12-23T22:36:33.233Z"
+updated_at: "2026-12-23T22:53:02.019Z"
 closed_at: "2026-12-23T22:36:33.203Z"
 completed_at: "2026-12-23T22:36:33.203Z"
 author: codex-sol
@@ -14,7 +14,7 @@ acceptance_criteria: "Measure 60, 120 and 300 files with the packed CLI extensio
 resolution: "The disposable preview runs without transaction journals, each write stores one compact recovery proposal instead of two complete plans, and history that was already read is reused."
 expected_result: "Large imports are clearly faster with the same documents, exports, conflict checks and crash recovery."
 actual_result: "300 files: first import 134.9 s to 76.4 s, unchanged repeat 9.0 s to 5.7 s. Exports are equal and four hard kills during writes lose and duplicate nothing."
-comments[12]{created_at,author,text}:
+comments[13]{created_at,author,text}:
   "2026-12-23T21:00:05.250Z",codex-sol,"Owner baseline for 60, 120 and 300 new files: 19.9 s, 41.5 s and 134.9 s. The unchanged 300-file repeat was 9.0 s. Reproducing with a packed extension and measuring the SDK and package costs before changing the write path."
   "2026-12-23T21:14:23.059Z",codex-sol,"Packed CLI reproduction on the local four-core host: 60 first/repeat 19.54/2.72 s, 120 first/repeat 41.98/5.08 s, 300 first/repeat 144.38/9.91 s. The 300-file baseline overlapped a profiling run. The instrumented 120-file first import spent 17.81 s in one private SDK batch, 5.83 s in 478 item-level intent saves, 0.96 s in 120 locked complete lists and 26.46 s in 239 live SDK coordinators inclusive of their work. Replacing the scratch transaction and retaining one compact proposal per write measured 81.83 s first and 6.36 s repeat at 300 in an intermediate packed run."
   "2026-12-23T21:14:24.235Z",codex-sol,"The SDK create and update dependency defaults differ in source_kind. Folding the stages would also change which live policies run and when a dependent is admitted relative to peer writes. Keep edge-free births, native link updates and per-write publication journals. Locked complete slug checks stay per create because the public metadata projection cursor is derived and cannot certify freshness against all writers at the hook boundary."
@@ -27,6 +27,7 @@ comments[12]{created_at,author,text}:
   "2026-12-23T22:13:23.779Z",codex-sol,"The final-source import-state property rerun passed the supported 50-seed quick workload and all 150 steps. The full linked run began before the planning read recheck was restored, and the affected peer-history replacement test also passed after that restore."
   "2026-12-23T22:24:30.329Z",codex-sol,"The npm and Bun release:check:remaining gates passed. Each ran six packed consumer acceptance tests with no failures or skips. Changelog regeneration added a link to an existing dependency entry. The item is open and the codex-sol claim has been released."
   "2026-12-23T22:36:31.744Z",claude-orchestrator,"Orchestrator verification with the packed build: 300 files first 76.4 s, repeat 5.7 s (released version 134.9 s and 9.0 s). Exports equal the released version after masking the policy digest, which covers random item ids. Four SIGKILLs at 18, 146, 300 and 300 written items: the next run completes, every slug exists once, the export is equal and history drift is zero. Reading history replies to eight tampered streams exactly like getItemAt. The targets of 45 s and 5 s are not met; the remaining time is mostly native SDK writes."
+  "2026-12-23T22:53:02.018Z",claude-orchestrator,"CI found two failures that the 300 linked tests did not cover: an unbounded argument spread in observeTargets, and a finished import that kept its last publication proposal in the durable intent until the intent was removed. The spread is gone, and one compact checkpoint now clears the proposal before the published step. The existing tests are unchanged; the new operation-count test expects eight plan writes instead of seven."
 files[17]{path,scope}:
   src/native-host.ts,project
   src/native-revision.ts,project

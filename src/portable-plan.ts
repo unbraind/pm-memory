@@ -263,6 +263,8 @@ export async function applyImport(store: Store, plan: ImportPlan, options: Porta
       await savePlan(store, plan); await options.onStep?.('nodes');
     }
     await commitPortableBatch(store, plan, plan.transactionId, 'data', plan.mutations, options);
+    // Every receipt is committed, so a finished import leaves no open proposal.
+    await savePlan(store, plan, true);
     await options.onStep?.('readback'); await options.onStep?.('published');
     plan.result = forwardResult(plan);
     if (!await removeIntent(store, plan)) for (const skip of foreignIntentResult().skipped) plan.result.skipped.push(skip);

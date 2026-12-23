@@ -57,7 +57,7 @@ test('a forward import writes one small plan per native write and checks every f
       onStep: async step => {
         if (step === 'intent') planned = client.lists;
         if (step === 'write-guard') guards++;
-        if (!['intent', 'nodes', 'written', 'publication'].includes(step)) return;
+        if (!['intent', 'nodes', 'written', 'publication', 'published'].includes(step)) return;
         const { ino } = await stat(intent, { bigint: true });
         if (ino !== priorInode) replacements++;
         priorInode = ino;
@@ -73,7 +73,7 @@ test('a forward import writes one small plan per native write and checks every f
     assert.equal(client.gets, 2, 'one host discovery read per link update');
     return receipt;
   });
-  assert.equal(replacements, 7, 'two phase plans and five native proposals');
+  assert.equal(replacements, 8, 'two phase plans, five native proposals and the final settlement');
   assert.deepEqual(checkpointSizes, [0, 0, 0, 0, 0], 'checkpoints carry no batch mutations');
   assert.deepEqual(result, { imported: 3, updated: 0, unchanged: 0, unresolved_links: 0 });
   const directory = join(target.workspace, 'transactions', 'sdk');

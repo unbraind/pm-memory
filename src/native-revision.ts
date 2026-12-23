@@ -118,7 +118,8 @@ export async function observeTargets(store: Store, corpus: Awaited<ReturnType<St
     }));
     for (const row of batch) {
       if (row.status === 'rejected') throw row.reason;
-      observed.set(...row.value);
+      const [id, state] = row.value;
+      observed.set(id, state);
     }
   }
   return observed;
