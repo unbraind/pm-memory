@@ -7,6 +7,11 @@
 - Enable post-stamp coverage matrix in the reusable daily release ([pm-memory-release-shards-pm-ops](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-shards-pm-ops.toon))
 - Move the release caller to the newest pm-ops daily-release pin ([pm-memory-release-caller-contract](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-caller-contract.toon))
 
+### Dependencies
+
+- Bump the pm-toolchain group with 2 updates ([#193](https://github.com/unbraind/pm-memory/pull/193))
+- Bump the dependencies group across 1 directory with 3 updates
+
 ## 2026.12.22 - 2026-12-22
 
 ### Dependencies
