@@ -19,6 +19,8 @@ jobs:
     env:
       NPM_CONFIG_USERCONFIG: /dev/null
       PM_TEST_DEPTH: quick
+      # Hosted runners have four cores; two files at a time left the job close to its limit.
+      PM_TEST_CONCURRENCY: 4
     strategy:
       fail-fast: false
       matrix:

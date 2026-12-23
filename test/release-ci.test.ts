@@ -19,6 +19,7 @@ test('required checks run directly on hosted quick jobs; deep preserves all runt
   assert.equal(ci.jobs.test['runs-on'], 'ubuntu-latest');
   assert.equal(ci.jobs.test.needs, undefined);
   assert.equal(ci.jobs.test.env.PM_TEST_DEPTH, 'quick');
+  assert.equal(ci.jobs.test.env.PM_TEST_CONCURRENCY, 4, 'use every core of a hosted runner');
   const steps = ci.jobs.test.steps;
   const gate = steps.find((step: { run?: string }) => step.run === 'npm run release:check');
   assert.equal(gate.if, "steps.changes.outputs.code == 'true' && matrix.node-version == 26");
