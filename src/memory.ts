@@ -86,11 +86,15 @@ export function rank(memories: readonly Memory[], query: string): Memory[] { ret
 function literalTokens(value: string): string[] {
   return value.match(/[\p{L}\p{N}_]+(?:[.-][\p{L}\p{N}_]+)*/gu) ?? [];
 }
+/** Recognize a file name, code or identifier in prose. A hyphen alone also joins ordinary words, and short dotted forms are abbreviations. */
+function identifierLike(term: string): boolean {
+  return term.length > 3 && /[._\d]|\p{Ll}\p{Lu}/u.test(term);
+}
 /** Find corpus-unique literal matches for a bare term or identifier-like prose tokens. */
 function exactMatches(memories: readonly Memory[], query: string): Set<string> {
   const terms = literalTokens(query);
   const anchors = new Map(terms
-    .filter(term => /\p{L}/u.test(term) && (terms.length === 1 || /[._\d-]|\p{Ll}\p{Lu}/u.test(term)))
+    .filter(term => /\p{L}/u.test(term) && (terms.length === 1 || identifierLike(term)))
     .map(term => [term.toLowerCase(), new Set<string>()]));
   if (anchors.size === 0) return new Set();
   for (const item of memories) {

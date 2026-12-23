@@ -418,6 +418,12 @@ test('literal bonus requires a whole rare token in the eligible corpus', async t
     assert.deepEqual(result.rows.filter(row => row.semantic?.exact_match).map(row => row.item.slug), expected);
     assert.equal(result.rows[0].score, 1 + Number(expected.length > 0) + result.rows[0].semantic!.prior_boost);
   }
+  // Hyphenated words and abbreviations in a question are ordinary language, even when one memory alone contains them.
+  const prose = memories.map(row => row.slug === 'paper-dispatch' ? { ...row, body: row.body + ' A long-term archive, e.g. a vault.' } : row);
+  for (const [query, expected] of [['where do long-term copies go, e.g. for audits?', []], ['long-term', ['paper-dispatch']]] as const) {
+    const { rows } = await hybridScored(prose, query, options);
+    assert.deepEqual(rows.filter(row => row.semantic?.exact_match).map(row => row.item.slug), expected);
+  }
   const shared = memories.map(row => row.slug === 'paper-dispatch' ? { ...row, body: row.body + ' Also records QZ_BATCH_MARK.' } : row);
   const result = await hybridScored(shared, 'QZ_BATCH_MARK', options);
   assert.ok(result.rows.every(row => row.semantic?.exact_match === false));
