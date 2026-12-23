@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { getHistoryPath, PmClient, readHistoryEntries } from '@unbrained/pm-cli/sdk';
 import type { PmActionName, PmClientRunArgs } from '@unbrained/pm-cli/sdk';
-import { importDir } from '../index.ts';
+import { importDir, MemoryError } from '../index.ts';
+import { historicalDocument, nativeReadContext } from '../src/native-revision.ts';
+import { metadata } from '../src/store.ts';
 import { nativeHost } from './native-host-helpers.ts';
 import { tracker, withoutGit } from './helpers.ts';
 
@@ -86,6 +88,9 @@ test('a forward import writes one small plan per native write and checks every f
   for (const [item, length] of [[alpha, 1], [beta, 2], [gamma, 2]] as const) {
     assert.equal((await readHistoryEntries(getHistoryPath(target.workspace, item.id), item.id)).length, length);
   }
+  const birth = await readHistoryEntries(getHistoryPath(target.workspace, alpha.id), alpha.id);
+  const { settings } = await nativeReadContext(target.workspace);
+  assert.throws(() => historicalDocument(birth, beta.id, 1, settings.schema), /history identifies another item/);
   assert.equal((await importDir(input, { ...target.options, from: 'claude-code' })).unchanged, 3);
   assert.deepEqual((await readdir(directory)).sort(), journals);
 });
@@ -118,4 +123,20 @@ test('the disposable preview validates native creates and links without starting
     },
   });
   assert.equal(observed, 1);
+});
+
+test('a same-slug peer in the private preview causes a typed admission conflict before publication', async t => {
+  const { target, input } = await linkedInput(t);
+  let peer = '';
+  await assert.rejects(importDir(input, {
+    ...target.options, from: 'claude-code',
+    onStep: async step => {
+      if (step === 'preview-settings') {
+        const { item } = await target.client.create({ title: 'Peer-owned beta', type: 'Knowledge', ...metadata({ slug: 'beta' }) });
+        peer = item.id;
+      }
+    },
+  }), error => error instanceof MemoryError && error.code === 'conflict' && error.message === 'Preview memory slug is already occupied');
+  assert.ok(peer);
+  assert.deepEqual((await target.client.listAllComplete()).items.map(item => item.id), [peer]);
 });

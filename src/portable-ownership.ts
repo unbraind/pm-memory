@@ -1,10 +1,9 @@
-import { trackerSchema } from './lifecycle.ts';
 import { validNativeProof } from './portable-write.ts';
-import { documentHash } from './native-revision.ts';
-import type { NativeProof } from './native-revision.ts';
+import { documentHash, historicalDocument, nativeReadContext } from './native-revision.ts';
+import type { NativeProof, NativeReadContext } from './native-revision.ts';
 import { validRelationship } from './portable-relationships.ts';
-import { getHistoryPath, getItemAt, hashHistoryStream, readHistoryEntries, replayHistoryToTarget, itemDocumentToMutationOptions, createRelationshipKindRegistry, normalizeDependencySourceKind, readWorkspaceTransaction } from '@unbrained/pm-cli/sdk';
-import type { Dependency } from '@unbrained/pm-cli/sdk';
+import { getHistoryPath, getItemAt, hashHistoryStream, readHistoryEntries, replayHistoryToTarget, itemDocumentToMutationOptions, createRelationshipKindRegistry, normalizeDependencySourceKind, readWorkspaceTransaction, resolveRuntimeStatusRegistry } from '@unbrained/pm-cli/sdk';
+import type { Dependency, HistoryEntry, ItemDocument } from '@unbrained/pm-cli/sdk';
 import { canonicalProvenance } from './portable.ts';
 import type { PortableGuidance, PortableRelationship } from './portable.ts';
 import type { Harness, Memory } from './types.ts';
@@ -176,19 +175,32 @@ export function validOwnedTarget(value: unknown): value is OwnedTarget {
   const source = target.source;
   return (target.proof === undefined || validNativeProof(target.proof)) && typeof target.id === 'string' && validOwnedFields(target.fields) && edges(target.relationships) && edges(target.graph) && (target.documentHash === undefined || (typeof target.documentHash === 'string' && /^[a-f0-9]{64}$/.test(target.documentHash))) && (target.policyBodyHash === undefined || (typeof target.policyBodyHash === 'string' && /^[a-f0-9]{64}$/.test(target.policyBodyHash))) && (source === undefined || (source !== null && typeof source === 'object' && !Array.isArray(source) && 'original' in source && typeof source.original === 'string'));
 }
-/** Immutable creation metadata remains authoritative when native bookkeeping is edited. */
-export async function creationMetadata(store: Store, id: string): Promise<ReturnType<typeof replayHistoryToTarget>['metadata'] | undefined> {
+/** One history snapshot shared by the independent checks of a portable birth. */
+interface CreationEvidence {
+  entries: HistoryEntry[];
+  metadata: ReturnType<typeof replayHistoryToTarget>['metadata'];
+  document?: ItemDocument;
+}
+/** Read creation evidence once while keeping malformed foreign histories unowned. */
+export async function creationEvidence(store: Store, id: string): Promise<CreationEvidence | undefined> {
   try {
     const entries = await readHistoryEntries(getHistoryPath(store.workspace, id), id);
-    return entries.length === 0 ? undefined : replayHistoryToTarget(entries, 0).metadata;
+    return entries.length === 0 ? undefined : { entries, metadata: replayHistoryToTarget(entries, 0).metadata };
   } catch { return undefined; }
 }
+/** Immutable creation metadata remains authoritative when native bookkeeping is edited. */
+export async function creationMetadata(store: Store, id: string): Promise<CreationEvidence['metadata'] | undefined> {
+  return (await creationEvidence(store, id))?.metadata;
+}
 /** Admit matching SDK birth bodies and grant authority only to agreeing, represented source fields. */
-export async function legacyBirth(store: Store, id: string, created: NonNullable<Awaited<ReturnType<typeof creationMetadata>>>): Promise<Pick<PreviousOwnership, 'fields' | 'source'> | undefined> {
+export async function legacyBirth(store: Store, id: string, created: CreationEvidence['metadata'], context?: NativeReadContext, evidence?: CreationEvidence): Promise<Pick<PreviousOwnership, 'fields' | 'source'> | undefined> {
   try {
     const source = sourceDocument(String(created.memory_path), Buffer.from(String(created.memory_original), 'base64'), String(created.memory_source).split(':')[0] as Harness);
-    const { document } = await getItemAt(id, '1', { pmRoot: store.workspace });
-    const [born] = await store.read([{ ...document.metadata, body: document.body }], new Set([id]));
+    const { settings, schema } = context ?? await nativeReadContext(store.workspace);
+    const entries = evidence?.entries ?? await readHistoryEntries(getHistoryPath(store.workspace, id), id);
+    const document = historicalDocument(entries, id, 1, settings.schema);
+    if (evidence !== undefined && context !== undefined) evidence.document = document;
+    const [born] = await store.read([{ ...document.metadata, body: document.body }], new Set([id]), resolveRuntimeStatusRegistry(schema));
     const actual = portableFields(born, born.body); const decoded = portableFields({ ...source, pinned: false, tags: [] }, source.body);
     if (actual.body !== decoded.body) return undefined;
     return { fields: Object.fromEntries(['body' as const, ...source.represented].filter(field => actual[field] === decoded[field]).map(field => [field, actual[field]])), source: { original: source.original } };
@@ -273,16 +285,19 @@ async function committedReceipt(store: Store, transactionId: string, id: string)
   return undefined;
 }
 /** Verify complete birth evidence from immutable SDK history; older markers use publication receipts. */
-export async function recordedCreation(store: Store, id: string): Promise<boolean> {
+export async function recordedCreation(store: Store, id: string, context?: NativeReadContext, evidence?: CreationEvidence): Promise<boolean> {
   try {
-    const entries = await readHistoryEntries(getHistoryPath(store.workspace, id), id);
+    const entries = evidence?.entries ?? await readHistoryEntries(getHistoryPath(store.workspace, id), id);
     if (entries.length === 0) return true;
-    const born = replayHistoryToTarget([entries[0]], 0);
-    const format = born.metadata.memory_birth;
+    const format = (evidence?.metadata ?? replayHistoryToTarget([entries[0]], 0).metadata).memory_birth;
     if (format !== undefined && format !== 'portable-v1') return false;
     if (!/^bulk-item-transaction memory-policy-(?:mutate-[a-f0-9]{24}|[a-f0-9]{40})-nodes /.test(entries[0].message ?? '')) return format === undefined;
     const seal = / memory-birth-v1:([a-f0-9]{64})$/.exec(entries[0].message!);
-    if (seal !== null) return digest(birthDocument((await getItemAt(id, '1', { pmRoot: store.workspace })).document, await trackerSchema(store.workspace))) === seal[1];
+    if (seal !== null) {
+      const { settings, schema } = context ?? await nativeReadContext(store.workspace);
+      const document = evidence?.document ?? historicalDocument(entries, id, 1, settings.schema);
+      return digest(birthDocument(document, schema)) === seal[1];
+    }
     if (format !== undefined) return false;
     const attempted = new Set<string>();
     for (const entry of entries) {
@@ -296,7 +311,7 @@ export async function recordedCreation(store: Store, id: string): Promise<boolea
 }
 
 /** Read only committed package receipts linked by immutable SDK history markers. */
-export async function previousOwnership(store: Store, item: Memory, ids: ReadonlyMap<string, string>): Promise<PreviousOwnership | undefined> {
+export async function previousOwnership(store: Store, item: Memory, ids: ReadonlyMap<string, string>, context?: NativeReadContext): Promise<PreviousOwnership | undefined> {
   const entries = await readHistoryEntries(getHistoryPath(store.workspace, item.id), item.id);
   const changed = new Set<string>(); const graphEdits = new Set<number>();
   let sourceEdited = false;
@@ -320,10 +335,12 @@ export async function previousOwnership(store: Store, item: Memory, ids: Readonl
       const target = await committedReceipt(store, match[1], item.id);
       if (target !== undefined) {
         const index = entries.length - 1 - position;
-        const { document } = await getItemAt(item.id, String(index + 1), { pmRoot: store.workspace });
-        const [historical] = await store.read([{ ...document.metadata, body: document.body }], new Set([item.id]));
+        context ??= await nativeReadContext(store.workspace);
+        const { settings, schema } = context;
+        const document = historicalDocument(entries, item.id, index + 1, settings.schema);
+        const [historical] = await store.read([{ ...document.metadata, body: document.body }], new Set([item.id]), resolveRuntimeStatusRegistry(schema));
         const fields = portableFields(historical, historical.body);
-        const exact = target.proof !== undefined && target.proof.length === index + 1 && target.proof.history === hashHistoryStream(entries.slice(0, index + 1)) && target.proof.hash === documentHash(document, await trackerSchema(store.workspace));
+        const exact = target.proof !== undefined && target.proof.length === index + 1 && target.proof.history === hashHistoryStream(entries.slice(0, index + 1)) && target.proof.hash === documentHash(document, schema);
         if (exact) return retained(target, fields);
       }
     }

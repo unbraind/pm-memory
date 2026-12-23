@@ -3,6 +3,7 @@ import { assertNativeHost } from './native-host.ts';
 import { contentRevision } from './content.ts';
 import { importConflict } from './portable-write.ts';
 import { isCanceled } from './lifecycle.ts';
+import { nativeReadContext } from './native-revision.ts';
 import { mkdir, writeFile, mkdtemp, rename, rm, access, chmod } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import type { BigIntStats, Stats } from 'node:fs';
@@ -192,7 +193,7 @@ export async function importDir(path: string, options: PortableImportOptions): P
       const unproven = initial.some(item => {
         if (!((item.source === `${options.from}:relative-file` && item.slug === source.slug) || creators.some(row => row.id === item.id))) return false;
         const original = origins.get(item.id)?.memory_original; if (typeof original !== 'string') return true;
-        try { births.set(item.id, sourceDocument(source.path, Buffer.from(original, 'base64'), options.from)); return false; } catch { return true; }
+        try { births.set(item.id, original === source.original ? source : sourceDocument(source.path, Buffer.from(original, 'base64'), options.from)); return false; } catch { return true; }
       });
       if (unproven) { skipped.set(source.slug, 'Foreign legacy record has no immutable source provenance'); continue; }
       const distinct = creators.filter((row, index) => creators.findIndex(other => sameOrigin(other.origin, row.origin)) === index);
@@ -212,6 +213,7 @@ export async function importDir(path: string, options: PortableImportOptions): P
     const external = catalog.creators.flatMap(row => initial.some(item => item.id === row.id) && row.metadata.memory_source === `${options.from}:relative-file` && typeof row.metadata.memory_original === 'string' && typeof row.metadata.memory_path === 'string' && !aliases.has(String(row.metadata.memory_slug)) && !aliases.has(stemOf(row.metadata.memory_path)) ? [{ id: row.id, slug: String(row.metadata.memory_slug), path: row.metadata.memory_path }] : []);
     const references = [...new Map([...external, ...parsed.map(source => ({ id: ids.get(source.slug)!, slug: source.slug, path: source.path }))].map(row => [row.id, row])).values()];
     const baselineIds = new Map([...references.map(item => [item.slug, item.id] as const), ...ids]);
+    const context = await nativeReadContext(store.workspace, settings);
     for (const source of parsed) if (!selected.has(source.slug) && foreign.some(item => item.memory_slug === source.slug || legacyOrigin(origins.get(item.id), source, options.from))) skipped.set(source.slug, 'Foreign record has no package-owned source');
     closeSkips(parsed.map(source => ({ slug: source.slug, relationships: sourceRelationships(source, references) })), skipped);
     const result: PortableImportResult = { imported: 0, updated: 0, unchanged: 0, unresolved_links: 0, skipped: [...foreign.filter(item => !parsed.some(source => source.slug === item.memory_slug && skipped.has(source.slug))).map(item => ({ slug: item.id, reason: 'Foreign record has no package-owned source' })), ...[...skipped].map(([slug, reason]) => ({ slug, reason }))] };
@@ -230,8 +232,9 @@ export async function importDir(path: string, options: PortableImportOptions): P
         mutations.push({ op: 'create', id, unique: { key: 'memory_slug', value: source.slug }, options: { title: source.title, body: source.body, description: source.description, type: 'Knowledge', allowDuplicate: true, allowUnresolvedDeps: true, ...itemDocumentToMutationOptions(JSON.stringify({ dependencies: graph }), 'create'), ...metadata(fields) } });
         ownership.push(sourceReceipt({ id, fields: portableFields({ ...source, pinned: false, tags: [] }, source.body), relationships: graph, graph, documentHash: digest(String(mutations.at(-1)!.options!.memoryDocument)) }, source)); result.imported++;
       } else {
-        const prior = await previousOwnership(store, previous, baselineIds);
-        const before = prior?.source === undefined ? births.get(previous.id)! : sourceDocument(source.path, Buffer.from(prior.source.original, 'base64'), options.from);
+        const prior = await previousOwnership(store, previous, baselineIds, context);
+        const priorBytes = prior?.source?.original;
+        const before = priorBytes === undefined ? births.get(previous.id)! : priorBytes === source.original ? source : sourceDocument(source.path, Buffer.from(priorBytes, 'base64'), options.from);
         const scope = [...new Set<keyof PortableFields>(['body', ...source.represented, ...before.represented])];
         const row = sourceOwnership(source, before, previous, references, scope);
         const patch = ownershipPatch(previous, row, source.body, baselineIds, baselineIds, prior, scope);

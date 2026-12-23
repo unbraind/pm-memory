@@ -2,21 +2,27 @@ id: pm-memory-import-speed
 title: Speed up first import of many portable memories
 description: "Measure first and unchanged portable imports and reduce repeated write and planning work while preserving per-item conflict detection, forward recovery, and ownership."
 type: Issue
-status: in_progress
+status: open
 priority: 2
 tags[2]: performance,portable-import
 created_at: "2026-12-23T20:59:59.756Z"
-updated_at: "2026-12-23T21:19:21.453Z"
-assignee: codex-sol
-claim_principal: codex-sol
+updated_at: "2026-12-23T22:24:30.329Z"
 author: codex-sol
 acceptance_criteria: "Measure 60, 120 and 300 files with the packed CLI extension and preserve the existing import and recovery contracts."
-comments[4]{created_at,author,text}:
+actual_result: "The packed 300-file first import improved from 144.38 s to 73.91 s and the unchanged repeat from 9.91 s to 5.43 s. The locked conflict checks, two native publication phases and recovery evidence remain in place."
+comments[11]{created_at,author,text}:
   "2026-12-23T21:00:05.250Z",codex-sol,"Owner baseline for 60, 120 and 300 new files: 19.9 s, 41.5 s and 134.9 s. The unchanged 300-file repeat was 9.0 s. Reproducing with a packed extension and measuring the SDK and package costs before changing the write path."
   "2026-12-23T21:14:23.059Z",codex-sol,"Packed CLI reproduction on the local four-core host: 60 first/repeat 19.54/2.72 s, 120 first/repeat 41.98/5.08 s, 300 first/repeat 144.38/9.91 s. The 300-file baseline overlapped a profiling run. The instrumented 120-file first import spent 17.81 s in one private SDK batch, 5.83 s in 478 item-level intent saves, 0.96 s in 120 locked complete lists and 26.46 s in 239 live SDK coordinators inclusive of their work. Replacing the scratch transaction and retaining one compact proposal per write measured 81.83 s first and 6.36 s repeat at 300 in an intermediate packed run."
   "2026-12-23T21:14:24.235Z",codex-sol,"The SDK create and update dependency defaults differ in source_kind. Folding the stages would also change which live policies run and when a dependent is admitted relative to peer writes. Keep edge-free births, native link updates and per-write publication journals. Locked complete slug checks stay per create because the public metadata projection cursor is derived and cannot certify freshness against all writers at the hook boundary."
   "2026-12-23T21:19:21.453Z",codex-sol,"Behavioral reverts verified independently. The older intent path made 12 replacements instead of 7 for three linked files. Restoring the preview batch left a coordinator journal in the disposable tracker. Restoring the extra host reads caused four get dispatches instead of two. Both operation tests passed after all changes were restored. Typecheck, lint, docstring and duplication gates passed, with 0 percent duplication."
-files[15]{path,scope}:
+  "2026-12-23T21:35:59.378Z",codex-sol,"On the packed final code, the 120-file trace reduced preview from 18.58 s to 8.91 s, per-item intent saves from 478 calls and 5.83 s to 239 calls and 0.28 s, and publication proof reads from 3.04 s to 1.49 s. On the profiled 300-file run, 300 SDK create dispatches averaged 60.4 ms and 299 SDK link-update dispatches averaged 79.2 ms including their item guards. The locked complete lists averaged 14.1 ms across 300 calls. The 599 live workspace coordinators averaged 10.9 ms outside step application. The preview SDK creates averaged 31.3 ms and the link updates averaged 67.3 ms. The profiled runs shared CPU with other work."
+  "2026-12-23T21:36:00.950Z",codex-sol,"The minimum supported SDK archive exports the history replay, target-resolution, materialization and runtime status APIs used by the patch. The npm and Bun typecheck, lint, docstring and duplication gates passed at the tracked thresholds."
+  "2026-12-23T21:46:00.443Z",codex-sol,"Review kept the independent creation-metadata read after the planning callback. The existing peer-history replacement test passes. The added preview peer case reaches a typed conflict before publication and fails the assertion when only the old preview function runs. The unreadable legacy receipt fixture also exercises export admission. A packed 60-file export comparison matched 61 Markdown payloads and index files, 59 typed relationships with generated timestamps removed, and the complete CLI export receipt. Latest focused checks and npm/Bun static gates passed."
+  "2026-12-23T22:12:00.509Z",codex-sol,"Final packed benchmark with pm-cli 2026.12.23 after the linked run. First and unchanged repeat in seconds: 60 files 13.91 and 1.91; 120 files 28.52 and 4.35; 300 files 73.91 and 5.43. Two additional 300-file repeats took 5.69 and 5.36 s. The 300-file first import was 1.95 times faster than the reproduced baseline, or 1.83 times faster than the owner baseline. First-import wall time per memory was 0.232, 0.238 and 0.246 s. Both absolute time goals remain above their targets. The final 300-file first import used 55.46 s user CPU and 18.53 s system CPU."
+  "2026-12-23T22:12:01.479Z",codex-sol,"The linked PM test run passed all 300 tests across 31 files, with no failures or skips, including the 500 seeded import-state sequences and the full-depth forward crash and peer schedules. The final source and tests passed the npm and Bun typecheck, lint, docstring and duplication gates. Production dependency audit and publish attestation also passed."
+  "2026-12-23T22:13:23.779Z",codex-sol,"The final-source import-state property rerun passed the supported 50-seed quick workload and all 150 steps. The full linked run began before the planning read recheck was restored, and the affected peer-history replacement test also passed after that restore."
+  "2026-12-23T22:24:30.329Z",codex-sol,"The npm and Bun release:check:remaining gates passed. Each ran six packed consumer acceptance tests with no failures or skips. Changelog regeneration added a link to an existing dependency entry. The item is open and the codex-sol claim has been released."
+files[17]{path,scope}:
   src/native-host.ts,project
   src/native-revision.ts,project
   src/portable-ownership.ts,project
@@ -28,10 +34,12 @@ files[15]{path,scope}:
   src/transfer.ts,project
   test/portable-forward-cases.ts,project
   test/portable-import-operations.test.ts,project
+  test/portable-origin.test.ts,project
   test/portable-ownership.test.ts,project
   test/portable-plan.test.ts,project
   test/portable-publication.test.ts,project
   test/portable-recovery-controls.test.ts,project
+  test/sdk-final-round.test.ts,project
 tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
   node --import ./test/support/file-deadline.ts --test --test-concurrency=1 test/import-*.test.ts test/native-revision*.test.ts test/portable-forward*.test.ts test/portable.test.ts test/portable-admission.test.ts test/portable-collision.test.ts test/portable-critical.test.ts test/portable-document-aba.test.ts test/portable-host.test.ts test/portable-identity.test.ts test/portable-import-operations.test.ts test/portable-lossless.test.ts test/portable-origin.test.ts test/portable-ownership.test.ts test/portable-plan.test.ts test/portable-preview.test.ts test/portable-publication.test.ts test/portable-recovery-controls.test.ts test/portable-validation.test.ts test/sdk-adoption.test.ts test/sdk-final-round.test.ts,project,3600,codex-sol,"2026-12-23T21:16:44.406Z",local_mutation,perf/import-batch
 docs[1]{path,scope}:
