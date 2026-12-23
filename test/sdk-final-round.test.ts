@@ -140,18 +140,21 @@ test('origin publication preserves typed link refusals and removes only its stag
 test('recorded creation propagates unreadable publication receipts without granting or discarding ownership', async t => {
   const target = await tracker(t); await target.store.register();
   const transaction = 'memory-policy-' + 'a'.repeat(40); const id = 'memory-test-unsealed-birth';
-  await commitItemMutations({ pmRoot: target.workspace, author: 'memory-test', transactionId: transaction + '-nodes', mutations: [{ op: 'create', id, options: { type: 'Knowledge', title: 'Unsealed legacy creation', memorySlug: 'legacy-birth', memoryKind: 'reference', message: `bulk-item-transaction ${transaction}-nodes ${id} create` } }] });
+  await commitItemMutations({ pmRoot: target.workspace, author: 'memory-test', transactionId: transaction + '-nodes', mutations: [{ op: 'create', id, options: { type: 'Knowledge', title: 'Unsealed legacy creation', memorySlug: 'legacy-birth', memoryKind: 'reference', memorySource: 'native:item', message: `bulk-item-transaction ${transaction}-nodes ${id} create` } }] });
   assert.equal(await recordedCreation(target.store, id), false);
   const directory = join(target.workspace, 'transactions', 'sdk'); await mkdir(directory, { recursive: true });
   const receipt = join(directory, transaction + '-snapshot.json'); await writeFile(receipt, 'unreadable synthetic receipt');
   const receiptBefore = await readFile(receipt);
   const before = await snapshot(target.workspace);
-  await assert.rejects(recordedCreation(target.store, id), error => {
+  /** Match the refusal for both the individual receipt and the corpus read. */
+  const receiptRefusal = (error: unknown) => {
     assert.ok(error instanceof MemoryError && error.code === 'transaction');
     assert.equal(error.message, 'Native transaction receipt could not be verified');
     assert.equal(error.remedy, 'Preserve the receipt and restore SDK-readable transaction evidence before retrying');
     assert.ok(error.cause instanceof Error); return true;
-  });
+  };
+  await assert.rejects(recordedCreation(target.store, id), receiptRefusal);
+  await assert.rejects(exportDir(join(target.root, 'out'), { ...target.options, to: 'agents-md' }), receiptRefusal);
   assert.deepEqual(await snapshot(target.workspace), before);
   assert.deepEqual(await readFile(receipt), receiptBefore);
 });

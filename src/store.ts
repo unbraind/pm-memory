@@ -130,10 +130,9 @@ export class Store {
     } else await register(this.client);
   }
   /** Read a certified full corpus and refuse duplicated or invalid memory identities. */
-  async read(observed?: Readonly<MemoryCorpus>, only?: ReadonlySet<string>): Promise<Memory[]> {
+  async read(observed?: Readonly<MemoryCorpus>, only?: ReadonlySet<string>, statuses?: Awaited<ReturnType<typeof statusRegistry>>): Promise<Memory[]> {
     const items = observed ?? certifyCompleteListResult(await this.client.listAllComplete({ includeBody: true })).items;
     const result: Memory[] = [];
-    let statuses: Awaited<ReturnType<typeof statusRegistry>> | undefined;
     const seen = new Set<string>();
     for (const item of items) {
       if (only !== undefined && !only.has(item.id)) continue;

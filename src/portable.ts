@@ -1,6 +1,8 @@
 import { assertNativeHost } from './native-host.ts';
 import { contentRevision } from './content.ts';
 import { isCanceled } from './lifecycle.ts';
+import { nativeReadContext } from './native-revision.ts';
+import type { NativeReadContext } from './native-revision.ts';
 import { validRelationship } from './portable-relationships.ts';
 import { getHistoryPath, readHistoryEntries, readSettings, certifyCompleteListResult, resolveAuthorIdentity, canonicalDocument, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
 import type { CommitItemMutationsOptions, Dependency } from '@unbrained/pm-cli/sdk';
@@ -12,7 +14,7 @@ import { readWindow, instant } from './guidance.ts';
 import { metadata, Store } from './store.ts';
 import type { GuidanceWindow, Harness, HarnessDocument, Memory, MemoryKind, MemoryOptions } from './types.ts';
 import { readDocument, documentPatch, documentGeneration, encodeDocument, sourceDocument, frontmatter } from './portable-source.ts';
-import { portableFields, validFields, ownershipPatch, previousOwnership, resolvedRelationships, creationMetadata, legacyBirth, recordedCreation, projectSourceFields, projectSourceLinks, unsetSourceFields, exportedSource } from './portable-ownership.ts';
+import { portableFields, validFields, ownershipPatch, previousOwnership, resolvedRelationships, creationEvidence, legacyBirth, recordedCreation, projectSourceFields, projectSourceLinks, unsetSourceFields, exportedSource } from './portable-ownership.ts';
 import type { PortableBaseline, OwnedTarget, PortableFields } from './portable-ownership.ts';
 import { itemOrigin, validOrigin, originCatalog, selectOrigin, sameOrigin, creatorMatchesOrigin } from './portable-origin.ts';
 import type { PortableOrigin } from './portable-origin.ts';
@@ -25,22 +27,38 @@ export function foreignMemories<T extends { type: string; memory_slug?: unknown;
   return items.filter(item => item.memory_slug !== undefined && (item.type !== 'Knowledge' || typeof item.memory_source !== 'string' || !OWNED_SOURCES.includes(item.memory_source)));
 }
 /** Decode ownership and semantic values from one complete native SDK snapshot. */
-export async function ownedMemories(store: Store, corpus: Awaited<ReturnType<Store['client']['listAllComplete']>>['items']) {
+export async function ownedMemories(store: Store, corpus: Awaited<ReturnType<Store['client']['listAllComplete']>>['items'], context?: NativeReadContext) {
   const foreign = foreignMemories(corpus);
   for (const item of corpus) if (item.memory_slug !== undefined && ((item.memory_document !== undefined && readDocument(item.memory_document) === undefined) || (item.memory_policy_body !== undefined && readDocument(item.memory_policy_body)?.format !== 'policy')) && !foreign.some(row => row.id === item.id)) foreign.push(item);
   // A foreign native record cannot acquire memory ownership by changing only its current tags.
-  for (const item of corpus) if (item.type === 'Knowledge' && item.memory_slug !== undefined && !foreign.some(row => row.id === item.id)) {
-    const born = await creationMetadata(store, item.id);
-    if (born === undefined || (born.type !== 'Knowledge' || typeof born.memory_slug !== 'string' || typeof born.memory_source !== 'string' || !OWNED_SOURCES.includes(born.memory_source) || (born.memory_source.endsWith(':relative-file') && await legacyBirth(store, item.id, born) === undefined) || !await recordedCreation(store, item.id))) foreign.push(item);
+  const foreignIds = new Set(foreign.map(item => item.id));
+  const candidates = corpus.filter(item => item.type === 'Knowledge' && item.memory_slug !== undefined && !foreignIds.has(item.id));
+  /** Check immutable birth evidence using this item’s own native history. */
+  const admit = async ({ id }: typeof candidates[number]) => {
+    const evidence = await creationEvidence(store, id);
+    const born = evidence?.metadata;
+    if (born === undefined || born.type !== 'Knowledge' || typeof born.memory_slug !== 'string' || typeof born.memory_source !== 'string' || !OWNED_SOURCES.includes(born.memory_source)) return false;
+    if (born.memory_source.endsWith(':relative-file') && await legacyBirth(store, id, born, context, evidence) === undefined) return false;
+    return recordedCreation(store, id, context, evidence);
+  };
+  for (let offset = 0; offset < candidates.length; offset += 16) {
+    const batch = candidates.slice(offset, offset + 16);
+    const results = await Promise.allSettled(batch.map(admit));
+    for (const [index, row] of results.entries()) {
+      if (row.status === 'rejected') throw row.reason;
+      const item = batch[index];
+      if (!row.value) { foreign.push(item); foreignIds.add(item.id); }
+    }
   }
-  const allowed = new Set(corpus.filter(item => !foreign.some(record => record.id === item.id)).map(item => item.id));
+  const allowed = new Set(corpus.filter(item => !foreignIds.has(item.id)).map(item => item.id));
   return { foreign, memories: await store.read(corpus, allowed) };
 }
 /** Freeze the same ownership, normalized documents and immutable history for every import adapter. */
 export async function readImportSnapshot(store: Store) {
   const corpus = certifyCompleteListResult(await store.client.listAllComplete({ includeBody: true })).items;
-  const { foreign, memories } = await ownedMemories(store, corpus);
-  const observed = await observeTargets(store, corpus.filter(row => row.memory_slug !== undefined && !foreign.some(item => item.id === row.id)));
+  const context = await nativeReadContext(store.workspace);
+  const { foreign, memories } = await ownedMemories(store, corpus, context);
+  const observed = await observeTargets(store, corpus.filter(row => row.memory_slug !== undefined && !foreign.some(item => item.id === row.id)), context);
   return { corpus, foreign, memories, observed };
 }
 /** Typed native edge whose target is represented by a portable memory slug. */

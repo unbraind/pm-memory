@@ -200,8 +200,13 @@ export async function recoverInput(store: Store, _input: string, options: Portab
   try { return await pendingImport(store, options.onStep, options.onTransition) === 'foreign' ? foreignIntentResult() : undefined; } catch (error) { if (error instanceof MemoryError && error.code === 'foreign_intent') return foreignIntentResult(); return planError(error); }
 }
 /** Persist forward progress only while this lease still owns the exact runtime slot. */
-export async function savePlan(store: Store, plan: ImportPlan): Promise<void> {
-  const payload = JSON.stringify(plan);
+export async function savePlan(store: Store, plan: ImportPlan, publicationOnly = false): Promise<void> {
+  // Forward recovery settles just the current publication and attempt, then
+  // replans from native state. Keep the existing wire format for older readers.
+  const { author, input, transactionId, forwardOnly, publication } = plan;
+  const payload = JSON.stringify(publicationOnly
+    ? { author, input, transactionId, forwardOnly, publication, members: [], expected: [], mutations: [] }
+    : plan);
   await store.fence(async () => {
     const known = intentTokens.get(plan);
     const current = await readIntent(store, false, known);
@@ -258,6 +263,8 @@ export async function applyImport(store: Store, plan: ImportPlan, options: Porta
       await savePlan(store, plan); await options.onStep?.('nodes');
     }
     await commitPortableBatch(store, plan, plan.transactionId, 'data', plan.mutations, options);
+    // Every receipt is committed, so a finished import leaves no open proposal.
+    await savePlan(store, plan, true);
     await options.onStep?.('readback'); await options.onStep?.('published');
     plan.result = forwardResult(plan);
     if (!await removeIntent(store, plan)) for (const skip of foreignIntentResult().skipped) plan.result.skipped.push(skip);
