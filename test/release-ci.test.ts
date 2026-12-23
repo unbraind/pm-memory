@@ -35,6 +35,11 @@ test('required checks run directly on hosted quick jobs; deep preserves all runt
   assert.equal(deep.jobs.deep.steps.find((step: { run?: string }) => step.run === 'npm run release:check').if, "matrix.runtime == 'npm'");
   assert.equal(deep.jobs.deep.steps.find((step: { run?: string }) => step.run === 'bun run release:check').if, "matrix.runtime == 'bun'");
   assert.notEqual(deep.jobs.deep.name, ci.jobs.test.name);
+  type Step = { run?: string; env?: Record<string, string> };
+  const lookups = [...steps, ...deep.jobs.deep.steps].filter((step: Step) => /\bnpm test\b|\brelease:check\b|tooling\.test/u.test(step.run ?? ''));
+  assert.equal(lookups.length, 5);
+  for (const step of lookups as Step[]) assert.equal(step.env?.GH_TOKEN, '${{ github.token }}', step.run);
+  for (const config of [ci, deep]) assert.deepEqual(config.permissions, { contents: 'read' });
   for (const config of [ci, codeql]) for (const job of Object.values(config.jobs) as Record<string, unknown>[]) {
     assert.ok(Number(job['timeout-minutes']) > 0 && Number(job['timeout-minutes']) <= 30);
   }
