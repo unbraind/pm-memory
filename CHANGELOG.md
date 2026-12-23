@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Update imported memories with a quarter less CPU time ([pm-memory-test-cost](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-test-cost.toon))
 - Use all four cores of a hosted runner for the CI tests ([pm-memory-ci-test-concurrency](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-ci-test-concurrency.toon))
 - Make the classifier test independent of the temporary folder ([pm-memory-release-tmp-path](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-release-tmp-path.toon))
 

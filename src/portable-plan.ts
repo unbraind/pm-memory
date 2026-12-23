@@ -9,16 +9,17 @@ import type { Publication } from './portable-write.ts';
 import { digest, MemoryError } from './core.ts';
 import type { PortableImportResult, PortableImportOptions } from './portable.ts';
 import type { Store } from './store.ts';
-import { relationshipPatch, validOwnedTarget } from './portable-ownership.ts';
+import { validOwnedTarget } from './portable-ownership.ts';
 import type { OwnedTarget } from './portable-ownership.ts';
 import { validOrigin, creator, creatorMatchesOrigin, readTrackerOrigin } from './portable-origin.ts';
 import type { PortableOrigin } from './portable-origin.ts';
-import { previewOwnedItems, prepareImportNodes, captureBirths, sealBirths } from './portable-preview.ts';
+import { previewOwnedItems, prepareImportNodes, captureBirths, importNodeLinkMutation, sealBirths } from './portable-preview.ts';
 import { trackerSchema } from './lifecycle.ts';
 
 const IMPORT_ID = /^memory-policy-(?:mutate-[a-f0-9]{24}|[a-f0-9]{40})$/;
-/** Last observed token makes private intent replacement conditional on exact ownership. */
-const intentTokens = new WeakMap<ImportPlan, string>();
+/** Last checked intent bytes and their validated payload. */
+interface IntentToken { payload: string; wire: string }
+const intentTokens = new WeakMap<ImportPlan, IntentToken>();
 /** Reserve a unique invocation identity; completed journals can never suppress another import. */
 export async function importIdentity(store: Store, input: string, candidate: string = randomUUID()): Promise<{ attempt: string; transactionId: string }> {
   for (;;) {
@@ -113,19 +114,23 @@ export function planError(error: unknown): never {
 /** Resolve only this package's private runtime slot. */
 function intentPath(store: Store): string { return join(store.workspace, 'runtime', 'memory-policy-import.json'); }
 /** Read a bounded, checksummed intent without adopting foreign records. */
-async function readIntent(store: Store, strict = true): Promise<{ payload: string } | undefined | 'foreign'> {
-  let value: unknown;
-  try { value = JSON.parse(await readFile(intentPath(store), 'utf8')); }
-  catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : 'foreign'; }
+async function readIntent(store: Store, strict = true, known?: IntentToken): Promise<IntentToken | undefined | 'foreign'> {
+  let wire: string; let value: unknown;
+  try {
+    wire = await readFile(intentPath(store), 'utf8');
+    if (wire === known?.wire) return known;
+    value = JSON.parse(wire);
+  } catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : 'foreign'; }
   if (value === null || typeof value !== 'object' || !('owner' in value) || value.owner !== 'pm-memory-policy-plan:1') return 'foreign';
   if (!('payload' in value) || typeof value.payload !== 'string' || !('checksum' in value) || digest(value.payload) !== value.checksum) { if (!strict) return 'foreign'; throw new MemoryError('history', 'Invalid portable import intent checksum', 'Preserve the owned intent and restore its verified copy'); }
   if (Object.keys(value).length !== 3) return 'foreign';
-  return { payload: value.payload };
+  return { payload: value.payload, wire };
 }
 /** Remove only the exact slot observed by this live package lease. */
 async function removeIntent(store: Store, plan: ImportPlan): Promise<boolean> {
   return store.fence(async () => {
-    const current = await readIntent(store, false); if (current === 'foreign' || current?.payload !== intentTokens.get(plan)) return current === undefined;
+    const known = intentTokens.get(plan);
+    const current = await readIntent(store, false, known); if (current === 'foreign' || current?.payload !== known?.payload) return current === undefined;
     if (plan.publication !== undefined) throw new MemoryError('history', 'Pending native publication retained', 'Commit its publication receipt before retiring the import intent');
     await rm(intentPath(store)); return true;
   });
@@ -163,7 +168,7 @@ export async function pendingImport(store: Store, _onStep?: PortableImportOption
     if (plan.forwardOnly !== undefined && plan.forwardOnly !== 1) throw new Error();
     if (plan.publication !== undefined && (plan.forwardOnly !== 1 || typeof plan.publication.id !== 'string' || typeof plan.publication.stepId !== 'string' || !IMPORT_ID.test(plan.publication.transactionId) || !validNativeProof(plan.publication.before) || !/^[a-f0-9]{64}$/.test(plan.publication.proposed) || !validOwnedTarget(plan.publication.target) || plan.publication.id !== plan.publication.target.id)) throw new Error();
   } catch (cause) { if (cause instanceof MemoryError) throw cause; throw new MemoryError('history', 'Invalid portable import intent', 'Preserve the owned intent and restore its verified copy', { cause }); }
-  intentTokens.set(plan, current.payload);
+  intentTokens.set(plan, current);
   if (plan.forwardOnly === 1) { await publishPending(store, plan, { onStep: _onStep, onTransition: _onTransition }); await retireOwnedTransaction(store, plan.transactionId, plan.author, 'attempt'); }
   else await assertLegacyIntentSettled(store, plan);
   await appendWorkspaceAuditEvent({ pmRoot: store.workspace, op: 'memory_import_replan', author: store.author, message: plan.forwardOnly === 1 ? 'Retired interrupted forward import; retain completed writes and replan current state' : 'Discarded legacy import intent without restoring values; replan current state', context: { transactionId: plan.transactionId, format: plan.forwardOnly === 1 ? 'forward-only' : 'legacy' }, lockTtlSeconds: 120, lockWaitMs: 10000 });
@@ -198,9 +203,11 @@ export async function recoverInput(store: Store, _input: string, options: Portab
 export async function savePlan(store: Store, plan: ImportPlan): Promise<void> {
   const payload = JSON.stringify(plan);
   await store.fence(async () => {
-    const current = await readIntent(store, false);
-    if (current === 'foreign' || current !== undefined && current.payload !== intentTokens.get(plan)) throw new MemoryError('foreign_intent', 'Foreign pending import retained', 'Retry after its owner finishes; no foreign record was removed');
-    await writeFileAtomic(intentPath(store), JSON.stringify({ owner: 'pm-memory-policy-plan:1', payload, checksum: digest(payload) })); intentTokens.set(plan, payload);
+    const known = intentTokens.get(plan);
+    const current = await readIntent(store, false, known);
+    if (current === 'foreign' || current !== undefined && current.payload !== known?.payload) throw new MemoryError('foreign_intent', 'Foreign pending import retained', 'Retry after its owner finishes; no foreign record was removed');
+    const wire = JSON.stringify({ owner: 'pm-memory-policy-plan:1', payload, checksum: digest(payload) });
+    await writeFileAtomic(intentPath(store), wire); intentTokens.set(plan, { payload, wire });
   });
 }
 /** Preview the same native operations without committing source items. */
@@ -246,8 +253,7 @@ export async function applyImport(store: Store, plan: ImportPlan, options: Porta
       plan.mutations = plan.mutations.flatMap(row => {
         if (row.op !== 'create') return [row];
         if (failed.has(row.id)) return [];
-        const patch = relationshipPatch([], plan.ownership!.find(target => target.id === row.id)!.graph);
-        return Object.keys(patch).length === 0 ? [] : [{ op: 'update' as const, id: row.id, options: patch }];
+        return importNodeLinkMutation(plan.ownership!.find(target => target.id === row.id)!);
       });
       await savePlan(store, plan); await options.onStep?.('nodes');
     }

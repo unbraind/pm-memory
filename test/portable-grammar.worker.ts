@@ -64,12 +64,13 @@ test(`current grammar law ${START}-${START + COUNT - 1}`, async t => {
       const client = await cloneTracker(target, oracle);
       const phases = [first, first.replace('changed: old', 'changed: new'), `Body after envelope removal ${seed}`];
       let activeDirectory = directory; let activeInput = input;
+      let prior = (await target.client.get(id, { full: true })).item;
+      let expected: Awaited<ReturnType<PmClient['listAllComplete']>>['items'] = [];
       for (const [phase, document] of phases.entries()) {
         const documentValue = JSON.stringify({ format: 'legacy', harness: from, original: Buffer.from(document).toString('base64'), path: name, version: 1 });
         const options: Record<string, unknown> = { memoryDocument: documentValue };
         if (phase === 0) Object.assign(options, { body: semanticBody, memoryKind: classification, description, title: named ? slug : body, ...(sequence % 2 === 0 ? { memoryWhy: `Rationale ${seed}` } : {}), ...(sequence % 3 === 0 ? { memoryHow: `Application ${seed}` } : {}) });
         if (phase === 2) Object.assign(options, { body: document, title: document, description: '', unset: ['memory_kind', ...(sequence % 2 === 0 ? ['memory_why'] : []), ...(sequence % 3 === 0 ? ['memory_how'] : [])] });
-        const prior = (await target.client.get(id, { full: true })).item;
         const content = referenceRevision(options, prior, new Date().toISOString());
         if (!content) options.memoryChangedAt = prior.memory_changed_at;
         await client.run('update', { id, options });
@@ -80,18 +81,20 @@ test(`current grammar law ${START}-${START + COUNT - 1}`, async t => {
         const actual = (await target.client.listAllComplete({ includeBody: true })).items;
         assertRevisionClock(actual.find(row => row.id === id)!, content, start, Date.now(), label);
         if (!content) assert.equal(actual.find(row => row.id === id)!.memory_changed_at, prior.memory_changed_at, `${label}: artifact changes preserve content age`);
-        assert.deepEqual(nativeState(actual, id, content), nativeState((await client.listAllComplete({ includeBody: true })).items, id, content), `${label} phase=${phase}`);
+        expected = (await client.listAllComplete({ includeBody: true })).items;
+        assert.deepEqual(nativeState(actual, id, content), nativeState(expected, id, content), `${label} phase=${phase}`);
         const output = join(target.root, `after-${phase}`); await exportDir(output, { ...target.options, to });
         const emitted = await emittedFile(output, slug, name); assert.equal(emitted.text, document, `${label} phase=${phase}`);
-        const before = (await target.client.listAllComplete({ includeBody: true })).items;
         assert.equal((await importDir(output, { ...target.options, from: to })).updated, 0, label);
-        assert.deepEqual((await target.client.listAllComplete({ includeBody: true })).items, before, label);
+        const replayed = (await target.client.listAllComplete({ includeBody: true })).items;
+        assert.deepEqual(replayed, actual, label);
+        prior = replayed.find(row => row.id === id)!;
         activeDirectory = output; activeInput = emitted;
       }
       const fresh = await clonedTracker(t, isolated); await importDir(activeDirectory, { ...fresh.options, from: to });
       const actual = (await fresh.client.listAllComplete({ includeBody: true })).items.find(row => row.memory_slug === slug)!;
-      const expected = (await client.listAllComplete({ includeBody: true })).items.find(row => row.id === id)!;
-      for (const key of ['title', 'description', 'body', 'memory_kind', 'memory_why', 'memory_how', 'memory_document']) assert.equal(actual[key], expected[key] ?? new Map<string, unknown>([['memory_kind', 'reference'], ['memory_why', ''], ['memory_how', '']]).get(key), `${label} fresh ${key}`);
+      const oracleItem = expected.find(row => row.id === id)!;
+      for (const key of ['title', 'description', 'body', 'memory_kind', 'memory_why', 'memory_how', 'memory_document']) assert.equal(actual[key], oracleItem[key] ?? new Map<string, unknown>([['memory_kind', 'reference'], ['memory_why', ''], ['memory_how', '']]).get(key), `${label} fresh ${key}`);
       await rm(oracle, { recursive: true });
       executed.push({ sequence, seed });
     } catch (cause) { t.diagnostic(label); throw new Error(label, { cause }); }

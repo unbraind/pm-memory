@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdir, writeFile, rename } from 'node:fs/promises';
+import { mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { exportDir, importDir, remember, renew } from '../index.ts';
 import type { Harness } from '../src/types.ts';
-import { tracker, withoutGit } from './helpers.ts';
+import { TRACKER_ORIGIN_FILE } from '../src/portable-origin.ts';
+import { clonedTracker, tracker, withoutGit } from './helpers.ts';
 
 type Tracker = Awaited<ReturnType<typeof tracker>>;
 /** The oracle reads SDK values directly, independently of exporter field fingerprints. */
@@ -47,22 +48,27 @@ test('lossless export refuses stale indexed Claude bytes after absent-field nati
 });
 
 test('fresh tracker export law covers every portable field and legacy adapter without git', async t => {
+  const template = await tracker(t);
+  withoutGit(t, template.root);
+  await template.store.register();
+  await rm(join(template.workspace, TRACKER_ORIGIN_FILE));
+  let cases = 0;
   for (const from of ['claude-code', 'agents-md', 'cursor'] as const) {
     const source = await tracker(t); const alpha = await legacy(source, from, true);
     const changes = { title: 'Native title', description: 'Native description', body: 'Native body\r\n', memoryKind: 'project', memoryWhy: 'Native reason', memoryHow: 'Native application', memoryPinned: true, tags: 'native,portable' };
-    withoutGit(t, source.root);
-    {
-      for (const [field, value] of Object.entries(changes)) {
-        await source.client.run('update', { id: alpha.id, options: { [field]: value } });
-        for (const to of ['claude-code', 'agents-md'] as const) {
-          await freshRoundTrip(t, source, `${from}-${field}-${to}`, to);
-        }
-        const key = field.startsWith('memory') ? `memory_${field.slice(6).toLowerCase()}` : field;
-        const original = field === 'tags' ? alpha.tags.join(',') : alpha[key];
-        await source.client.run('update', { id: alpha.id, options: { [field]: original } });
+    for (const [field, value] of Object.entries(changes)) {
+      await source.client.run('update', { id: alpha.id, options: { [field]: value } });
+      for (const to of ['claude-code', 'agents-md'] as const) {
+        await freshRoundTrip(t, source, `${from}-${field}-${to}`, to, await clonedTracker(t, template));
+        cases++;
       }
+      const key = field.startsWith('memory') ? `memory_${field.slice(6).toLowerCase()}` : field;
+      const original = field === 'tags' ? alpha.tags.join(',') : alpha[key];
+      await source.client.run('update', { id: alpha.id, options: { [field]: original } });
     }
   }
+  assert.equal(cases, 48);
+  t.diagnostic('FRESH_EXPORT cases=' + cases);
 });
 
 test('lossless export retains native relationship additions, removals and provenance edits in a fresh tracker', async t => {

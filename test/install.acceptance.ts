@@ -2,7 +2,7 @@ import { consumerFixture, installConsumer, execute } from './consumer-helpers.ts
 import { criticalConsumerSource } from './critical-consumer-source.ts';
 /** Packed npm/npx and Bun/bunx consumers exercise the real pm host. */
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { decode } from '@toon-format/toon';
@@ -35,8 +35,14 @@ for (const manager of ['npm', 'bun']) test(`packed ${manager} consumer installs,
     for (const command of ['remember', 'recall', 'get', 'index', 'import', 'export', 'verify', 'consolidate', 'observe', 'utility']) assert.ok(help.includes(command));
     const description = execute(consumer, [...prefix, 'package', 'describe', 'pm-memory', '--json'], executable, hostEnv);
     assert.ok(description.includes('pm-memory'));
+    const runtime = manager === 'npm' ? process.execPath : 'bun';
+    const pmRoot = join(consumer, 'node_modules', '@unbrained', 'pm-cli');
+    const pmPackage = JSON.parse(readFileSync(join(pmRoot, 'package.json'), 'utf8')) as { bin: { pm: string } };
+    const installedPm = join(pmRoot, pmPackage.bin.pm);
+    /** Run the installed CLI in its own Node or Bun process after launcher discovery. */
+    const command = (args: string[], settings: NodeJS.ProcessEnv, expected = 0) => execute(consumer, [installedPm, ...args], runtime, settings, expected);
     writeFileSync(join(consumer, 'critical.ts'), criticalConsumerSource());
-    assert.match(execute(consumer, ['critical.ts'], manager === 'npm' ? process.execPath : 'bun', hostEnv), /exact ownership accepted/);
+    assert.match(execute(consumer, ['critical.ts'], runtime, hostEnv), /exact ownership accepted/);
     writeFileSync(join(consumer, 'embed.ts'), `import { remember, recall, index, importDir, exportDir, verify, consolidate, observe, utility } from 'pm-memory';
 const options = { workspace: process.env.PM_PATH, author: 'memory-consumer' };
 await remember('Packed SDK durable guidance', { ...options, kind: 'project', slug: 'embedded' });
@@ -45,7 +51,7 @@ if (packet.memories[0].slug !== 'embedded') throw Error('Embedded recall failed'
 for (const api of [index, importDir, exportDir, verify, consolidate, observe, utility]) if (typeof api !== 'function') throw Error('Missing SDK export');
 console.log('embedded accepted');
 `);
-    assert.match(execute(consumer, ['embed.ts'], manager === 'npm' ? process.execPath : 'bun', hostEnv), /embedded accepted/);
+    assert.match(execute(consumer, ['embed.ts'], runtime, hostEnv), /embedded accepted/);
     writeFileSync(join(consumer, 'lossless.ts'), `import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -119,32 +125,30 @@ if (process.argv[2] === 'setup') {
 console.log('lossless accepted');
 `);
     const losslessEnv = { ...hostEnv, PM_PATH: join(consumer, 'lossless-tracker') };
-    assert.match(execute(consumer, ['lossless.ts', 'setup'], manager === 'npm' ? process.execPath : 'bun', losslessEnv), /lossless accepted/);
+    assert.match(execute(consumer, ['lossless.ts', 'setup'], runtime, losslessEnv), /lossless accepted/);
     execute(consumer, [...prefix, 'package', 'install', join(scratch, packed[0].filename)], executable, losslessEnv);
     for (const format of ['json', 'toon']) {
       const output = `lossless-${format}`;
-      const receipt = execute(consumer, [...prefix, 'memory', 'export', output, '--to', 'claude-code', ...(format === 'json' ? ['--json'] : [])], executable, losslessEnv);
+      const receipt = command(['memory', 'export', output, '--to', 'claude-code', ...(format === 'json' ? ['--json'] : [])], losslessEnv);
       if (format === 'json') assert.equal(JSON.parse(receipt).byte_preserved, 0);
       else assert.match(receipt, /byte_preserved: 0/);
-      assert.match(execute(consumer, ['lossless.ts', output], manager === 'npm' ? process.execPath : 'bun', losslessEnv), /lossless accepted/);
-      const runtime = manager === 'npm' ? process.execPath : 'bun';
+      assert.match(execute(consumer, ['lossless.ts', output], runtime, losslessEnv), /lossless accepted/);
       assert.match(execute(consumer, ['lossless.ts', 'identity-edit', output], runtime, losslessEnv), /lossless accepted/);
-      const imported = execute(consumer, [...prefix, 'memory', 'import', output, '--from', 'claude-code', ...(format === 'json' ? ['--json'] : [])], executable, losslessEnv);
+      const imported = command(['memory', 'import', output, '--from', 'claude-code', ...(format === 'json' ? ['--json'] : [])], losslessEnv);
       if (format === 'json') assert.equal(JSON.parse(imported).updated, 1); else assert.match(imported, /updated: 1/);
       assert.match(execute(consumer, ['lossless.ts', 'identity-check', output], runtime, losslessEnv), /lossless accepted/);
     }
-    const losslessRuntime = manager === 'npm' ? process.execPath : 'bun';
-    assert.match(execute(consumer, ['lossless.ts', 'origin-delete', 'lossless-toon'], losslessRuntime, losslessEnv), /lossless accepted/);
+    assert.match(execute(consumer, ['lossless.ts', 'origin-delete', 'lossless-toon'], runtime, losslessEnv), /lossless accepted/);
     for (const format of ['json', 'toon']) {
-      const refusal = execute(consumer, [...prefix, 'memory', 'import', 'lossless-toon', '--from', 'claude-code', ...(format === 'json' ? ['--json'] : [])], executable, losslessEnv, 2);
+      const refusal = command(['memory', 'import', 'lossless-toon', '--from', 'claude-code', ...(format === 'json' ? ['--json'] : [])], losslessEnv, 2);
       if (format === 'json') { const value = JSON.parse(refusal); assert.equal(value.code, 'origin_missing'); assert.match(value.required, /--create/); }
       else { assert.match(refusal, /origin_missing/); assert.match(refusal, /--create/); }
     }
-    assert.match(execute(consumer, ['lossless.ts', 'origin-deleted-check', 'lossless-toon'], losslessRuntime, losslessEnv), /lossless accepted/);
-    assert.match(execute(consumer, ['lossless.ts', 'origin-alias-clear'], losslessRuntime, losslessEnv), /lossless accepted/);
-    assert.equal(JSON.parse(execute(consumer, [...prefix, 'memory', 'import', 'lossless-toon', '--from', 'claude-code', '--create', '--json'], executable, losslessEnv)).imported, 1);
-    assert.match(execute(consumer, ['lossless.ts', 'origin-created-check', 'lossless-toon'], losslessRuntime, losslessEnv), /lossless accepted/);
-    assert.equal(JSON.parse(execute(consumer, [...prefix, 'memory', 'import', 'lossless-toon', '--from', 'claude-code', '--json'], executable, losslessEnv)).unchanged, 2);
+    assert.match(execute(consumer, ['lossless.ts', 'origin-deleted-check', 'lossless-toon'], runtime, losslessEnv), /lossless accepted/);
+    assert.match(execute(consumer, ['lossless.ts', 'origin-alias-clear'], runtime, losslessEnv), /lossless accepted/);
+    assert.equal(JSON.parse(command(['memory', 'import', 'lossless-toon', '--from', 'claude-code', '--create', '--json'], losslessEnv)).imported, 1);
+    assert.match(execute(consumer, ['lossless.ts', 'origin-created-check', 'lossless-toon'], runtime, losslessEnv), /lossless accepted/);
+    assert.equal(JSON.parse(command(['memory', 'import', 'lossless-toon', '--from', 'claude-code', '--json'], losslessEnv)).unchanged, 2);
     writeFileSync(join(consumer, 'ownership.ts'), `import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -186,7 +190,8 @@ for (const from of ['agents-md', 'claude-code']) {
 }
 console.log('birth and namespace ownership accepted');
 `);
-    assert.match(execute(consumer, ['ownership.ts'], losslessRuntime, hostEnv), /birth and namespace ownership accepted/);
+    assert.match(execute(consumer, ['ownership.ts'], runtime, hostEnv), /birth and namespace ownership accepted/);
+    const documentTemplate = '---\r\nname: alpha\r\ncustom: __EDIT__\r\nnested: {keep: [null, false, 3]}\r\n---\r\n\r\n# Body\r\n\r\n## Unknown section\r\nKeep whitespace.  \r\n';
     writeFileSync(join(consumer, 'documents.ts'), String.raw`import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -195,7 +200,7 @@ import { importDir } from 'pm-memory';
 const from = process.argv[2]; const mode = process.argv[3]; const location = process.argv[4]; const value = process.argv[5];
 const client = new PmClient({ pmRoot: process.env.PM_PATH, author: 'memory-consumer', noExtensions: true });
 const name = from === 'agents-md' ? 'AGENTS.md' : 'alpha.md'; const input = 'documents-source-' + from;
-const bytes = text => '---\r\nname: alpha\r\ncustom: ' + text + '\r\nnested: {keep: [null, false, 3]}\r\n---\r\n\r\n# Body\r\n\r\n## Unknown section\r\nKeep whitespace.  \r\n';
+const bytes = text => ${JSON.stringify(documentTemplate)}.replace('__EDIT__', text);
 if (mode === 'setup') {
   await client.init('documents', { defaults: true, agentGuidance: 'skip', mergeFence: false }); await mkdir(input);
   await writeFile(join(input, name), bytes('old-value'));
@@ -203,8 +208,7 @@ if (mode === 'setup') {
   await importDir(input, { workspace: process.env.PM_PATH, author: 'memory-consumer', from });
   const id = (await client.listAllComplete()).items.find(item => item.memory_slug === 'alpha').id;
   await writeFile(input + '.native.json', JSON.stringify((await client.get(id, { full: true })).item));
-} else if (mode === 'edit') await writeFile(join(location, name), bytes(value));
-else {
+} else {
   const before = JSON.parse(await readFile(input + '.native.json', 'utf8'));
   const actual = (await client.get(before.id, { full: true })).item;
   const { memory_verified_at: _verification, memory_reason: _reason, memory_document: _document, memory_changed_at: _changed, updated_at: _updated, ...preserved } = before;
@@ -222,38 +226,37 @@ console.log('complete document accepted');
 `);
     for (const from of ['agents-md', 'claude-code']) {
       const documentsEnv = { ...hostEnv, PM_PATH: join(consumer, 'documents-tracker-' + from) };
-      assert.match(execute(consumer, ['documents.ts', from, 'setup'], losslessRuntime, documentsEnv), /complete document accepted/);
+      assert.match(execute(consumer, ['documents.ts', from, 'setup'], runtime, documentsEnv), /complete document accepted/);
       execute(consumer, [...prefix, 'package', 'install', join(scratch, packed[0].filename)], executable, documentsEnv);
+      const name = from === 'agents-md' ? 'AGENTS.md' : 'alpha.md';
       for (const format of ['json', 'toon']) {
         const flags = format === 'json' ? ['--json'] : []; const input = 'documents-source-' + from;
         const output = 'documents-' + from + '-' + format;
-        assert.match(execute(consumer, ['documents.ts', from, 'edit', input, format + '-raw'], losslessRuntime, documentsEnv), /complete document accepted/);
-        const raw = execute(consumer, [...prefix, 'memory', 'import', input, '--from', from, ...flags], executable, documentsEnv);
+        writeFileSync(join(consumer, input, name), documentTemplate.replace('__EDIT__', format + '-raw'));
+        const raw = command(['memory', 'import', input, '--from', from, ...flags], documentsEnv);
         if (format === 'json') assert.equal(JSON.parse(raw).updated, 1); else assert.match(raw, /updated: 1/);
-        execute(consumer, [...prefix, 'memory', 'export', output, '--to', from, ...flags], executable, documentsEnv);
-        assert.match(execute(consumer, ['documents.ts', from, 'edit', output, format + '-companion'], losslessRuntime, documentsEnv), /complete document accepted/);
-        const companion = execute(consumer, [...prefix, 'memory', 'import', output, '--from', from, ...flags], executable, documentsEnv);
+        command(['memory', 'export', output, '--to', from, ...flags], documentsEnv);
+        writeFileSync(join(consumer, output, name), documentTemplate.replace('__EDIT__', format + '-companion'));
+        const companion = command(['memory', 'import', output, '--from', from, ...flags], documentsEnv);
         if (format === 'json') assert.equal(JSON.parse(companion).updated, 1); else assert.match(companion, /updated: 1/);
-        execute(consumer, [...prefix, 'memory', 'export', output + '-final', '--to', from, ...flags], executable, documentsEnv);
-        assert.match(execute(consumer, ['documents.ts', from, 'check', output + '-final', format + '-companion'], losslessRuntime, documentsEnv), /complete document accepted/);
+        command(['memory', 'export', output + '-final', '--to', from, ...flags], documentsEnv);
+        assert.match(execute(consumer, ['documents.ts', from, 'check', output + '-final', format + '-companion'], runtime, documentsEnv), /complete document accepted/);
       }
     }
+    const grammarEdit = '---\r\ntype: feedback\r\ndescription: New source hook\r\ncustom: {nested: [true, null]}\r\n---\r\nPlain body';
     writeFileSync(join(consumer, 'grammar.ts'), String.raw`import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PmClient } from '@unbrained/pm-cli/sdk';
-import { importDir, POLICY_MANIFEST } from 'pm-memory';
+import { importDir } from 'pm-memory';
 const [from, operation, directory] = process.argv.slice(2);
 const workspace = process.env.PM_PATH; const client = new PmClient({ pmRoot: workspace, author: 'memory-consumer', noExtensions: true });
 const source = directory + '.md'; const original = 'Plain body';
-const edited = '---\r\ntype: feedback\r\ndescription: New source hook\r\ncustom: {nested: [true, null]}\r\n---\r\n' + original;
+const edited = ${JSON.stringify(grammarEdit)};
 if (operation === 'setup') {
   await client.init('grammar', { defaults: true, agentGuidance: 'skip', mergeFence: false }); await writeFile(source, original);
   await importDir(source, { workspace, author: 'memory-consumer', from });
   const id = (await client.listAllComplete()).items[0].id; await writeFile(directory + '.before.json', JSON.stringify((await client.get(id, { full: true })).item));
-} else if (operation === 'edit') {
-  const manifest = JSON.parse(await readFile(join(directory, POLICY_MANIFEST), 'utf8')); const file = join(directory, manifest.guidance[0].path);
-  const bytes = await readFile(file, 'utf8'); await writeFile(file, bytes.slice(0, bytes.indexOf('\n') + 1) + edited);
 } else {
   const before = JSON.parse(await readFile(directory + '.before.json', 'utf8')); const actual = (await client.get(before.id, { full: true })).item;
   const document = JSON.stringify({ format: 'legacy', harness: from, original: Buffer.from(edited).toString('base64'), path: source, version: 1 });
@@ -273,37 +276,40 @@ console.log('current grammar accepted');
 `);
     for (const from of ['agents-md', 'claude-code']) for (const format of ['json', 'toon']) {
       const directory = 'grammar-' + from + '-' + format; const grammarEnv = { ...hostEnv, PM_PATH: join(consumer, directory + '-tracker') }; const flags = format === 'json' ? ['--json'] : [];
-      assert.match(execute(consumer, ['grammar.ts', from, 'setup', directory], losslessRuntime, grammarEnv), /current grammar accepted/);
+      assert.match(execute(consumer, ['grammar.ts', from, 'setup', directory], runtime, grammarEnv), /current grammar accepted/);
       execute(consumer, [...prefix, 'package', 'install', join(scratch, packed[0].filename)], executable, grammarEnv);
-      execute(consumer, [...prefix, 'memory', 'export', directory, '--to', from, ...flags], executable, grammarEnv);
-      assert.match(execute(consumer, ['grammar.ts', from, 'edit', directory], losslessRuntime, grammarEnv), /current grammar accepted/);
-      const imported = execute(consumer, [...prefix, 'memory', 'import', directory, '--from', from, ...flags], executable, grammarEnv);
+      command(['memory', 'export', directory, '--to', from, ...flags], grammarEnv);
+      const policy = JSON.parse(readFileSync(join(consumer, directory, 'pm-memory-policy.json'), 'utf8')) as { guidance: { path: string }[] };
+      const artifact = join(consumer, directory, policy.guidance[0].path);
+      const bytes = readFileSync(artifact, 'utf8');
+      writeFileSync(artifact, bytes.slice(0, bytes.indexOf('\n') + 1) + grammarEdit);
+      const imported = command(['memory', 'import', directory, '--from', from, ...flags], grammarEnv);
       if (format === 'json') assert.equal(JSON.parse(imported).updated, 1); else assert.match(imported, /updated: 1/);
-      execute(consumer, [...prefix, 'memory', 'export', directory + '-final', '--to', from, ...flags], executable, grammarEnv);
-      assert.match(execute(consumer, ['grammar.ts', from, 'check', directory], losslessRuntime, grammarEnv), /current grammar accepted/);
+      command(['memory', 'export', directory + '-final', '--to', from, ...flags], grammarEnv);
+      assert.match(execute(consumer, ['grammar.ts', from, 'check', directory], runtime, grammarEnv), /current grammar accepted/);
     }
-    const remembered = JSON.parse(execute(consumer, [...prefix, 'memory', 'remember', 'Packed host remembers context', '--kind', 'user', '--slug', 'packed', '--pin', '--json'], executable, hostEnv)) as { slug: string; updated: boolean };
+    const remembered = JSON.parse(command(['memory', 'remember', 'Packed host remembers context', '--kind', 'user', '--slug', 'packed', '--pin', '--json'], hostEnv)) as { slug: string; updated: boolean };
     assert.equal(remembered.slug, 'packed'); assert.equal(remembered.updated, false);
-    const packet = JSON.parse(execute(consumer, [...prefix, 'memory', 'recall', 'host context', '--budget', '200', '--json'], executable, hostEnv)) as { recall: string; estimated_tokens: number; memories: { slug: string }[] };
+    const packet = JSON.parse(command(['memory', 'recall', 'host context', '--budget', '200', '--json'], hostEnv)) as { recall: string; estimated_tokens: number; memories: { slug: string }[] };
     assert.ok(packet.estimated_tokens <= 200); assert.ok(packet.memories.length > 0);
-    const task = JSON.parse(execute(consumer, [...prefix, 'create', 'Packed native outcome task', '--json'], executable, hostEnv)) as { id: string };
+    const task = JSON.parse(command(['create', 'Packed native outcome task', '--json'], hostEnv)) as { id: string };
     const assessed = packet.memories[0].slug;
-    const observed = JSON.parse(execute(consumer, [...prefix, 'memory', 'observe', assessed, '--recall', packet.recall, '--task', task.id, '--feedback', 'helpful', '--outcome', 'improved', '--attribution', 'confounded', '--evidence', 'Packed acceptance fixture; native task still open', '--json'], executable, hostEnv)) as { recorded: boolean };
+    const observed = JSON.parse(command(['memory', 'observe', assessed, '--recall', packet.recall, '--task', task.id, '--feedback', 'helpful', '--outcome', 'improved', '--attribution', 'confounded', '--evidence', 'Packed acceptance fixture; native task still open', '--json'], hostEnv)) as { recorded: boolean };
     assert.equal(observed.recorded, true);
-    const utility = JSON.parse(execute(consumer, [...prefix, 'memory', 'utility', assessed, '--json'], executable, hostEnv)) as { lifetime: { observations: number; scored: number } };
+    const utility = JSON.parse(command(['memory', 'utility', assessed, '--json'], hostEnv)) as { lifetime: { observations: number; scored: number } };
     assert.equal(utility.lifetime.observations, 1); assert.equal(utility.lifetime.scored, 0);
-    const detailedHelp = execute(consumer, [...prefix, 'memory', 'import', '--help'], executable, hostEnv);
+    const detailedHelp = command(['memory', 'import', '--help'], hostEnv);
     assert.match(detailedHelp, /Read claude-code, agents-md or cursor files/); assert.ok(!detailedHelp.includes('Extension argument'));
     mkdirSync(join(consumer, 'source')); writeFileSync(join(consumer, 'source', 'evidence.ts'), 'export function packedSource() {}');
-    execute(consumer, [...prefix, 'memory', 'remember', 'Read `evidence.ts` packedSource()', '--kind', 'project', '--slug', 'source-evidence'], executable, hostEnv);
-    const verified = JSON.parse(execute(consumer, [...prefix, 'memory', 'verify', '--root', '.', '--root', 'source', '--slug', 'source-evidence', '--json'], executable, hostEnv)) as { stale: number; results: { verdict: string }[] };
+    command(['memory', 'remember', 'Read `evidence.ts` packedSource()', '--kind', 'project', '--slug', 'source-evidence'], hostEnv);
+    const verified = JSON.parse(command(['memory', 'verify', '--root', '.', '--root', 'source', '--slug', 'source-evidence', '--json'], hostEnv)) as { stale: number; results: { verdict: string }[] };
     assert.equal(verified.stale, 0); assert.equal(verified.results[0].verdict, 'verified');
     mkdirSync(join(consumer, 'source/fleet/nested/src'), { recursive: true });
     mkdirSync(join(consumer, 'source/fleet/nested/.agents/pm/runtime'), { recursive: true });
     writeFileSync(join(consumer, 'source/fleet/nested/src/entry.ts'), 'export const entry = true;');
     writeFileSync(join(consumer, 'source/fleet/nested/.agents/pm/runtime/usage.jsonl'), '{}');
-    execute(consumer, [...prefix, 'memory', 'remember', 'Use `src/entry.ts`, `runtime/usage.jsonl`, `src/evidence.ts`, `unbraind/fixture`, @scope/pkg/sdk/contracts, `--provider/--model` and `clients.filter/find`.', '--kind', 'project', '--slug', 'typed-evidence'], executable, hostEnv);
-    const typed = JSON.parse(execute(consumer, [...prefix, 'memory', 'verify', '--root', '.', '--slug', 'typed-evidence', '--json'], executable, hostEnv)) as { stale: number; results: { claims: { type: string; value: string; verdict: string; reason?: string }[] }[] };
+    command(['memory', 'remember', 'Use `src/entry.ts`, `runtime/usage.jsonl`, `src/evidence.ts`, `unbraind/fixture`, @scope/pkg/sdk/contracts, `--provider/--model` and `clients.filter/find`.', '--kind', 'project', '--slug', 'typed-evidence'], hostEnv);
+    const typed = JSON.parse(command(['memory', 'verify', '--root', '.', '--slug', 'typed-evidence', '--json'], hostEnv)) as { stale: number; results: { claims: { type: string; value: string; verdict: string; reason?: string }[] }[] };
     assert.equal(typed.stale, 0);
     const typedClaims = typed.results[0].claims;
     assert.equal(typedClaims.find(claim => claim.value === 'runtime/usage.jsonl')?.verdict, 'verified');
@@ -311,8 +317,8 @@ console.log('current grammar accepted');
     assert.match(typedClaims.find(claim => claim.value === 'src/evidence.ts')!.reason!, /^basename found elsewhere: /);
     assert.ok(typedClaims.some(claim => claim.type === 'repo' && claim.verdict === 'unknown'));
     assert.ok(typedClaims.some(claim => claim.type === 'package' && claim.verdict === 'unknown'));
-    const full = JSON.parse(execute(consumer, [...prefix, 'memory', 'get', 'source-evidence', '--json'], executable, hostEnv)) as { body: string };
+    const full = JSON.parse(command(['memory', 'get', 'source-evidence', '--json'], hostEnv)) as { body: string };
     assert.equal(full.body, 'Read `evidence.ts` packedSource()');
-    const indexed = execute(consumer, [...prefix, 'memory', 'index', '--budget', '200'], executable, hostEnv);
+    const indexed = command(['memory', 'index', '--budget', '200'], hostEnv);
     assert.match(indexed, /omitted/);
 });

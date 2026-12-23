@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { WorkspaceTransactionInterruptedError, getItemPath, getItemAt, readSettings, resolveItemTypeRegistry, locateItem, getHistoryPath, readHistoryEntries, commitItemMutations, serializeItemDocument, canonicalDocument, type WorkspaceTransactionTransitionContext } from '@unbrained/pm-cli/sdk';
 import { exportDir, importDir, remember, renew, MemoryError, POLICY_MANIFEST } from '../index.ts';
@@ -8,8 +8,17 @@ import type { PortablePolicyManifest } from '../index.ts';
 import { policyBody, skipOccupiedIdentities } from '../src/portable.ts';
 import { commitPortableBatch } from '../src/portable-write.ts';
 import { digest } from '../src/core.ts';
+import { TRACKER_ORIGIN_FILE } from '../src/portable-origin.ts';
 import { importIdentity, validateImportPlan, pendingImport, applyImport, type ImportPlan } from '../src/portable-plan.ts';
-import { tracker, memoryDocuments, assertClosedGraph, crashAfterCompensation, crashAtStep, importSubset, explicitRecreation } from './helpers.ts';
+import { clonedTracker, tracker, memoryDocuments, assertClosedGraph, crashAfterCompensation, crashAtStep, importSubset, explicitRecreation } from './helpers.ts';
+
+/** Share registered field definitions while leaving each case with an empty native corpus and its own origin. */
+async function admissionTemplate(t: Parameters<typeof tracker>[0]) {
+  const template = await tracker(t);
+  await template.store.register();
+  await rm(join(template.workspace, TRACKER_ORIGIN_FILE));
+  return template;
+}
 
 /** A real two-target import plus a bounded unchanged read-set dependency. */
 async function admissionScenario(t: Parameters<typeof tracker>[0]) {
@@ -86,11 +95,13 @@ test('foreign serialized records without package history are retained at reserve
 
 
 test('copied creation bookkeeping never grants ownership over a foreign birth at the intent and item-read CAS boundaries', async t => {
+  const template = await admissionTemplate(t);
   const source = await tracker(t); await remember('Owned instructions', { ...source.options, slug: 'alpha', kind: 'reference' });
   const path = join(source.root, 'policy'); await exportDir(path, { ...source.options, to: 'agents-md' });
   const raw = join(source.root, 'alpha.md'); await writeFile(raw, 'Owned instructions');
+  let cases = 0;
   for (const input of [path, raw]) for (const recovery of [false, true]) for (const boundary of ['intent', 'item-read']) for (const type of ['Task', 'Knowledge']) {
-    const target = await tracker(t); let injected = false; let id = '';
+    const target = await clonedTracker(t, template); let injected = false; let id = '';
     if (recovery) await assert.rejects(importDir(input, { ...target.options, from: 'agents-md', onStep: crashAtStep('intent') }), WorkspaceTransactionInterruptedError);
     const inject = async (step: string) => {
       if (step !== boundary || injected) return;
@@ -116,7 +127,10 @@ test('copied creation bookkeeping never grants ownership over a foreign birth at
     assert.equal(before.type, type); assert.equal(before.body, 'Peer native body');
     await importDir(input, { ...target.options, from: 'agents-md' });
     assert.deepEqual((await target.client.get(id, { full: true })).item, before);
+    cases++;
   }
+  assert.equal(cases, 16);
+  t.diagnostic('CREATION_CAS boundaries=2 cases=' + cases);
 });
 
 
@@ -139,9 +153,10 @@ test('foreign metadata is excluded from exports and wrong-type identities skip o
 
 
 test('copied node markers with unplanned full-document data never authorize cancellation or replay', async t => {
+  const template = await admissionTemplate(t);
   let cases = 0;
   for (const from of ['agents-md', 'claude-code'] as const) for (const recovery of [false, true]) for (const shape of ['priority', 'custom', 'dependencies']) {
-    const target = await tracker(t); const input = join(target.root, 'alpha.md'); await writeFile(input, '# Alpha\nInstructions');
+    const target = await clonedTracker(t, template); const input = join(target.root, 'alpha.md'); await writeFile(input, '# Alpha\nInstructions');
     if (shape === 'custom') await target.client.schemaAddField('foreign_note', { type: 'string', required: false, requiredOnCreate: false, allowUnset: true, commands: ['create', 'update'], cliFlag: 'foreign-note', description: 'Foreign creation evidence' });
     const task = shape === 'dependencies' ? (await target.client.create({ title: 'Peer dependency' })).item.id : undefined;
     if (recovery) await assert.rejects(importDir(input, { ...target.options, from, onStep: crashAtStep('intent') }), WorkspaceTransactionInterruptedError);
@@ -164,5 +179,6 @@ test('copied node markers with unplanned full-document data never authorize canc
     assert.ok('skipped' in editedRetry); assert.match(editedRetry.skipped[0].reason, /Foreign/);
     cases++;
   }
+  assert.equal(cases, 12);
   t.diagnostic(`Independent SDK read-back: ${cases} copied-marker adversaries; priority, custom metadata, dependency across both adapters and fresh/recovery paths`);
 });
