@@ -2,13 +2,19 @@ id: pm-memory-native-input-revision
 title: Prepare memory verification resets for bulk and full-document updates
 description: Support native input forms that require per-item guidance revision preparation before the locked SDK update.
 type: Task
-status: open
+status: closed
 priority: 2
 tags: []
 created_at: "2026-11-19T19:53:23.139Z"
-updated_at: "2026-11-20T08:27:07.496Z"
+updated_at: "2026-12-24T15:02:13.820Z"
+closed_at: "2026-12-24T15:02:13.764Z"
+completed_at: "2026-11-21T05:27:11.000Z"
 author: codex-sol
 parent: pm-memory-recall-freshness
+release: v2026.11.21
+resolution: Native bulk and full-document edits cleared old verification in one history mutation per changed memory and preserved ordinary items.
+expected_result: The acceptance criteria of this item are met on main.
+actual_result: "Checked on main on 2026-12-23: test/task-recall.test.ts:307; test/task-recall.test.ts:509; test/task-recall.test.ts:532"
 comments[5]{created_at,author,text}:
   "2026-11-20T06:28:54.469Z",codex-sol,Round ES will exercise both previously refused inputs on real trackers and record the results here.
   "2026-11-20T06:56:28.696Z",codex-sol,The native bulk preview identifies selected rows and preserves normal selection. Each changed memory gets one guarded SDK update with its own revision clock and cleared verification. The stdin adapter normalizes the native get document before applying the managed field changes. Focused real-tracker tests pass.
@@ -24,4 +30,5 @@ tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   PM_TEST_DEPTH=quick PM_TEST_TIME_SCALE=3 node --import ./test/support/file-deadline.ts --test test/task-recall.test.ts,project,codex-sol,"2026-11-20T07:01:23.678Z",local_mutation,feat/recall-freshness
 docs[1]{path,scope}:
   docs/native-revision-validation.md,project
+close_reason: Native bulk and full-document edits cleared old verification in one history mutation per changed memory and preserved ordinary items.
 body: A real update-many body edit was refused by the active memory mutation guard and kept the original guidance. A real update using stdin JSON with a revised body and prior memory_verified_at and memory_reason was refused by the SDK unset conflict check. Support both forms with one audited mutation per edited memory. Preserve ordinary item behavior in mixed batches and clear server-owned verification evidence when a full document changes guidance.
