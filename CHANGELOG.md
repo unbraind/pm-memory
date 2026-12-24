@@ -2,13 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- Federate recall across explicitly selected trackers ([pm-memory-recall-federation](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/features/pm-memory-recall-federation.toon)) (recorded late, declared release v2026.11.21)
+- Measure secondary local embedding model quality ([pm-memory-qgiq](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/features/pm-memory-qgiq.toon)) (recorded late, declared release v2026.10.28)
+- Report stale or contradictory knowledge in task recall ([pm-memory-recall-freshness](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/features/pm-memory-recall-freshness.toon)) (recorded late, declared release v2026.11.21)
+
 ### Other
 
+- Prepare memory verification resets for bulk and full-document updates ([pm-memory-native-input-revision](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-native-input-revision.toon)) (recorded late, declared release v2026.11.21)
+- Use the unbrained commit identity ([pm-memory-identity-unbrained](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/chores/pm-memory-identity-unbrained.toon)) (recorded late, declared release v2026.11.21)
 - Adapt memory writer and import tests to pm-cli 2026.12.24 locks ([pm-memory-sdk-locks-1224](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/chores/pm-memory-sdk-locks-1224.toon))
-
-### Dependencies
-
-- Bump the pm-toolchain group with 2 updates
 
 ## 2026.12.24 - 2026-12-24
 

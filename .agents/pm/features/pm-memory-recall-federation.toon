@@ -2,14 +2,20 @@ id: pm-memory-recall-federation
 title: Federate recall across explicitly selected trackers
 description: "Explore bounded recall across explicitly named trackers, with per-source completeness and consent enforced."
 type: Feature
-status: open
+status: closed
 priority: 2
 tags: []
 created_at: "2026-11-19T06:08:33.597Z"
-updated_at: "2026-11-20T09:03:05.056Z"
+updated_at: "2026-12-24T15:02:22.072Z"
+closed_at: "2026-12-24T15:02:22.035Z"
+completed_at: "2026-11-20T10:27:19.000Z"
 author: codex-sol
 acceptance_criteria: "An agent can distinguish omitted, unavailable and ineligible sources without silently crossing tracker boundaries."
 parent: pm-memory-0kwy
+release: v2026.11.21
+resolution: "Recall accepted explicitly approved trackers and distinguished omitted, unavailable, and ineligible sources."
+expected_result: The acceptance criteria of this item are met on main.
+actual_result: "Checked on main on 2026-12-23: test/task-federation.test.ts:12; test/task-federation.test.ts:113; test/task-federation.test.ts:265"
 comments[17]{created_at,author,text}:
   "2026-11-20T00:53:14.062Z",codex-sol,"Design: explicit tracker selectors form the entire federated read set. Each selector can name its own native task ID and must be individually opted in. Standalone certified SDK reads feed a shared whole-row budget and source receipts. Existing consent-managed records remain under the purpose-limited view workflow. The no-selector resume path retains its existing output."
   "2026-11-20T01:02:49.565Z",codex-sol,"Measured public scratch copies at pm-memory 1423ca6 and pm-context 41f3acc with pm core 2026.11.14. TOON baseline 93 + 97 + 552 orientation = 742 tokens, federation 161, saving 581 (78.3%). JSON baseline 147 + 151 + 951 orientation = 1249, federation 294, saving 955 (76.5%). Both paths supplied the same two full actionable rows. The single-tracker CLI output matched the original bytes in both formats on both tasks."
@@ -45,4 +51,5 @@ tests[8]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   PM_TEST_DEPTH=quick PM_TEST_TIME_SCALE=3 node --import ./test/support/file-deadline.ts --test --test-concurrency=2 test/task-federation.test.ts test/task-recall.test.ts test/content-age.test.ts test/review-r13.test.ts test/commands.test.ts,project,codex-sol,"2026-11-20T07:56:57.992Z",local_mutation,feat/recall-federation
 docs[1]{path,scope}:
   README.md,project
+close_reason: "Recall accepted explicitly approved trackers and distinguished omitted, unavailable, and ineligible sources."
 body: ""
