@@ -501,13 +501,20 @@ test('every directory transition, listing, and child open stays descriptor-relat
   const directories: string[] = [];
   const open = fs.open;
   const opendir = fs.opendir;
+  const inSource = (path: string) => path === source || path.startsWith(source + sep);
   const opened = t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
     const path = String(args[0]);
-    if (path === source || path.startsWith(source + sep) || directoryDescriptor.test(dirname(path))) opens.push(path);
+    const parent = dirname(path);
+    // The tracker SDK also opens entries through procfs. Identify the source by the directory the descriptor names.
+    if (inSource(path) || directoryDescriptor.test(parent) && inSource(await fs.realpath(parent))) {
+      assert.equal(Number(args[1]) & constants.O_NOFOLLOW, constants.O_NOFOLLOW | 0);
+      opens.push(path);
+    }
     return open(...args);
   });
   const listed = t.mock.method(fs, 'opendir', async (...args: Parameters<typeof opendir>) => {
-    directories.push(String(args[0]));
+    const path = String(args[0]);
+    if (inSource(await fs.realpath(path))) directories.push(path);
     return opendir(...args);
   });
   syncBuiltinESMExports();
@@ -516,8 +523,8 @@ test('every directory transition, listing, and child open stays descriptor-relat
     assert.equal(opens[0], source);
     assert.ok(opens.slice(1).every(path => directoryDescriptor.test(dirname(path))));
     assert.deepEqual(opens.slice(1).map(path => basename(path)), ['a', 'deep', 'first.md', '..', '..', 'b', 'second.md', '..']);
-    assert.equal(directories.filter(path => path.startsWith('/proc/self/fd/')).length, 4);
-    assert.ok(!directories.some(path => path.startsWith(source)));
+    assert.equal(directories.length, 4);
+    assert.ok(directories.every(path => directoryDescriptor.test(dirname(path))));
   } finally {
     opened.mock.restore(); listed.mock.restore(); syncBuiltinESMExports();
   }

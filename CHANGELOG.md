@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Other
+
+- Adapt memory writer and import tests to pm-cli 2026.12.24 locks ([pm-memory-sdk-locks-1224](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/chores/pm-memory-sdk-locks-1224.toon))
+
 ### Dependencies
 
 - Bump the pm-toolchain group with 2 updates

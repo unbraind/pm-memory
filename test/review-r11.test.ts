@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import promises, { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
-import { acquireLock, parseMutationReceipt } from '@unbrained/pm-cli/sdk';
+import { acquireLock, EXIT_CODE, parseMutationReceipt, PmCliError } from '@unbrained/pm-cli/sdk';
 import { consolidate, exportDir, importDir, recall, remember, verify } from '../index.ts';
 import { MemoryError } from '../src/core.ts';
 import { Store } from '../src/store.ts';
-import { WRITER_TTL_SECONDS, writerWaitMs } from '../src/writer-lock.ts';
+import { WRITER_TTL_SECONDS } from '../src/writer-lock.ts';
 import { snapshot, tracker } from './helpers.ts';
 
 /** Bound adversarial refusals without changing the package default wait. */
@@ -28,13 +28,15 @@ async function holder(t: TestContext, workspace: string) {
   return child;
 }
 /** Require actionable contention and ensure the callback cannot enter. */
-async function blocked(store: Store): Promise<void> {
+async function blocked(store: Store, sdkCode?: string): Promise<void> {
   await assert.rejects(store.write(async () => { assert.fail('critical section entered'); }), error => {
-    assert.ok(error instanceof MemoryError);
+    assert.ok(error instanceof MemoryError, String(error));
     assert.equal(error.code, 'conflict');
     assert.match(error.message, /holder|PID/);
     assert.match(error.message, /age (?:\d+s|unknown)/);
     assert.match(error.remedy, /Retry.*Dead owners.*stop all writers.*owner process is dead.*locks\/memory-writer\.lock.*PID reuse/);
+    assert.ok(error.cause instanceof PmCliError);
+    if (sdkCode !== undefined) assert.equal(error.cause.code, sdkCode);
     return true;
   });
 }
@@ -148,7 +150,24 @@ test('unverifiable payloads refuse safely and diagnostics handle unknown ages', 
     assert.equal(await readFile(path, 'utf8'), value);
   }
   await promises.unlink(path); await mkdir(path);
-  await assert.rejects(store.write(async () => 1), { code: 'EISDIR' });
+  await blocked(store, 'stale_lock_requires_override');
+});
+
+test('unsafe lock paths preserve the SDK refusal and the target', async t => {
+  const { root, store, workspace } = await tracker(t);
+  const lock = join(workspace, 'locks', 'memory-writer.lock');
+  const target = join(root, 'unrelated');
+  await mkdir(join(workspace, 'locks'), { recursive: true });
+  await writeFile(target, 'Unrelated fixture');
+  await promises.symlink(target, lock);
+  await assert.rejects(store.write(async () => assert.fail('critical section entered')), error => {
+    assert.ok(error instanceof PmCliError);
+    assert.equal(error.code, 'lock_path_unsafe');
+    assert.equal(error.context.reason, 'lock_entry_symlink');
+    return true;
+  });
+  assert.equal(await promises.readlink(lock), target);
+  assert.equal(await readFile(target, 'utf8'), 'Unrelated fixture');
 });
 
 test('permission-denied owner probes and contended recovery gates cannot reclaim owners', async t => {
@@ -174,46 +193,81 @@ test('recovery rechecks replacement ownership under the shared SDK gate', async 
   const child = await holder(t, workspace);
   const path = join(workspace, 'locks', 'memory-writer.lock');
   const dead = await readFile(path, 'utf8');
+  const live = JSON.stringify({ ...JSON.parse(dead) as Record<string, unknown>, pid: process.pid, host_identity: undefined, process_start_identity: undefined });
   child.kill('SIGKILL'); await once(child, 'exit');
   const original = promises.mkdir;
-  for (const outcome of ['live', 'missing', 'denied']) {
+  for (const outcome of ['live', 'missing', 'denied'] as const) {
     await writeFile(path, dead);
     let injected = false;
+    let gates = 0;
     const hook = t.mock.method(promises, 'mkdir', (async (...args: Parameters<typeof original>) => {
-      if (args[0] === `${path}.stale-cleanup` && !injected) {
+      if (basename(String(args[0])) !== 'memory-writer.lock.stale-cleanup') return original(...args);
+      gates++;
+      if (outcome === 'denied' && gates === 1) {
         injected = true;
-        if (outcome === 'denied') throw Object.assign(new Error('gate denied'), { code: 'EACCES' });
-        if (outcome === 'missing') await promises.unlink(path);
-        else await writeFile(path, JSON.stringify({ ...JSON.parse(dead) as Record<string, unknown>, pid: process.pid, host_identity: undefined, process_start_identity: undefined }));
+        throw Object.assign(new Error('gate denied'), { code: 'EACCES' });
       }
-      return original(...args);
+      const result = await original(...args);
+      // The first gate protects the exclusive create. The second protects the recovery recheck.
+      if (gates === 2 && outcome !== 'denied') {
+        assert.equal(await readFile(path, 'utf8'), dead);
+        if (outcome === 'missing') await promises.unlink(path);
+        else await writeFile(path, live);
+        injected = true;
+      }
+      return result;
     }) as typeof original);
     syncBuiltinESMExports();
     try {
-      if (outcome === 'live') await blocked(store);
-      else assert.equal(await store.write(async () => 1), 1);
+      if (outcome === 'live') {
+        await blocked(store, 'lock_conflict');
+        assert.equal(await readFile(path, 'utf8'), live);
+      } else assert.equal(await store.write(async () => 1), 1);
+      assert.ok(injected, `The ${outcome} case reached the intended acquisition gate`);
     } finally { hook.mock.restore(); syncBuiltinESMExports(); }
   }
 });
 
 test('native acquisition IO failures retain their SDK error and callback failures release the lock', async t => {
-  const { store, workspace } = await tracker(t);
+  const { store } = await tracker(t);
+  failFast(t);
   const original = promises.open;
-  const hook = t.mock.method(promises, 'open', (async (...args: Parameters<typeof original>) => {
-    if (args[0] === join(workspace, 'locks', 'memory-writer.lock')) throw Object.assign(new Error('open failed'), { code: 'EIO' });
+  let injected = false;
+  const hook = t.mock.method(promises, 'open', async (...args: Parameters<typeof original>) => {
+    if (args[1] === 'wx' && basename(String(args[0])) === 'memory-writer.lock') {
+      injected = true;
+      throw Object.assign(new Error('injected writer open failure'), { code: 'EIO' });
+    }
     return original(...args);
-  }) as typeof original);
+  });
   syncBuiltinESMExports();
-  try { await assert.rejects(store.write(async () => 1), /Failed to acquire lock/); }
-  finally { hook.mock.restore(); syncBuiltinESMExports(); }
-  await assert.rejects(store.write(async () => { throw new Error('callback failure'); }), /callback failure/);
+  try {
+    await assert.rejects(store.write(async () => assert.fail('critical section entered')), error => {
+      assert.ok(error instanceof PmCliError, String(error));
+      assert.equal(error.exitCode, EXIT_CODE.GENERIC_FAILURE);
+      assert.match(error.message, /Failed to acquire lock for memory-writer: injected writer open failure/);
+      return true;
+    });
+    assert.ok(injected, 'The exclusive writer-lock open received EIO');
+  } finally { hook.mock.restore(); syncBuiltinESMExports(); }
+  const callbackFailure = new Error('callback failure');
+  await assert.rejects(store.write(async () => { throw callbackFailure; }), error => error === callbackFailure);
   assert.equal(await store.write(async () => 2), 2);
 });
 
 
-test('writer wait parsing preserves fail-fast overrides and caps total contention', () => {
-  for (const value of ['', '-1', '1.5', 'bad', '999999999999999999999']) assert.equal(writerWaitMs(value), 30000);
-  assert.equal(writerWaitMs(' 0 '), 0);
-  assert.equal(writerWaitMs('100'), 100);
-  assert.equal(writerWaitMs('90000'), 30000);
+test('the SDK applies the writer wait fallback and caps the environment override', async t => {
+  const { store, workspace } = await tracker(t);
+  failFast(t);
+  await holder(t, workspace);
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => { const time = elapsed; elapsed += 30_000; return time; });
+  for (const value of ['bad', '90000']) {
+    process.env.PM_LOCK_WAIT_MS = value;
+    await assert.rejects(store.write(async () => assert.fail('critical section entered')), error => {
+      assert.ok(error instanceof MemoryError && error.cause instanceof PmCliError);
+      assert.equal(error.cause.context.recovery?.waited_ms, 30_000);
+      return true;
+    });
+  }
 });

@@ -90,10 +90,12 @@ Export resolves every wiki reference against emitted facts and their actual re-i
 The reviewed SDK floor is `@unbrained/pm-cli` 2026.12.3, with support bounded below the next major version. Raising the floor or the bound requires a detector-inventory compatibility review. The package delegates
 acquisition, bounded waiting, host/process-start identity, recovery receipts,
 cleanup gates and release to `acquireLockLease`. It never creates cleanup gates
-or unlinks native locks. Its read-only diagnostic adapter reports PID and age
-on contention, with retry advice and a conservative manual procedure for
-foreign or legacy owners. `PM_LOCK_WAIT_MS=0` stays fail-fast; SDK `maxWaitMs`
-caps longer overrides at 30 seconds. The TTL remains 3600 seconds.
+or unlinks native locks. The diagnostic adapter reports PID and age when it
+can read the owner. Missing or unreadable diagnostics preserve the typed
+contention refusal. SDK lock-path and acquisition failures retain their
+original errors. The SDK parses `PM_LOCK_WAIT_MS`, including the fail-fast
+override of `0`. The default wait and `maxWaitMs` ceiling are both 30 seconds.
+The TTL remains 3600 seconds.
 
 The Store keeps each lease in an asynchronous operation context. Its client
 fences native dispatches under that lease, and file export fences publication.
