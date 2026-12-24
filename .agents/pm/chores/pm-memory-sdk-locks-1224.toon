@@ -2,13 +2,18 @@ id: pm-memory-sdk-locks-1224
 title: Adapt memory writer and import tests to pm-cli 2026.12.24 locks
 description: "Compare the published SDK lock implementations and maintain descriptor-relative import, typed writer refusal, and acquisition error propagation for the December 24 toolchain lift."
 type: Chore
-status: in_progress
+status: closed
 priority: 2
 tags[3]: deps,"gh:unbraind/pm-memory#201",sdk
 created_at: "2026-12-24T14:17:52.458Z"
-updated_at: "2026-12-24T14:30:56.065Z"
+updated_at: "2026-12-24T14:33:55.748Z"
+closed_at: "2026-12-24T14:33:55.690Z"
+completed_at: "2026-12-24T14:33:55.690Z"
 author: codex-sol
 acceptance_criteria: "Compare both published SDK versions and classify each failing assertion.; Prove source confinement, replacement-owner refusal and acquisition failure propagation with negative controls.; Pass targeted tests, coverage for changed production code and the required package gates."
+resolution: "The writer lock leaves wait parsing to the SDK, keeps SDK path and IO errors, and an unreadable owner record no longer hides the contention error."
+expected_result: "Lock conflicts, replaced owners and IO failures reach the caller with their typed error."
+actual_result: 41 targeted tests pass with pm-cli 2026.12.24; removing each guarantee makes a test fail.
 comments[4]{created_at,author,text}:
   "2026-12-24T14:18:12.588Z",codex-sol,"The November host-alignment item covers a separate SDK release. Compare the December tarballs and verify descriptor scoping, recovery-gate timing, and exclusive lock creation independently before editing."
   "2026-12-24T14:21:52.342Z",codex-sol,"The published host now binds acquisition to a verified lock-directory descriptor on Linux, while release still uses the tracker path. The import trace counted host opens. The replacement and EIO mocks missed acquisition. Keep the real SDK, scope the source trace by descriptor target, and require both acquisition injections to fire. Preserve SDK path-safety and I/O errors, keep typed owner contention when diagnostic bytes cannot be read, and use the SDK wait budget directly."
@@ -24,4 +29,5 @@ tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,
 docs[2]{path,scope}:
   ARCHITECTURE.md,project
   CHANGELOG.md,project
+close_reason: Fixed memory lock errors for the descriptor-based locks of pm-cli 2026.12.24
 body: ""
