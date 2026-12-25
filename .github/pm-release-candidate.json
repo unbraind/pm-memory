@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "repository": "unbraind/pm-memory",
-  "baseSha": "cb9d02d6b32b38ea9212c176b00b69d133d5715e",
-  "version": "2026.12.24",
-  "runId": 51523884456,
+  "baseSha": "5a1ac9ac890ee71dd96e6e3eb19946909f0f07a2",
+  "version": "2026.12.25",
+  "runId": 51737108204,
   "runAttempt": 1,
   "configDigest": "91210dac463a1c8f8e94c16ff3bf6630df3d3608fd0c4a0c0d632402f610f731"
 }
