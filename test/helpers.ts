@@ -334,3 +334,8 @@ export async function readImportPlan(workspace: string): Promise<ImportPlan> {
   const { payload } = JSON.parse(await readFile(join(workspace, 'runtime', 'memory-policy-import.json'), 'utf8')) as { payload: string };
   return JSON.parse(payload) as ImportPlan;
 }
+
+/** The text and settings a person gives a memory, read from the SDK row and never through the exporter. */
+export function memoryFields(row: Awaited<ReturnType<PmClient['listAllComplete']>>['items'][number]) {
+  return { slug: row.memory_slug, title: row.title, description: row.description, body: row.body, kind: row.memory_kind, why: row.memory_why, how: row.memory_how, pinned: row.memory_pinned };
+}
