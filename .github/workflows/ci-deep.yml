@@ -4,8 +4,9 @@ on:
   push:
     branches: [main]
   schedule:
-    # The 120-minute window ends 30 minutes before release (03:23 UTC).
-    - cron: "53 0 * * *"
+    # In the afternoon. GitHub starts scheduled runs hours late, and a night run then
+    # takes the machines from the daily release.
+    - cron: "53 12 * * *"
   workflow_dispatch:
 
 permissions:
