@@ -5,15 +5,14 @@ import { join } from 'node:path';
 import { exportDir, importDir, remember, renew } from '../index.ts';
 import type { Harness } from '../src/types.ts';
 import { TRACKER_ORIGIN_FILE } from '../src/portable-origin.ts';
-import { clonedTracker, tracker, withoutGit } from './helpers.ts';
+import { clonedTracker, memoryFields, tracker, withoutGit } from './helpers.ts';
 
 type Tracker = Awaited<ReturnType<typeof tracker>>;
 /** The oracle reads SDK values directly, independently of exporter field fingerprints. */
 async function semantics(target: Tracker) {
   const rows = (await target.client.listAllComplete({ includeBody: true })).items;
   return rows.filter(row => row.memory_artifact !== true && row.status !== 'canceled').map(row => ({
-    slug: row.memory_slug, title: row.title, description: row.description, body: row.body,
-    kind: row.memory_kind, why: row.memory_why, how: row.memory_how, pinned: row.memory_pinned, tags: row.tags,
+    ...memoryFields(row), tags: row.tags,
     relationships: (row.dependencies ?? []).map(edge => {
       // The SDK reasserts author_source on a new write; it is a native attribution receipt.
       const { author_source: _assertion, ...semantic } = edge;

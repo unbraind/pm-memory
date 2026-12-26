@@ -4,6 +4,7 @@
 
 ### Other
 
+- Use TypeScript 7.1.2 and jscpd 5.4.4 ([pm-memory-ts71](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/chores/pm-memory-ts71.toon))
 - Adopt the released reusable Daily Release caller ([pm-memory-release-caller-rollout](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-caller-rollout.toon)) (recorded late, declared release v2026.11.14)
 
 ### Closed

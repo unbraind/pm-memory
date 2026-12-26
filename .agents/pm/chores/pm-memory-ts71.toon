@@ -1,0 +1,24 @@
+id: pm-memory-ts71
+title: Use TypeScript 7.1.2 and jscpd 5.4.4
+description: "The dependency update of 2026-12-23 (#184) named both versions, but main stayed on TypeScript 7.0.2 and jscpd 5.4.3. jscpd 5.4.4 finds one duplicate that the older version missed."
+type: Chore
+status: closed
+priority: 2
+tags[2]: dependencies,tooling
+created_at: "2026-12-26T02:23:01.033Z"
+updated_at: "2026-12-26T02:23:04.178Z"
+deadline: "2026-12-26T00:00:00.000Z"
+closed_at: "2026-12-26T02:23:04.154Z"
+completed_at: "2026-12-26T02:23:04.154Z"
+author: claude-orchestrator
+estimated_minutes: 30
+acceptance_criteria: "The lockfile has both versions, the duplication gate passes at 0 percent without a new exception, and typecheck, lint and docstring gates pass."
+resolution: "Both versions are raised, and two tests share the list of memory fields they compare."
+expected_result: All gates pass at unchanged limits.
+actual_result: "Typecheck, lint, docstring and duplication gates pass; the duplication gate reports 0 clones."
+files[3]{path,scope}:
+  package-lock.json,project
+  package.json,project
+  test/helpers.ts,project
+close_reason: Raised TypeScript to 7.1.2 and jscpd to 5.4.4
+body: ""

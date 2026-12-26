@@ -6,7 +6,7 @@ import { dirname, join, relative } from 'node:path';
 import { PmClient, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
 import { exportDir, importDir, POLICY_MANIFEST } from '../index.ts';
 import type { PortableExportResult, PortablePolicyManifest } from '../index.ts';
-import { propertyTracker as tracker } from './helpers.ts';
+import { memoryFields, propertyTracker as tracker } from './helpers.ts';
 
 const MASTER = 0x13631d07;
 const START = Number(process.env.PM_MEMORY_FIDELITY_START);
@@ -32,7 +32,7 @@ function semantic(rows: Rows, receipt: PortableExportResult) {
       if (lossy.includes('relationships.author_source')) delete value.author_source;
       return [value];
     }).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-    return [{ slug: row.memory_slug, title: row.title, description: row.description, body: row.body, kind: row.memory_kind, why: row.memory_why, how: row.memory_how, pinned: row.memory_pinned, tags: row.tags, artifact: row.memory_artifact, relationships }];
+    return [{ ...memoryFields(row), tags: row.tags, artifact: row.memory_artifact, relationships }];
   }).sort((a, b) => String(a.slug).localeCompare(String(b.slug)));
 }
 /** Copy only native tracker data, never live leases or runtime state. */
