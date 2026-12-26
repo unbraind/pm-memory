@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Other
+
+- Adopt the released reusable Daily Release caller ([pm-memory-release-caller-rollout](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-release-caller-rollout.toon)) (recorded late, declared release v2026.11.14)
+
+### Closed
+
+- Closed: Verify clone-local extension host skew before tracker health certification ([pm-memory-ci-health-skew](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-ci-health-skew.toon)) (recorded late, declared release v2026.11.14)
+
 ## 2026.12.25 - 2026-12-25
 
 ### Added
