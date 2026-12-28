@@ -35,7 +35,7 @@ test('consent withdrawal prevents fresh packets and text-free manifests identify
   await grantConsent('approved', { ...options, purpose: 'review', fields: ['title'] });
   assert.equal((await createView('release', viewOptions)).rows.length, 1);
   assert.deepEqual((await inspectView(previous.manifest.packet, options)).affected, [first.id], 'regrant cannot resurrect old manifests');
-  const unscoped = await recall('release', { ...options, semantic: 'off' });
+  const unscoped = await recall('release reference', { ...options, semantic: 'off' });
   assert.deepEqual(unscoped.memories!.map(row => row.slug), ['legacy']);
   assert.ok(!(await index(options)).text!.includes('Approved'));
   const ledger = readConsent((await store.read()).find(item => item.id === first.id)!.consent);

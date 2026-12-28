@@ -65,16 +65,38 @@ function recallPrior(item: Memory, now: number): number {
   const ageDays = Math.max(0, (now - Date.parse(item.updated)) / 86400000);
   return (item.pinned ? 0.5 : 0) + 0.2 / (1 + ageDays);
 }
-/** Rank normalized lexical evidence with inverse document frequency, length normalization and bounded priors. */
+/** What another form of a word earns compared with the word itself. */
+const WORD_FORM_WEIGHT = 0.8;
+/** Recognize forms of one word, such as "photo" and "photos" or "deleting" and "deletion", by their common beginning. No word list is needed, and codes with digits never match. */
+function sameWord(left: string, right: string): boolean {
+  if (/\P{L}/u.test(left + right)) return false;
+  let common = 0;
+  while (common < left.length && left[common] === right[common]) common++;
+  return common >= 4 && common >= 0.6 * Math.max(left.length, right.length);
+}
+/** Find the words of a text that answer a query term, with the weight of each. */
+function answers(term: string, vocabulary: Iterable<string>): Map<string, number> {
+  const found = new Map<string, number>();
+  for (const word of vocabulary) if (word === term) found.set(word, 1); else if (sameWord(term, word)) found.set(word, WORD_FORM_WEIGHT);
+  return found;
+}
+/** Rank normalized lexical evidence with inverse document frequency, length normalization and bounded priors. A word that only one memory has as a whole counts once more. */
 export function scored(memories: readonly Memory[], query: string, now = Date.now()): { item: Memory; score: number; lexical: number; prior: number }[] {
-  const terms = [...words(query)];
   const documents = memories.map(item => words([item.slug, item.title, item.description, item.body, item.why, item.how, ...item.tags].join(' ')));
-  const idf = new Map(terms.map(term => [term, Math.log(1 + memories.length / (1 + documents.filter(doc => doc.has(term)).length))]));
+  const vocabulary = new Set(documents.flatMap(document => [...document]));
+  /** The best weight that a text has for one term. */
+  const weight = (forms: ReadonlyMap<string, number>, text: ReadonlySet<string>) => [...forms].reduce((best, [word, value]) => text.has(word) ? Math.max(best, value) : best, 0);
+  const terms = [...words(query)].map(term => {
+    const forms = answers(term, vocabulary);
+    return { forms, idf: Math.log(1 + memories.length / (1 + documents.filter(document => weight(forms, document) > 0).length)) };
+  });
+  const exact = exactMatches(memories, query);
   const scores = memories.map((item, index) => {
     const heading = words(item.title);
     const hook = words(item.description);
     const key = words(item.slug);
-    const lexical = terms.reduce((sum, term) => sum + (documents[index].has(term) ? (heading.has(term) ? 5 : hook.has(term) ? 2 : key.has(term) ? 1.5 : 1) * idf.get(term)! / (1 + Math.log(1 + documents[index].size) / 10) : 0), 0);
+    const evidence = terms.reduce((sum, { forms, idf }) => sum + idf * Math.max(5 * weight(forms, heading), 2 * weight(forms, hook), 1.5 * weight(forms, key), weight(forms, documents[index])), 0);
+    const lexical = evidence / (1 + Math.log(1 + documents[index].size) / 10) + (exact.has(item.slug) ? 5 * Math.log(1 + memories.length) : 0);
     const prior = recallPrior(item, now);
     return { item, score: lexical * 10 + prior, lexical, prior };
   });
@@ -109,7 +131,7 @@ function exactMatches(memories: readonly Memory[], query: string): Set<string> {
 /** Shared pin and age coefficient for the semantic ranker. */
 export const SEMANTIC_PRIOR_WEIGHT = 0.01;
 /** Rank by signed cosine and whole rare literals, exposing incomplete document vectors. */
-export async function hybridScored(memories: readonly Memory[], query: string, options: MemoryOptions & SemanticOptions, now = Date.now()): Promise<{ rows: { item: Memory; score: number; semantic?: SemanticRecallEvidence }[]; note?: string; incompleteVectors?: true }> {
+export async function hybridScored(memories: readonly Memory[], query: string, options: MemoryOptions & SemanticOptions, now = Date.now()): Promise<{ rows: { item: Memory; score: number; lexical?: number; semantic?: SemanticRecallEvidence }[]; note?: string; incompleteVectors?: true }> {
   const mode = semanticMode(options.semantic);
   if (mode === 'off' || memories.length === 0) return { rows: scored(memories, query, now) };
   try {
@@ -135,7 +157,8 @@ function displayScore(score: number): number { return Math.round(score * 1000) /
 /** Return a query-centered excerpt without charging oversized full memory bodies to the packet. */
 function excerpt(item: Memory, query: string, size: number): string {
   const source = [item.body, item.why, item.how].filter(Boolean).join('\n');
-  const match = [...words(query)].map(term => source.toLowerCase().indexOf(term)).filter(index => index >= 0);
+  const vocabulary = words(source);
+  const match = [...words(query)].flatMap(term => [...answers(term, vocabulary).keys()]).map(word => source.toLowerCase().indexOf(word)).filter(index => index >= 0);
   const start = Math.max(0, (match.length === 0 ? 0 : match.reduce((min, index) => Math.min(min, index), Infinity)) - 100);
   return source.slice(start, start + size).toWellFormed();
 }
@@ -147,7 +170,9 @@ function recallRevision(memories: readonly Memory[]): string {
 async function commitRecall(store: Store, current: readonly Memory[], ranked: Awaited<ReturnType<typeof hybridScored>>, query: string, limit: number, policy: NonNullable<GuidanceOptions['validity']>): Promise<Packet> {
   const now = Date.now();
   const visible = new Set(eligibleGuidance(ranked.rows.map(row => row.item), policy, now).map(item => item.id));
-  const rankedRows = ranked.rows.filter(row => visible.has(row.item.id));
+  const visibleRows = ranked.rows.filter(row => visible.has(row.item.id));
+  // Standing guidance stays; a semantic score says how close every memory is.
+  const rankedRows = visibleRows.filter(row => row.lexical !== 0 || row.item.pinned);
   const memories = rankedRows.map(row => row.item);
   const rows: RecallRow[] = rankedRows.map(({ item, score, semantic }) => ({
     ...(item.validity === undefined ? {} : { validity: guidanceState(item, now), valid_from: item.validity.from, valid_until: item.validity.until }),
@@ -157,7 +182,7 @@ async function commitRecall(store: Store, current: readonly Memory[], ranked: Aw
     ...(semantic === undefined ? {} : { semantic: { ...semantic, cosine: displayScore(semantic.cosine), prior_boost: displayScore(semantic.prior_boost) } }),
   }));
   const receipt = randomBytes(12).toString('hex');
-  const packet = recallPacket(rows, memories, query, limit, ranked.note, receipt);
+  const packet = recallPacket(rows, memories, query, limit, ranked.note, receipt, visibleRows.length - rankedRows.length);
   const emitted = packet.memories!.map(row => current.find(memory => memory.slug === row.slug)!);
   if (emitted.some(item => item.recalls === Number.MAX_SAFE_INTEGER)) throw new MemoryError('counter', 'Recall counter exhausted', 'Archive this memory or migrate its counter before recalling again');
   // These reads share one writer lease; concurrent commit fences can exhaust
@@ -201,8 +226,8 @@ export async function recall(query: string, options: MemoryOptions & SemanticOpt
   throw new MemoryError('conflict', 'Memory corpus kept changing during semantic recall', 'Retry when concurrent memory writes settle, or use --semantic off');
 }
 /** Pack compact rows in rank order first, then spend spare tokens on marked excerpts. */
-export function recallPacket(rows: RecallRow[], memories: readonly Memory[], query: string, limit: number, note?: string, receipt?: string): Packet {
-  const render = (selected: RecallRow[], omitted: number) => ({ memories: selected, omitted, complete: true as const, ...(receipt === undefined ? {} : { recall: receipt }), ...(note === undefined ? {} : { note }) });
+export function recallPacket(rows: RecallRow[], memories: readonly Memory[], query: string, limit: number, note?: string, receipt?: string, unrelated = 0): Packet {
+  const render = (selected: RecallRow[], omitted: number) => ({ memories: selected, omitted, ...(unrelated === 0 ? {} : { unrelated }), complete: true as const, ...(receipt === undefined ? {} : { recall: receipt }), ...(note === undefined ? {} : { note }) });
   // Compact even the first description until its row fits; never skip a higher-ranked row.
   const firstRender = (selected: RecallRow[]) => render(selected, rows.length - selected.length);
   const compact = rows.map(row => ({ ...row }));

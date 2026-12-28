@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Recall finds other forms of a word and leaves out the unrelated ([pm-memory-recall-word-forms](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/features/pm-memory-recall-word-forms.toon))
+
 ## 2026.12.27 - 2026-12-27
 
 No changes.
