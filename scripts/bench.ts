@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SEMANTIC_PRIOR_WEIGHT, hybridScored, scored } from '../src/memory.ts';
-import { digest, words } from '../src/core.ts';
+import { digest, packetTokens, words } from '../src/core.ts';
 import { embeddingText, LexicalProvider, OllamaProvider } from '../src/embeddings.ts';
 import type { EmbeddingProvider } from '../src/embeddings.ts';
 import type { Memory } from '../src/types.ts';
@@ -119,6 +119,29 @@ async function measure(name: string, workspace: string, provider: EmbeddingProvi
   const result = await benchmark(JSON.parse(source) as RecallFixture, workspace, provider, options);
   return { fixtureSha256: digest(source), ...result };
 }
+/** What lexical recall admits when half of the memories only look like an answer. */
+export interface LookalikeMetrics {
+  /** Number of queries, each with one relevant memory. */
+  queries: number;
+  /** Relevant memories that recall returns. */
+  found: number;
+  /** Returned memories that are no answer. A gain in `found` must not hide them. */
+  falsePositives: number;
+  /** Tokens of the returned relevant rows and of the rows that are no answer, in the estimate of the host. */
+  packetTokens: { relevant: number; unrelated: number };
+}
+/** Count what recall returns for each query, not only where the answer ranks: every other row costs tokens and misleads. */
+export function lookalikes(fixture: RecallFixture, now = Date.now()): LookalikeMetrics {
+  const memories = fixtureMemories(fixture);
+  const result: LookalikeMetrics = { queries: fixture.queries.length, found: 0, falsePositives: 0, packetTokens: { relevant: 0, unrelated: 0 } };
+  for (const { query, gold } of fixture.queries) for (const { item, lexical } of scored(memories, query, now)) {
+    if (lexical === 0) continue;
+    const relevant = gold.includes(item.slug);
+    if (relevant) result.found++; else result.falsePositives++;
+    result.packetTokens[relevant ? 'relevant' : 'unrelated'] += packetTokens({ slug: item.slug, kind: item.kind, title: item.title });
+  }
+  return result;
+}
 /** Run a reproducible local-only measurement; unavailable models fail explicitly. */
 export async function runBench(args: string[]): Promise<void> {
   const fallback = args.includes('--lexical-only');
@@ -130,7 +153,9 @@ export async function runBench(args: string[]): Promise<void> {
     const paraphrases = await measure('recall', workspace, provider, { fallback, now, split: true });
     const identifiers = await measure('recall-identifiers', workspace, provider, { fallback, now });
     if (paraphrases.model !== identifiers.model) throw new Error('Embedding model changed during benchmark');
-    console.log(JSON.stringify({ referenceTime, ...paraphrases, identifiers }, null, 2));
+    const pairs = JSON.parse(await readFile(new URL('../bench/recall-lookalikes.json', import.meta.url), 'utf8')) as Record<'design' | 'heldOut', RecallFixture>;
+    const similar = { design: lookalikes(pairs.design, now), heldOut: lookalikes(pairs.heldOut, now) };
+    console.log(JSON.stringify({ referenceTime, ...paraphrases, identifiers, lookalikes: similar }, null, 2));
   } finally { await rm(workspace, { recursive: true, force: true }); }
 }
 if (isMainInvocation(process.argv, import.meta.url)) await runBench(process.argv.slice(2));

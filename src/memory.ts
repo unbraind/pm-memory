@@ -1,3 +1,4 @@
+import { sameWord } from './word-forms.ts';
 import { contentRevision } from './content.ts';
 import { isCanceled, statusRegistry } from './lifecycle.ts';
 import { randomBytes } from 'node:crypto';
@@ -67,13 +68,6 @@ function recallPrior(item: Memory, now: number): number {
 }
 /** What another form of a word earns compared with the word itself. */
 const WORD_FORM_WEIGHT = 0.8;
-/** Recognize forms of one word, such as "photo" and "photos" or "deleting" and "deletion", by their common beginning. No word list is needed, and codes with digits never match. */
-function sameWord(left: string, right: string): boolean {
-  if (/\P{L}/u.test(left + right)) return false;
-  let common = 0;
-  while (common < left.length && left[common] === right[common]) common++;
-  return common >= 4 && common >= 0.6 * Math.max(left.length, right.length);
-}
 /** Find the words of a text that answer a query term, with the weight of each. */
 function answers(term: string, vocabulary: Iterable<string>): Map<string, number> {
   const found = new Map<string, number>();
