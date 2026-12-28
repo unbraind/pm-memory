@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Recall takes police for policy ([pm-memory-lookalike-words](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-lookalike-words.toon))
+
+### Dependencies
+
+- Bump @babel/eslint-parser ([#215](https://github.com/unbraind/pm-memory/pull/215))
+- Bump unbraind/pm-ops/.github/workflows/daily-release.yml ([#213](https://github.com/unbraind/pm-memory/pull/213))
+- Bump the pm-toolchain group with 3 updates ([#214](https://github.com/unbraind/pm-memory/pull/214))
+
 ## 2026.12.28 - 2026-12-28
 
 ### Added

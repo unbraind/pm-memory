@@ -1,0 +1,32 @@
+id: pm-memory-lookalike-words
+title: Recall takes police for policy
+description: "Lexical recall treated two words with the same beginning as forms of one word. A query for policy returned a memory about the police, event returned even, command returned comma. That spends the budget of a packet and misleads. It also missed forms with a short common beginning, such as assign and assignment."
+type: Issue
+status: closed
+priority: 1
+tags: []
+created_at: "2026-12-28T20:34:22.645Z"
+updated_at: "2026-12-28T20:34:34.705Z"
+closed_at: "2026-12-28T20:34:33.553Z"
+completed_at: "2026-12-28T20:34:33.553Z"
+author: claude-orchestrator
+estimated_minutes: 120
+acceptance_criteria: "policy does not find police; photo deletion still finds deleting photos; codes and pinned guidance behave as before; the benchmark counts returned memories that are no answer and their tokens, with a half that was not in view; no ranking half gets worse in recall"
+repro_steps: "Store The police station opens at noon and recall policy with semantic off: the memory is returned."
+resolution: "Two words are forms of one word when they have a common stem and endings that belong together. In the held-out lookalike pairs, other memories that recall returns fall from 4 to 1, and all 12 answers are still found. Forms with a short common stem, such as assign and assignment, are found now."
+expected_result: Only other forms of the query word are found.
+actual_result: policy returns nothing in the example of the issue (test/word-forms.test.ts); recall@5 of both ranking halves is unchanged.
+dependencies[1]{id,kind,created_at,author,source_kind,author_source}:
+  pm-memory-github-f33c4a70a040-211,related,"2026-12-28T20:34:22.645Z",claude-orchestrator,"cli:create:dep",detected
+files[5]{path,scope}:
+  bench/recall-lookalikes.json,project
+  scripts/bench.ts,project
+  src/memory.ts,project
+  src/word-forms.ts,project
+  test/word-forms.test.ts,project
+tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
+  node --test test/word-forms.test.ts,project,120,claude-orchestrator,"2026-12-28T20:34:31.949Z",local_mutation,fix/unrelated-word-forms
+docs[1]{path,scope}:
+  README.md,project
+close_reason: "Recall finds other forms of a word by endings that belong together, not by a common beginning"
+body: ""

@@ -1,0 +1,399 @@
+{
+ "description": "Invented memories in pairs: one has another form of the query word, the other a different word with the same beginning. The rule for word forms was written with the pairs in design in view. The pairs in heldOut were written afterwards and measured once.",
+ "design": {
+  "memories": [
+   {
+    "slug": "refund-policy",
+    "title": "Refund policy allows thirty days",
+    "body": "Refund policy allows thirty days."
+   },
+   {
+    "slug": "other-police",
+    "title": "The police station opens at noon",
+    "body": "The police station opens at noon."
+   },
+   {
+    "slug": "accept-change",
+    "title": "Two reviewers accept every change",
+    "body": "Two reviewers accept every change."
+   },
+   {
+    "slug": "other-access",
+    "title": "Guests access the network by voucher",
+    "body": "Guests access the network by voucher."
+   },
+   {
+    "slug": "webhook-event",
+    "title": "Webhook event payloads stay below one megabyte",
+    "body": "Webhook event payloads stay below one megabyte."
+   },
+   {
+    "slug": "other-even",
+    "title": "Release numbers are even",
+    "body": "Release numbers are even."
+   },
+   {
+    "slug": "bank-import",
+    "title": "Nightly import of bank statements",
+    "body": "Nightly import of bank statements."
+   },
+   {
+    "slug": "other-important",
+    "title": "Important dates hang on the wall",
+    "body": "Important dates hang on the wall."
+   },
+   {
+    "slug": "supplier",
+    "title": "Supplier contract ends in June",
+    "body": "Supplier contract ends in June."
+   },
+   {
+    "slug": "other-control",
+    "title": "Volume control sits behind the panel",
+    "body": "Volume control sits behind the panel."
+   },
+   {
+    "slug": "invoices",
+    "title": "Generate invoices on the first weekday",
+    "body": "Generate invoices on the first weekday."
+   },
+   {
+    "slug": "other-general",
+    "title": "General cleaning happens on Friday",
+    "body": "General cleaning happens on Friday."
+   },
+   {
+    "slug": "backups",
+    "title": "Compare both backups weekly",
+    "body": "Compare both backups weekly."
+   },
+   {
+    "slug": "other-company",
+    "title": "Company outing in September",
+    "body": "Company outing in September."
+   },
+   {
+    "slug": "restart",
+    "title": "Restart command for the printer",
+    "body": "Restart command for the printer."
+   },
+   {
+    "slug": "other-comma",
+    "title": "Comma separates the columns",
+    "body": "Comma separates the columns."
+   },
+   {
+    "slug": "night-desk",
+    "title": "Emergency contact is the night desk",
+    "body": "Emergency contact is the night desk."
+   },
+   {
+    "slug": "other-contain",
+    "title": "Crates contain spare cables",
+    "body": "Crates contain spare cables."
+   },
+   {
+    "slug": "airplane",
+    "title": "Airplane mode during landing",
+    "body": "Airplane mode during landing."
+   },
+   {
+    "slug": "other-model",
+    "title": "Model railway in the basement",
+    "body": "Model railway in the basement."
+   },
+   {
+    "slug": "rotation",
+    "title": "Rotate each secret quarterly",
+    "body": "Rotate each secret quarterly."
+   },
+   {
+    "slug": "other-secretary",
+    "title": "Secretary keeps the visitor list",
+    "body": "Secretary keeps the visitor list."
+   },
+   {
+    "slug": "iso-list",
+    "title": "Country codes follow the ISO list",
+    "body": "Country codes follow the ISO list."
+   },
+   {
+    "slug": "other-counter",
+    "title": "Counter service closes early",
+    "body": "Counter service closes early."
+   }
+  ],
+  "queries": [
+   {
+    "query": "policies",
+    "gold": [
+     "refund-policy"
+    ]
+   },
+   {
+    "query": "accepting",
+    "gold": [
+     "accept-change"
+    ]
+   },
+   {
+    "query": "events",
+    "gold": [
+     "webhook-event"
+    ]
+   },
+   {
+    "query": "imports",
+    "gold": [
+     "bank-import"
+    ]
+   },
+   {
+    "query": "contracts",
+    "gold": [
+     "supplier"
+    ]
+   },
+   {
+    "query": "generated",
+    "gold": [
+     "invoices"
+    ]
+   },
+   {
+    "query": "comparing",
+    "gold": [
+     "backups"
+    ]
+   },
+   {
+    "query": "commands",
+    "gold": [
+     "restart"
+    ]
+   },
+   {
+    "query": "contacts",
+    "gold": [
+     "night-desk"
+    ]
+   },
+   {
+    "query": "modes",
+    "gold": [
+     "airplane"
+    ]
+   },
+   {
+    "query": "secrets",
+    "gold": [
+     "rotation"
+    ]
+   },
+   {
+    "query": "countries",
+    "gold": [
+     "iso-list"
+    ]
+   }
+  ]
+ },
+ "heldOut": {
+  "memories": [
+   {
+    "slug": "lab-book",
+    "title": "Experiment notes stay in the lab book",
+    "body": "Experiment notes stay in the lab book."
+   },
+   {
+    "slug": "other-experience",
+    "title": "Experience with forklifts is required",
+    "body": "Experience with forklifts is required."
+   },
+   {
+    "slug": "renewal",
+    "title": "Cancel the subscription before renewal",
+    "body": "Cancel the subscription before renewal."
+   },
+   {
+    "slug": "other-cancer",
+    "title": "Cancer research gets the donation",
+    "body": "Cancer research gets the donation."
+   },
+   {
+    "slug": "feed",
+    "title": "Animal feed arrives on Tuesdays",
+    "body": "Animal feed arrives on Tuesdays."
+   },
+   {
+    "slug": "other-animated",
+    "title": "Animated banners slow the page",
+    "body": "Animated banners slow the page."
+   },
+   {
+    "slug": "storeroom",
+    "title": "Organize the storeroom by colour",
+    "body": "Organize the storeroom by colour."
+   },
+   {
+    "slug": "other-organic",
+    "title": "Organic waste goes into the green bin",
+    "body": "Organic waste goes into the green bin."
+   },
+   {
+    "slug": "lists",
+    "title": "Passenger lists are deleted after a week",
+    "body": "Passenger lists are deleted after a week."
+   },
+   {
+    "slug": "other-passage",
+    "title": "Passage between the halls is closed",
+    "body": "Passage between the halls is closed."
+   },
+   {
+    "slug": "garden",
+    "title": "Community garden needs volunteers",
+    "body": "Community garden needs volunteers."
+   },
+   {
+    "slug": "other-communication",
+    "title": "Communication with the tower uses channel four",
+    "body": "Communication with the tower uses channel four."
+   },
+   {
+    "slug": "badge",
+    "title": "Hospital visits need a badge",
+    "body": "Hospital visits need a badge."
+   },
+   {
+    "slug": "other-hospitality",
+    "title": "Hospitality suite is on the third floor",
+    "body": "Hospitality suite is on the third floor."
+   },
+   {
+    "slug": "stall",
+    "title": "Market stall opens at dawn",
+    "body": "Market stall opens at dawn."
+   },
+   {
+    "slug": "other-marketing",
+    "title": "Marketing sends the newsletter",
+    "body": "Marketing sends the newsletter."
+   },
+   {
+    "slug": "van",
+    "title": "Insure the van before the trip",
+    "body": "Insure the van before the trip."
+   },
+   {
+    "slug": "other-insurgent",
+    "title": "Insurgent theatre group rents the stage",
+    "body": "Insurgent theatre group rents the stage."
+   },
+   {
+    "slug": "usernames",
+    "title": "Character limits apply to usernames",
+    "body": "Character limits apply to usernames."
+   },
+   {
+    "slug": "other-charcoal",
+    "title": "Charcoal is stored outside",
+    "body": "Charcoal is stored outside."
+   },
+   {
+    "slug": "monthly",
+    "title": "Interest is charged monthly",
+    "body": "Interest is charged monthly."
+   },
+   {
+    "slug": "other-interior",
+    "title": "Interior paint dries slowly",
+    "body": "Interior paint dries slowly."
+   },
+   {
+    "slug": "survey",
+    "title": "Conduct the survey in spring",
+    "body": "Conduct the survey in spring."
+   },
+   {
+    "slug": "other-conduit",
+    "title": "Conduit for cables runs under the floor",
+    "body": "Conduit for cables runs under the floor."
+   }
+  ],
+  "queries": [
+   {
+    "query": "experiments",
+    "gold": [
+     "lab-book"
+    ]
+   },
+   {
+    "query": "cancelling",
+    "gold": [
+     "renewal"
+    ]
+   },
+   {
+    "query": "animals",
+    "gold": [
+     "feed"
+    ]
+   },
+   {
+    "query": "organizing",
+    "gold": [
+     "storeroom"
+    ]
+   },
+   {
+    "query": "passengers",
+    "gold": [
+     "lists"
+    ]
+   },
+   {
+    "query": "communities",
+    "gold": [
+     "garden"
+    ]
+   },
+   {
+    "query": "hospitals",
+    "gold": [
+     "badge"
+    ]
+   },
+   {
+    "query": "markets",
+    "gold": [
+     "stall"
+    ]
+   },
+   {
+    "query": "insuring",
+    "gold": [
+     "van"
+    ]
+   },
+   {
+    "query": "characters",
+    "gold": [
+     "usernames"
+    ]
+   },
+   {
+    "query": "interests",
+    "gold": [
+     "monthly"
+    ]
+   },
+   {
+    "query": "conducted",
+    "gold": [
+     "survey"
+    ]
+   }
+  ]
+ }
+}
