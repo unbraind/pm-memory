@@ -34,7 +34,7 @@ function uncertainSentence(content: string, index: number): boolean {
   if (next >= 0 && /^\s*(?:```|~~~)/.test(content.slice(next + 1))) return true;
   const line = content.slice(content.lastIndexOf('\n', index) + 1, content.indexOf('\n', index) < 0 ? content.length : content.indexOf('\n', index));
   if (line.includes('node_modules/') || /gitignore.*(?:block|pattern)|(?:block|pattern).*gitignore/i.test(line)) return true;
-  return /(?<![\w/.-])(?:deleted|removed|gone|missing|absent|nonexistent|obsolete|historical|hypothetical|example|e\.g\.|fixture|temporary|scratch(?:pad)?|retired|rename|renamed|propos(?:e|ed|al)|planned|would|could|does not exist|no longer|do not use|never use|don't use|not in|tmp)(?![\w/-]|\.\w)/i.test(line.replace(/`[^`]*`|[\w$]+\(\)/g, ''));
+  return /(?<![\w/.-])(?:deleted|removed|gone|missing|absent|nonexistent|obsolete|historical|hypothetical|example|e\.g\.|fixture|temporary|scratch(?:pad)?|retired|rename|renamed|propos(?:e|ed|al)|planned|would|could|does not exist|no longer|do not use|never use|don't use|not in|tmp)(?![\w/-]|\.\w)/i.test(line.replace(/`[^`]*`|(?<![\w$])[\w$]+\(\)/g, ''));
 }
 /** Classify a complete path-like token before considering any of its substrings. */
 function pathType(value: string, prefix: string): Claim['type'] | undefined {
@@ -47,8 +47,11 @@ function pathType(value: string, prefix: string): Claim['type'] | undefined {
   if (parts.length === 2 && parts.every(part => /^[\w.-]+$/.test(part))) return 'repo';
   return undefined;
 }
+/** No path, address or symbol is longer. Data without spaces is, and would be read again from each of its letters. */
+const CLAIM_LENGTH_LIMIT = 2048;
 /** Extract nonoverlapping typed claims; uncertain file mentions never establish confident absence. */
-export function extractClaims(content: string): Claim[] {
+export function extractClaims(text: string): Claim[] {
+  const content = text.replace(/\S+/g, run => run.length > CLAIM_LENGTH_LIMIT ? ' '.repeat(run.length) : run);
   const claims: Claim[] = [];
   const expression = /https?:\/\/[^\s<>"'`\])]+|(?:@[a-z0-9_-]+\/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?|@[\w-]+\/[\w.-]+(?:\/[\w.*{},<>?-]+)*\/?|[\w.-]+(?:\/[\w.*{},<>?-]+)+\/?|(?:~?\/|\.\.?\/)[\w.*{},<>?-]+(?:\/[\w.*{},<>?-]+)*\/?|--[a-z][a-z0-9-]*(?:\/--[a-z][a-z0-9-]*)*|[A-Za-z_$][\w$]*\(\)|[\w.*?{}<>-]+\.[a-z][a-z0-9]*/gi;
   for (const match of content.matchAll(expression)) {

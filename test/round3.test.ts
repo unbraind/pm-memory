@@ -89,3 +89,13 @@ test('round three indexed paths that disappear remain unknown', async t => {
   const result = await checkClaim({ type: 'file', value: 'src/raced.ts' }, root, false, source);
   assert.equal(result.verdict, 'unknown'); assert.equal(result.reason, 'Indexed path changed during verification');
 });
+
+test('data without spaces makes no claims and does not hold up the check', () => {
+  const claims = (text: string) => extractClaims(text).map(claim => claim.value);
+  const started = performance.now();
+  // Every letter was a new start for several patterns: almost eight seconds for this memory.
+  assert.deepEqual(claims(`See \`src/first.ts\`. ${'a'.repeat(64_000)} See \`src/second.ts\`.`), ['src/first.ts', 'src/second.ts']);
+  assert.ok(performance.now() - started < 2_000);
+  const longest = `src/${'a'.repeat(2_048 - 9)}.ts`;
+  assert.deepEqual(claims(`\`${longest}\``), [longest], 'a path up to the limit is a claim');
+});
