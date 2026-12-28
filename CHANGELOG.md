@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- A memory with data without spaces holds up the check ([pm-memory-linear-claims](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-linear-claims.toon))
 - Recall takes police for policy ([pm-memory-lookalike-words](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-lookalike-words.toon))
 
 ### Dependencies

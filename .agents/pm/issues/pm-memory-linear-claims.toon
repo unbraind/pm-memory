@@ -1,0 +1,25 @@
+id: pm-memory-linear-claims
+title: A memory with data without spaces holds up the check
+description: "The check reads paths, addresses and symbols out of a memory. Several patterns tried every letter of a long word as a start, so 32,000 characters of data without spaces, for example an encoded picture, took almost eight seconds."
+type: Issue
+status: closed
+priority: 2
+tags: []
+created_at: "2026-12-28T21:35:52.058Z"
+updated_at: "2026-12-28T21:35:59.266Z"
+closed_at: "2026-12-28T21:35:58.100Z"
+completed_at: "2026-12-28T21:35:58.100Z"
+author: claude-orchestrator
+estimated_minutes: 30
+acceptance_criteria: A long hostile text is read in one pass; ordinary texts give the same result; a test fails with the earlier pattern
+repro_steps: "Run the test with the earlier pattern: it takes eight seconds for half as many characters, thirty for 65,000 characters."
+resolution: "A run of more than 2,048 characters without a space is no claim and is left out before the patterns read the text. The pattern for symbols starts where a word starts."
+expected_result: "The time grows with the length of the text, not with its square."
+actual_result: "64,000 letters between two paths are read in milliseconds, and both paths are found (test/round3.test.ts)."
+files[2]{path,scope}:
+  src/verify.ts,project
+  test/round3.test.ts,project
+tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
+  node --test test/round3.test.ts,project,240,claude-orchestrator,"2026-12-28T21:35:56.603Z",local_mutation,fix/linear-claims
+close_reason: "A run of more than 2,048 characters without a space is no claim and is left out before the patterns read the text. The pattern for symbols starts where a word starts."
+body: ""
