@@ -185,6 +185,6 @@ test('recall preflights every emitted ledger before changing any counter', async
   const second = await remember('Guidance beta about validation', { ...options, kind: 'reference', slug: 'beta' });
   await store.fields(second.id, { utility: '{broken' });
   const before = await snapshot(workspace);
-  await assert.rejects(recall('alpha release', options), refusal('schema'));
+  await assert.rejects(recall('alpha release guidance', options), refusal('schema'));
   assert.deepEqual(await snapshot(workspace), before);
 });

@@ -67,7 +67,7 @@ test('recall preflights every emitted counter before writing any increments', as
   const second = await remember('Other lower ranked guidance', { ...options, kind: 'reference', slug: 'second' });
   await store.fields(second.id, { recalls: Number.MAX_SAFE_INTEGER });
   const before = await snapshot(options.workspace);
-  await assert.rejects(recall('needle', { ...options, budget: 1500 }), /Recall counter exhausted/);
+  await assert.rejects(recall('needle guidance', { ...options, budget: 1500 }), /Recall counter exhausted/);
   assert.deepEqual(await snapshot(options.workspace), before);
   assert.equal((await store.read()).find(row => row.slug === 'first')!.recalls, 0);
 });

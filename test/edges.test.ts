@@ -28,7 +28,7 @@ test('sparse SDK Knowledge metadata uses documented defaults without active exte
   await client.run('create', { options: { title: 'Sparse default memory', type: 'Knowledge', ...metadata({ slug: 'sparse', kind: 'reference' }) } });
   const memories = await store.read(); assert.equal(memories[0].recalls, 0); assert.equal(memories[0].verdict, 'unknown');
   assert.equal(memories[0].source, 'native:item'); assert.equal(memories[0].why, ''); assert.equal(memories[0].how, '');
-  assert.ok((await recall('unmatched', options)).memories!.length > 0);
+  assert.ok((await recall('sparse', options)).memories!.length > 0);
   await remember('Second feedback guidance', { ...options, kind: 'feedback', slug: 'feedback' });
   await remember('Third user preference', { ...options, kind: 'user', slug: 'user' });
   const rows = await store.read();

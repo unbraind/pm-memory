@@ -194,7 +194,7 @@ test('stacked auto fallback preserves labelled validity and provenance after exp
     }
     return inputs.map(() => [1, 0]);
   } };
-  const packet = await recall('release policy', { ...options, provider, semantic: 'auto', validity: 'label', budget: 800 });
+  const packet = await recall('release policy guidance', { ...options, provider, semantic: 'auto', validity: 'label', budget: 800 });
   assert.equal(queries, 5); assert.match(packet.note!, /corpus kept changing; using lexical ranking/);
   const policy = packet.memories!.find(row => row.slug === 'policy');
   assert.ok(policy); assert.equal(policy.validity, 'expired'); assert.equal(policy.valid_from, from); assert.equal(policy.valid_until, until);

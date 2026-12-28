@@ -38,7 +38,7 @@ export function text(value: unknown): string {
 }
 /** Validate the semantic class before any tracker writes. */
 export function kind(value: unknown): MemoryKind {
-  if (!KINDS.includes(value as MemoryKind)) throw new MemoryError('invalid', 'Unsupported memory kind', 'Use user, feedback, project or reference');
+  if (!KINDS.includes(value as MemoryKind)) throw new MemoryError('invalid', value === undefined ? 'Memory kind is missing' : 'Unsupported memory kind', 'Set --kind to user, feedback, project or reference');
   return value as MemoryKind;
 }
 /** Validate a finite positive token budget before any tracker writes. */

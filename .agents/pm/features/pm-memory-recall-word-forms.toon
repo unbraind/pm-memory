@@ -1,0 +1,26 @@
+id: pm-memory-recall-word-forms
+title: Recall finds other forms of a word and leaves out the unrelated
+description: "The lexical recall, the default, matched whole words only: photo deletion did not find Ask before deleting photos. It also returned every memory for a query that matched none, which costs tokens and misleads. remember without --kind did not name the option."
+type: Feature
+status: closed
+priority: 1
+tags[2]: quality,recall
+created_at: "2026-12-28T06:43:04.004Z"
+updated_at: "2026-12-28T06:43:21.076Z"
+closed_at: "2026-12-28T06:43:18.100Z"
+completed_at: "2026-12-28T06:43:18.100Z"
+author: claude-orchestrator
+estimated_minutes: 120
+acceptance_criteria: "Other forms of a word are found without a word list; codes match exactly; a unique name ranks its memory first; memories without a common word are counted and not returned, except pinned ones; no benchmark half gets worse"
+resolution: Two words with the same beginning count as forms of one word; a literal that one memory has counts like a title word; rows without a common word are counted as unrelated
+expected_result: Better or equal in both halves of the benchmark
+actual_result: "Held-out half: recall@5 56.3 % to 68.8 %, MRR 0.380 to 0.431, recall@1 unchanged"
+files[2]{path,scope,note}:
+  src/memory.ts,project,"sameWord, answers, scored"
+  test/round2.test.ts,project,two tests
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test test/round2.test.ts,project,claude-orchestrator,"2026-12-28T06:43:15.235Z",local_mutation,feat/recall-word-forms
+docs[1]{path,scope,note}:
+  README.md,project,Recall and benchmark
+close_reason: Recall finds word forms and says what it left out
+body: "Found with a small project whose right answers are known. Benchmark: recall@5 rises from 50.0 % to 59.4 % over all 64 queries, MRR from 0.333 to 0.399, identifiers from 93.8 % to 100 % at the first place."

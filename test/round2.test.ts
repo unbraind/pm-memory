@@ -127,6 +127,30 @@ test('bounded evidence failures remain unknown or refuse, and contextual missing
   assert.equal(checked.stale, 1); assert.match(checked.results[0].claims.find(claim => claim.type === 'symbol')!.reason!, /symbol absent in \d+ files searched/);
 });
 
+test('recall finds other forms of a word and leaves out what shares no word with the query', async t => {
+  const { options } = await tracker(t);
+  await remember('Ask before deleting photos', { ...options, kind: 'feedback', slug: 'photos' });
+  await remember('The weather key expires in March', { ...options, kind: 'project', slug: 'key' });
+  await remember('Codes: E1234 E1235', { ...options, kind: 'reference', slug: 'codes' });
+  const found = async (query: string) => { const { memories, unrelated } = await recall(query, options); return [memories!.map(row => row.slug).sort(), unrelated]; };
+  assert.deepEqual(await found('photo deletion'), [['photos'], 2]);
+  assert.deepEqual(await found('when do the keys expire'), [['key'], 2]);
+  assert.deepEqual(await found('E1236'), [[], 3], 'a code has no other forms');
+  assert.deepEqual(await found('Codes key photos'), [['codes', 'key', 'photos'], undefined]);
+  await remember('Speak plainly', { ...options, kind: 'user', slug: 'plain', pin: true });
+  assert.deepEqual(await found('frost'), [['plain'], 3], 'standing guidance always counts');
+  await assert.rejects(remember('No kind', options as never), { message: 'Memory kind is missing', remedy: 'Set --kind to user, feedback, project or reference' });
+});
+
+test('an exact word that one memory has ranks it first, and an excerpt starts at another form of the word', async t => {
+  const { options, store } = await tracker(t);
+  await remember('Retry policy of the batch job', { ...options, kind: 'project', slug: 'policy' });
+  await remember(`Notes ${'filler '.repeat(120)} the batch marker is QZ_BATCH_MARK, set by the scheduler`, { ...options, kind: 'project', slug: 'notes' });
+  assert.equal(rank(await store.read(), 'retry QZ_BATCH_MARK')[0].slug, 'notes');
+  const { memories } = await recall('schedulers', options);
+  assert.match(memories![0].text!, /^(?!Notes).*set by the scheduler \[…truncated/s);
+});
+
 test('ranking distinguishes title, description, slug and body evidence', async t => {
   const { options, store } = await tracker(t); await remember('Baseline neutral fact', { ...options, kind: 'reference', slug: 'base' });
   const base = (await store.read())[0];

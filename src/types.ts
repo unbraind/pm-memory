@@ -162,6 +162,8 @@ export interface Packet {
   estimated_tokens: number;
   /** Memories removed by the declared budget. */
   omitted: number;
+  /** Memories that a recall left out because they share no word with the query; absent when there are none. */
+  unrelated?: number;
   /** Completeness of the underlying SDK read. */
   complete: true;
   /** Ranked recall rows, absent for indexes. */

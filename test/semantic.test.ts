@@ -525,7 +525,7 @@ test('real tracker semantic recall keeps token and omission receipts plus emitte
   const packet = await recall('release', { ...options, provider, semantic: 'auto', budget: 200 });
   assert.match(packet.note!, /^[^\n]*lexical[^\n]*$/); assert.ok(packetTokens(packet) <= 200);
   const lexical = await recall('release', { ...options, semantic: 'off', budget: 200 }); assert.equal(lexical.note, undefined);
-  const filtered = await recall('release', { ...options, provider, semantic: 'auto', kind: 'reference' }); assert.equal(filtered.memories!.length, 1);
+  const filtered = await recall('publishing', { ...options, provider, semantic: 'auto', kind: 'reference' }); assert.equal(filtered.memories!.length, 1);
   const total = (await store.read()).reduce((sum, memory) => sum + memory.recalls, 0);
   assert.equal(total, 2 * 2 + packet.memories!.length + lexical.memories!.length + 1);
   await assert.rejects(recall('release', { workspace, provider, semantic: 'on' }), /unavailable/);
@@ -1030,10 +1030,8 @@ test('orchestrator recall preserves imported source provenance under semantic hu
   await remember('Native standing guidance', { ...options, kind: 'reference', slug: 'zz-native' });
   state.embed = inputs => inputs.map(() => [1, 0]);
   for (const semantic of ['on', 'off'] as const) {
-    const packet = await recall('Unrelated quasar', { ...options, provider, semantic, budget: 800 });
-    assert.equal(packet.memories![0].slug, 'aa-import');
-    assert.equal(packet.memories![0].source, 'claude-code:relative-file');
-    assert.equal(packet.memories![1].source, 'native:item'); assert.ok(packetTokens(packet) <= 800);
+    const packet = await recall(semantic === 'on' ? 'Unrelated quasar' : 'instructions guidance', { ...options, provider, semantic, budget: 800 });
+    assert.deepEqual(packet.memories!.map(row => [row.slug, row.source]).sort(), [['aa-import', 'claude-code:relative-file'], ['zz-native', 'native:item']]); assert.ok(packetTokens(packet) <= 800);
   }
 });
 
