@@ -1,21 +1,24 @@
 id: pm-memory-github-f33c4a70a040-211
 title: Lexical recall treats unrelated words with a common prefix as inflections
-description: "GH issue #211: https://github.com/unbraind/pm-memory/issues/211 · author @unbraind · created 2026-12-28T08:31:24Z · updated 2026-12-28T10:18:12Z"
+description: "GH issue #211: https://github.com/unbraind/pm-memory/issues/211 · author @unbraind · state reason completed · created 2026-12-28T08:31:24Z · updated 2026-12-29T09:31:39Z"
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-memory#211","github_author:unbraind"
 created_at: "2026-12-28T08:31:24Z"
-updated_at: "2026-12-28T11:40:30.883Z"
+updated_at: "2026-12-29T11:13:59.866Z"
+closed_at: "2026-12-28T20:57:15Z"
+completed_at: "2026-12-28T20:57:15Z"
 author: pm-github
-github_close_reason: ""
-github_closed_at: ""
+close_reason: "Closed on GitHub as completed on 2026-12-28T20:57:15Z; closing PR https://github.com/unbraind/pm-memory/pull/217 (\"Find other forms of a word by their endings, not by a common beginning\")"
+github_close_reason: "Closed on GitHub as completed on 2026-12-28T20:57:15Z; closing PR https://github.com/unbraind/pm-memory/pull/217 (\"Find other forms of a word by their endings, not by a common beginning\")"
+github_closed_at: "2026-12-28T20:57:15Z"
 github_created_at: "2026-12-28T08:31:24Z"
 github_link_only: false
 github_number: 211
 github_release: ""
-github_state: open
-github_state_reason: unspecified
-github_updated_at: "2026-12-28T10:18:12Z"
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-12-29T09:31:39Z"
 github_url: "https://github.com/unbraind/pm-memory/issues/211"
-body: "### Reproduced on main\n\nExact commit [`f12a04ba`](https://github.com/unbraind/pm-memory/commit/f12a04ba0affda020fadcc0099ca1c028f967cba), Linux Node 24.24, disposable tracker, no embedding provider. Latest npm at the check was `2026.12.27`; this is a source regression, not a claim about that published tarball.\n\n1. Using `remember` with `kind: 'reference'`, store three unpinned memories: `The police station opens at noon` (`station`), `The weather journal has a new entry` (`weather`), and `Delete the duplicate photos` (`photos`).\n2. Call `recall('photo deletion', { ...options, semantic: 'off' })`. The positive control returns just `photos`.\n3. Call `recall('policy', { ...options, semantic: 'off' })`. It returns `station` and `unrelated: 2`; it should return no rows and `unrelated: 3`.\n\n`sameWord` treats the five-letter common prefix of `policy` and `police` as an inflection. This can spend packet budget on unrelated text and present it to an agent as relevant evidence. [Original PR reproduction](https://github.com/unbraind/pm-memory/pull/210#issuecomment-8142959114) and [accepted recall goal](https://github.com/unbraind/pm-memory/blob/f12a04ba0affda020fadcc0099ca1c028f967cba/.agents/pm/features/pm-memory-recall-word-forms.toon).\n\n### Acceptance\n\n- Add an end-to-end negative control for `policy`/`police` and retain the positive photo/deletion, exact identifier, and pinned-guidance controls.\n- Include unrelated common-prefix distractors in the held-out ranking evaluation. Report false positives and packet impact alongside recall so a recall gain cannot hide noisy evidence.\n\n---\n\n### GitHub comments (1)\n\n> **@unbraind** (2026-12-28T10:18:12Z)\n>\n> Confirmed in the published `pm-memory@2026.12.28` package, installed with scripts disabled in a clean fixture with Core `.28` (Linux Node 24.24). With semantic lookup off, the public `remember`/`recall` API returned `station` for `policy` (`unrelated: 2`, 296 serialized response bytes), instead of no rows and 3 unrelated. Both `photo deletion` and `weather` each found only the intended record. No live tracker or embedding service was used."
+body: "### Reproduced on main\n\nExact commit [`f12a04ba`](https://github.com/unbraind/pm-memory/commit/f12a04ba0affda020fadcc0099ca1c028f967cba), Linux Node 24.24, disposable tracker, no embedding provider. Latest npm at the check was `2026.12.27`; this is a source regression, not a claim about that published tarball.\n\n1. Using `remember` with `kind: 'reference'`, store three unpinned memories: `The police station opens at noon` (`station`), `The weather journal has a new entry` (`weather`), and `Delete the duplicate photos` (`photos`).\n2. Call `recall('photo deletion', { ...options, semantic: 'off' })`. The positive control returns just `photos`.\n3. Call `recall('policy', { ...options, semantic: 'off' })`. It returns `station` and `unrelated: 2`; it should return no rows and `unrelated: 3`.\n\n`sameWord` treats the five-letter common prefix of `policy` and `police` as an inflection. This can spend packet budget on unrelated text and present it to an agent as relevant evidence. [Original PR reproduction](https://github.com/unbraind/pm-memory/pull/210#issuecomment-8142959114) and [accepted recall goal](https://github.com/unbraind/pm-memory/blob/f12a04ba0affda020fadcc0099ca1c028f967cba/.agents/pm/features/pm-memory-recall-word-forms.toon).\n\n### Acceptance\n\n- Add an end-to-end negative control for `policy`/`police` and retain the positive photo/deletion, exact identifier, and pinned-guidance controls.\n- Include unrelated common-prefix distractors in the held-out ranking evaluation. Report false positives and packet impact alongside recall so a recall gain cannot hide noisy evidence.\n\n---\n\n### GitHub comments (2)\n\n> **@unbraind** (2026-12-28T10:18:12Z)\n>\n> Confirmed in the published `pm-memory@2026.12.28` package, installed with scripts disabled in a clean fixture with Core `.28` (Linux Node 24.24). With semantic lookup off, the public `remember`/`recall` API returned `station` for `policy` (`unrelated: 2`, 296 serialized response bytes), instead of no rows and 3 unrelated. Both `photo deletion` and `weather` each found only the intended record. No live tracker or embedding service was used.\n\n> **@unbraind** (2026-12-29T09:31:38Z)\n>\n> Verified fixed in the published `pm-memory@2026.12.29` tarball, not just on main. In a clean Linux/Node 24.24 fixture with Core `.29`, both versions were installed with lifecycle scripts disabled and run through public `remember`/`recall` with `semantic: 'off'`. The same `policy` query returned the unrelated `station` row on `.28` (296 serialized bytes), and no rows on `.29` (115 bytes). `photo deletion` and `weather` still matched their intended rows. After adding a pinned preference and a literal error code, both were still returned as expected; `policy` returned only the pinned preference. No embedding service or live tracker was used. This confirms the reported regression, not every possible lookalike."
