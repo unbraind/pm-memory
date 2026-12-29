@@ -218,7 +218,15 @@ test('source validation refuses unsupported native revisions and unsafe tracker 
   await mkdir(ambiguous);
   await writeFile(getSettingsPath(ambiguous), settings);
   const packet = await recallTaskFederated(id, { sources: [{ tracker: ambiguous, allowSharing: true }] });
-  assert.deepEqual(packet.sources, [{ tracker: ambiguous, task_id: id, status: 'unavailable', reason: 'tracker_read_failed' }]);
+  // pm 2026.12.26 opens a folder whose name ends in a space as it is written, and this one holds no items.
+  assert.deepEqual(packet.sources, [{ tracker: ambiguous, task_id: id, status: 'unavailable', reason: 'task_missing' }]);
+  // Settings without a prefix or an item format count as those of another tool: pm looks for a tracker below the folder.
+  const foreign = join(source.root, 'editor');
+  await mkdir(foreign);
+  const { id_prefix: _prefix, item_format: _format, ...unmarked } = JSON.parse(settings);
+  await writeFile(getSettingsPath(foreign), JSON.stringify(unmarked));
+  const refused = await recallTaskFederated(id, { sources: [{ tracker: foreign, allowSharing: true }] });
+  assert.deepEqual(refused.sources, [{ tracker: foreign, task_id: id, status: 'unavailable', reason: 'tracker_read_failed' }]);
 
   const schema = join(source.workspace, 'schema', 'fields.json');
   const fields = await readFile(schema, 'utf8');
@@ -232,10 +240,10 @@ test('source validation refuses unsupported native revisions and unsafe tracker 
   await writeFile(item, before.replace(/^id:.+$/m, '$&\npm_format_version: 999'));
   await expectReason('unsupported_version');
   await writeFile(item, before);
-  const foreign = join(dir, 'foreign.toon');
-  await symlink(item, foreign);
+  const linked = join(dir, 'foreign.toon');
+  await symlink(item, linked);
   await expectReason('tracker_read_failed');
-  await unlink(foreign);
+  await unlink(linked);
   await unlink(item);
   await rmdir(dir);
   await symlink(dir, dir);

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Work with pm 2026.12.29 ([pm-memory-pm-2026-12-29](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-pm-2026-12-29.toon))
+
+### Dependencies
+
+- Bump the pm-toolchain group with 2 updates
+
 ## 2026.12.29 - 2026-12-29
 
 ### Fixed

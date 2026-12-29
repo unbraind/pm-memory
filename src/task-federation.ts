@@ -186,10 +186,10 @@ async function readSource(id: string, { tracker, taskId, root, allowSharing }: S
   if (allowSharing !== true) return { ...identity, status: 'ineligible', reason: 'sharing_not_allowed' };
   if (root === undefined) return { ...identity, status: 'unavailable', reason: 'tracker_read_failed' };
   try {
-    await runWithConfigurationOnlySettings(root, () => inspectTracker(root));
     if (resolvePmRoot(process.cwd(), root) !== root) {
       throw new MemoryError('schema', 'Tracker path does not resolve exactly in pm', 'Select a tracker with an unambiguous directory path');
     }
+    await runWithConfigurationOnlySettings(root, () => inspectTracker(root));
     const rank = await runWithActiveExtensions({ path: root, noExtensions: true }, async () => {
       const store = new Store({ workspace: root });
       const items = await readTaskRecallCorpus(store);
