@@ -4,11 +4,12 @@
 
 ### Fixed
 
+- Run the Bun gate of CI Deep at quick depth ([pm-memory-quick-bun-gate](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-quick-bun-gate.toon))
 - Work with pm 2026.12.29 ([pm-memory-pm-2026-12-29](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-pm-2026-12-29.toon))
 
-### Dependencies
+### Closed
 
-- Bump the pm-toolchain group with 2 updates
+- Closed: Lexical recall treats unrelated words with a common prefix as inflections ([pm-memory-github-f33c4a70a040-211](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-github-f33c4a70a040-211.toon))
 
 ## 2026.12.29 - 2026-12-29
 
