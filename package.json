@@ -52,7 +52,7 @@
     "bench": "node scripts/bench.ts"
   },
   "peerDependencies": {
-    "@unbrained/pm-cli": ">=2026.12.3 <2027"
+    "@unbrained/pm-cli": ">=2026.12.3"
   },
   "devDependencies": {
     "@babel/eslint-parser": "8.1.8",

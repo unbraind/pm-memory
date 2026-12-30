@@ -32,15 +32,13 @@ test('public SDK finding policy preserves reviewed identity exclusions and crede
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8')) as { packages: Record<string, { version: string }> };
   const locked = lock.packages['node_modules/@unbrained/pm-cli'].version;
   // Raise the peer floor deliberately, only when the package needs a newer host API.
-  const bound = /^>=(\d+)\.(\d+)\.(\d+) <(\d+)$/.exec(manifest.peerDependencies['@unbrained/pm-cli']);
-  assert.ok(bound, 'Peer support must declare a floor and a bounded upper major');
+  const bound = /^>=(\d+)\.(\d+)\.(\d+)$/.exec(manifest.peerDependencies['@unbrained/pm-cli']);
+  assert.ok(bound, 'Peer support must declare a floor and no upper bound: the first number of a pm version is the year');
   const floor = bound.slice(1, 4).join('.');
-  assert.equal(Number(bound[4]), Number(bound[1]) + 1, 'Peer support must stay bounded before the next major');
   assert.equal(manifest.devDependencies['@unbrained/pm-cli'], locked);
   assert.match(locked, /^\d+\.\d+\.\d+$/, 'Development lock must pin an exact pm CLI release');
   const firstDifference = locked.split('.').map((part, index) => Number(part) - Number(bound[index + 1])).find(difference => difference !== 0);
   assert.ok((firstDifference ?? 0) >= 0, `Locked pm CLI ${locked} must be at least the peer floor ${floor}`);
-  assert.ok(Number(locked.split('.')[0]) < Number(bound[4]), `Locked pm CLI ${locked} must stay below the peer range's upper major ${bound[4]}`);
   const extension = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8')) as { pm_min_version: string };
   assert.equal(extension.pm_min_version, floor, 'Extension loading must require the reviewed host floor before the SDK transaction readers are used');
   const architecture = await readFile(new URL('../ARCHITECTURE.md', import.meta.url), 'utf8');
