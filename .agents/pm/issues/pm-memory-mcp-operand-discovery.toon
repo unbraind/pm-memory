@@ -1,0 +1,11 @@
+id: pm-memory-mcp-operand-discovery
+title: Track MCP discovery of pm-memory operands
+description: "On pm-mcp 2026.12.29 with the full profile, memory-remember and memory-get work via args. Supplying a named slug alone leaves the positional operand empty. Track upstream pm-cli#1940 for how the server exposes the operand to callers."
+type: Issue
+status: open
+priority: 2
+tags[1]: "gh:unbraind/pm-cli#1940"
+created_at: "2026-12-30T02:39:04.226Z"
+updated_at: "2026-12-30T02:39:04.226Z"
+author: codex-agent
+body: ""

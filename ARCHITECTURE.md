@@ -132,3 +132,45 @@ Semantic pairs sort by ascending content age with slug ties, preserving the olde
 
 Public SDK adoption details, scanner supplements and forward-only transaction
 semantics are documented in [sdk-adoption.md](docs/sdk-adoption.md).
+
+## Retrieval benchmark
+
+Run `npm run --silent bench` with an installed local model. Set `PM_MEMORY_MODEL` to select it, or use `npm run --silent bench -- --lexical-only` for a model-free run labelled `lexical-fallback`. The benchmark uses the production lexical and hybrid rankers. The old mix and signed cosine arms share the new mix's vectors. The workspace holds only invented data and is removed after the run. Semantic measurement requires a complete vector set and a single model revision across both fixtures.
+
+The [paraphrase fixture](bench/recall.json) has 64 invented memories and 64 single-answer queries. The gold slug serves as the query ID. Sorting IDs by ascending SHA-256 hex of the UTF-8 slug fixes the first 32 as the design half and the last 32 as the held-out half. The [identifier fixture](bench/recall-identifiers.json) adds 16 invented memories and lookups covering identifiers, error codes, filenames and rare words, with similar distractors. Recall@k counts the fraction of relevant memories in the first k positions, averaged over queries. MRR averages the reciprocal rank of the first relevant memory. The benchmark measures full rankings before packet truncation and uses equal content ages.
+
+The old mix displaced 32 of cosine's 47 first-place results. Across those 32 queries, the old winner's median weighted lexical advantage was 0.237326, while the gold memory's median weighted cosine advantage was 0.047780. Six old winners received the full lexical weight from a single matching term. For the confidential application passwords query, the distractor's match on `passwords` earned 0.30 despite raw lexical relevance of 4.006374. Its cosine of 0.739217 trailed the gold memory's 0.747106, yet the old mix scored the distractor 0.819452 and the gold memory 0.524974, dropping gold from first to tenth.
+
+The design half selected exact-match lexical evidence before the held-out comparison. The installed `embeddinggemma-2:latest` run matched cosine on the design and held-out halves and put every exact lookup first. The [committed result](bench/embeddinggemma-2.fusion.results.json) records the model digest, both fixture hashes, split membership, per-query ranks and score comparisons. The [archived shipped run](bench/embeddinggemma-2.current.results.json) agrees on every paraphrase gold rank for the three original arms. These are measurements on the two synthetic fixtures.
+
+| Queries | Ranker | recall@1 | recall@5 | MRR |
+| --- | --- | ---: | ---: | ---: |
+| Design | Lexical | 15.625% | 43.750% | 0.284653 |
+| Design | Old mix | 25.000% | 59.375% | 0.401138 |
+| Design | Cosine | 75.000% | 90.625% | 0.825497 |
+| Design | New mix | 75.000% | 90.625% | 0.825497 |
+| Held out | Lexical | 25.000% | 56.250% | 0.380364 |
+| Held out | Old mix | 31.250% | 75.000% | 0.484314 |
+| Held out | Cosine | 71.875% | 90.625% | 0.814896 |
+| Held out | New mix | 71.875% | 90.625% | 0.814896 |
+| Identifiers | Lexical | 93.750% | 100.000% | 0.968750 |
+| Identifiers | Old mix | 93.750% | 100.000% | 0.968750 |
+| Identifiers | Cosine | 87.500% | 100.000% | 0.937500 |
+| Identifiers | New mix | 100.000% | 100.000% | 1.000000 |
+
+The table is the committed run, from before the lexical ranker knew word forms and unique names. With them, the same fixtures give (2026-12-28, `npm run --silent bench -- --lexical-only`):
+
+| Queries | recall@1 | recall@5 | MRR |
+| --- | ---: | ---: | ---: |
+| Design | 25.000% | 50.000% | 0.363884 |
+| Held out | 25.000% | 68.750% | 0.433179 |
+| Identifiers | 100.000% | 100.000% | 1.000000 |
+
+A rank does not show what else recall returns. The [lookalike fixture](bench/recall-lookalikes.json) has pairs of invented memories: one has another form of the query word, the other a different word with the same beginning. The rule for word forms was written with the design pairs in view; the held-out pairs were written afterwards and measured once. Tokens are those of the returned rows, in the estimate of the host.
+
+| Pairs | Rule | Answers found | Other memories returned | Tokens of answers | Tokens of others |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Design | Common beginning (2026.12.28) | 12 of 12 | 8 | 291 | 193 |
+| Design | Endings that belong together | 12 of 12 | 0 | 291 | 0 |
+| Held out | Common beginning (2026.12.28) | 12 of 12 | 4 | 278 | 104 |
+| Held out | Endings that belong together | 12 of 12 | 1 | 278 | 25 |

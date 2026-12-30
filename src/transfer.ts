@@ -430,15 +430,23 @@ function exportPrivacy(item: Memory): void {
   }
 }
 /** Export exact imported bytes when semantically unchanged, with conflict-safe native generation otherwise. */
-export async function exportDir(path: string, options: MemoryOptions & { to: Exclude<Harness, 'cursor'>; onStep?: (step: string) => void | Promise<void> }): Promise<PortableExportResult> {
+export async function exportDir(path: string, options: MemoryOptions & { to: Exclude<Harness, 'cursor'>; excludeConsent?: boolean; onStep?: (step: string) => void | Promise<void> }): Promise<PortableExportResult> {
   harness(options.to, true);
   const store = new Store(options);
   return store.write(async () => {
     const corpus = certifyCompleteListResult(await store.client.listAllComplete({ includeBody: true })).items;
     const owned = await ownedMemories(store, corpus); const { foreign } = owned;
+    const managed = owned.memories.filter(item => item.consent !== undefined && !isCanceled(item));
+    const consentSlugs = managed.map(item => diagnosticPath(item.slug)).sort();
+    if (managed.length > 0 && options.excludeConsent !== true) {
+      const remainder = consentSlugs.length - 3;
+      const preview = consentSlugs.slice(0, 3).join(', ') + (remainder > 0 ? ` (${remainder} more)` : '');
+      throw new MemoryError('consent', `Consent-managed memories: ${preview}`, 'Use --exclude-consent to export the rest. Use pm memory withdraw to revoke a grant; withdrawn sources still stay out of portable exports');
+    }
+    const excluded = new Set(managed.map(item => item.id));
     const ids = new Map(owned.memories.map(item => [item.slug, item.id]));
     const nativeGraphEdits = new Set<string>(); const unreceipted = new Set<string>();
-    const memories = await Promise.all(owned.memories.map(async item => {
+    const memories = await Promise.all(owned.memories.filter(item => !excluded.has(item.id)).map(async item => {
       const previous = await previousOwnership(store, item, ids);
       if (previous === undefined || previous.creation) unreceipted.add(item.id);
       if ((previous?.nativeRelationships?.length ?? 0) > 0) nativeGraphEdits.add(item.id);
@@ -448,15 +456,16 @@ export async function exportDir(path: string, options: MemoryOptions & { to: Exc
       const original = document?.format === 'legacy' && document.harness === options.to && document.path === item.path ? document.original : source?.original;
       return { ...item, document, ...(original === undefined ? {} : { original }) };
     }));
-    const usePolicy = memories.length === 0 || memories.some(item => item.validity !== undefined || item.source === 'native:item' || item.source === 'portable:policy-v1');
-    if (memories.some(item => item.consent !== undefined && !isCanceled(item) && !item.artifact)) throw new MemoryError('consent', 'Portable harness formats cannot preserve source consent', 'Use memory view with an explicit purpose and fields; retain its manifest for withdrawal checks');
+    // Rebuild the index when omitting sources so imported index bytes cannot carry them across.
+    const usePolicy = excluded.size > 0 || memories.length === 0 || memories.some(item => item.validity !== undefined || item.source === 'native:item' || item.source === 'portable:policy-v1');
     for (const item of memories.filter(item => !isCanceled(item) && !item.artifact)) exportPrivacy(item);
-    const foreignReceipt = foreign.length === 0 ? {} : { skipped: foreign.map(item => ({ slug: item.id, reason: 'Foreign record has no package-owned source' })) };
+    const skipped = [...foreign.map(item => ({ slug: item.id, reason: 'Foreign record has no package-owned source' })), ...consentSlugs.map(slug => ({ slug, reason: 'Consent-managed source' }))];
     const active = memories.filter(item => !isCanceled(item) && !item.artifact).sort((a, b) => a.slug.localeCompare(b.slug));
     const omitted_links: NonNullable<PortableExportResult['omitted_links']> = active.flatMap(item => item.relationships.flatMap(edge => {
         if (active.some(target => target.id === edge.id)) return [];
         const target = memories.find(target => target.id === edge.id);
-        return [{ slug: item.slug, target: edge.id, kind: edge.kind, reason: target === undefined ? 'missing' as const : isCanceled(target) ? 'canceled' as const : 'artifact' as const }];
+        const reason = excluded.has(edge.id) ? 'consent' : target === undefined ? 'missing' : isCanceled(target) ? 'canceled' : 'artifact';
+        return [{ slug: item.slug, target: edge.id, kind: edge.kind, reason } as const];
     }));
     const lossy: NonNullable<PortableExportResult['lossy']> = active.flatMap(item => {
       const fields: NonNullable<PortableExportResult['lossy']>[number]['fields'] = [];
@@ -478,7 +487,7 @@ export async function exportDir(path: string, options: MemoryOptions & { to: Exc
       await store.fence(() => publish(resolve(path), outputs, options.onStep));
       const artifacts: NonNullable<PortableExportResult['lossy']> = outputs.has(POLICY_MANIFEST) ? memories.filter(item => item.artifact && !isCanceled(item)).map(item => ({ slug: item.slug, fields: ['slug', ...PORTABLE_FIELDS, 'relationships', 'artifact', ...(item.document === undefined ? [] : ['document' as const])], reason: 'Native index artifact is regenerated; its record is outside this policy inventory' })) : [];
       const losses = [...lossy, ...artifacts];
-      return { exported: outputs.size, byte_preserved, ...foreignReceipt, ...(losses.length === 0 ? {} : { lossy: losses }), ...(omitted_links.length === 0 ? {} : { omitted_links }) };
+      return { exported: outputs.size, byte_preserved, ...(skipped.length === 0 ? {} : { skipped }), ...(losses.length === 0 ? {} : { lossy: losses }), ...(omitted_links.length === 0 ? {} : { omitted_links }) };
     };
     /** Initialize origin metadata only after the selected inventory passes its privacy checks. */
     const policy = async () => { await ensureTrackerOrigin(store); return commit(await policyOutputs(store, active, options.to, await originCatalog(store)), 0); };

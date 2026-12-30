@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Make the first pm-memory session work ([pm-memory-first-use](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-first-use.toon))
 - Run the Bun gate of CI Deep at quick depth ([pm-memory-quick-bun-gate](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-quick-bun-gate.toon))
 - Work with pm 2026.12.29 ([pm-memory-pm-2026-12-29](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-pm-2026-12-29.toon))
 

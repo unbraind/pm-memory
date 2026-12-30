@@ -1,4 +1,4 @@
-import { isCanceled } from './lifecycle.ts';
+import { isCanceled, isClosed, refuseClosedMemory } from './lifecycle.ts';
 import { randomBytes } from 'node:crypto';
 import type { Memory, MemoryOptions, Packet } from './types.ts';
 import { accounted, budget, digest, MemoryError, slug, text } from './core.ts';
@@ -115,7 +115,9 @@ function source(memories: readonly Memory[], key: string): Memory {
 async function changeConsent(key: string, options: MemoryOptions & { purpose: string }, fields: ViewField[]): Promise<{ id: string; purpose: string; revision: number; affected: string[] }> {
   slug(key); const purpose = viewPurpose(options.purpose); const store = new Store(options);
   return store.write(async () => {
-    const item = source(await store.read(), key); const ledger = readConsent(item.consent);
+    const item = source(await store.read(), key);
+    if (fields.length > 0) refuseClosedMemory(item);
+    const ledger = readConsent(item.consent);
     const previous = ledger.policies.find(policy => policy.purpose === purpose);
     const revision = (previous?.revision ?? 0) + 1;
     if (!Number.isSafeInteger(revision)) throw new MemoryError('consent', 'Consent revision exhausted', 'Create a new source identity before granting further consent');
@@ -179,7 +181,7 @@ export async function inspectView(packet: string, options: MemoryOptions): Promi
       if (output === undefined) continue;
       sources++;
       const policy = ledger.policies.find(policy => policy.purpose === output.purpose)!;
-      if (isCanceled(item) || policy.revision !== output.revision || policy.content !== sourceRevision(item) || !output.fields.every(field => policy.fields.includes(field))) affected.push(item.id);
+      if (isCanceled(item) || isClosed(item) || policy.revision !== output.revision || policy.content !== sourceRevision(item) || !output.fields.every(field => policy.fields.includes(field))) affected.push(item.id);
     }
     if (sources === 0) throw new MemoryError('missing', 'No retained sources for this packet', 'Use a nonempty packet manifest; retain the portable manifest if sources are deleted');
     return { packet, sources, affected, complete: true };

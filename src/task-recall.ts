@@ -217,7 +217,7 @@ export async function rankTask(
   { canShare, withEvidence = false }: { canShare?: (row: TaskRecallRow) => boolean; withEvidence?: boolean },
 ): Promise<RankedTask> {
   const task = items.find(item => item.id === id && item.type !== 'Knowledge');
-  if (task === undefined) throw new MemoryError('missing', 'Work item does not exist', 'Use the full ID of a non-Knowledge item in this tracker');
+  if (task === undefined) throw new MemoryError('missing', 'Work item does not exist', 'Run pm list --all to find a non-Knowledge item. See pm restore --help for deleted items.');
 
   const current = eligibleGuidance(active(await store.read(items)), 'exclude', Date.now())
     .filter(item => withEvidence || item.verdict !== 'stale');

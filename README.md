@@ -1,41 +1,25 @@
 # pm-memory
 
-Agents manage their own memory. Project management is context management: facts, feedback, standing preferences and references belong in shared, typed pm items instead of isolated harness files. A Knowledge item written by one agent is available through the same tracker to people, other agents, pm-web, MCP and pm-gpt. This package uses the pm SDK; a host must load the extension to expose its commands. Hosted deployment is outside this package's acceptance evidence.
+pm-memory saves facts, feedback and standing guidance as shared Knowledge items. Hosts such as pm-web, MCP and pm-gpt need the extension and access to the tracker. The walkthrough uses a local tracker.
 
-`pm-memory` is published on npm. On December 8, 2026, the registry's
-`latest` tag pointed to [version 2026.12.5](https://www.npmjs.com/package/pm-memory/v/2026.12.5).
+`pm-memory` is published on npm.
 
 ## Install and activate
 
-Use the `@unbrained/pm-cli` host SDK `>=2026.12.3 <2027` and Node.js `>=22.18.0`.
-Run activation commands from an initialized pm project (`pm init`).
-With a compatible host already installed, activate directly from the registry:
-
-```sh
-pm package install npm:pm-memory
-pm memory --help
-```
-
-To install both packages as local dependencies, then activate the extension,
-choose npm or Bun:
+Use pm-cli `>=2026.12.3 <2027` with Node.js `>=22.18.0` or Bun. Run the walkthrough blocks from top to bottom in the same shell in an empty project.
 
 ```sh
 npm install "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
+npx --no-install pm init my-project --defaults --agent-guidance skip
 npx --no-install pm package install ./node_modules/pm-memory
-
-bun add "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
-bunx --bun --no-install pm package install ./node_modules/pm-memory
+pm() { npx --no-install pm "$@"; }
+runtime=node
+pm memory --help
 ```
 
-To run the host without adding it as a project dependency, use npx or bunx:
-
-```sh
-npx --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
-bunx --bun --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
-```
-
-`pm-memory` exports an SDK and has no standalone executable. Run npx or bunx
-against the pm host. Installing the npm package alone does not activate it.
+Installing the npm package adds the SDK. The `pm package install` step activates
+the commands in the tracker. If `pm` is already available in an initialized
+project, use `pm package install npm:pm-memory`. See [Bun and temporary host setup](docs/sdk-adoption.md#other-install-methods).
 
 For a nested project, set `PM_PATH` explicitly to its own `.agents/pm` directory.
 SDK calls require an explicit initialized tracker directory and never discover an
@@ -53,9 +37,11 @@ Every source starts unauthorized for views, including existing memories.
 ```bash
 pm memory remember "Run both release gates" --kind project --slug release-policy
 pm memory grant release-policy --purpose release-review --fields title,body
-pm memory view release --purpose release-review --fields title --budget 800
+view=$(pm memory view release --purpose release-review --fields title --budget 800 --json)
+printf '%s\n' "$view"
+packet=$(printf '%s' "$view" | "$runtime" -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).manifest.packet')
 pm memory withdraw release-policy --purpose release-review
-pm memory manifest <packet>
+pm memory manifest "$packet"
 ```
 
 `grant` authorizes the current semantic revision and source provenance for one
@@ -82,7 +68,7 @@ Each nonempty packet records text-free lineage on its source items: random
 packet ID, purpose ID, consent revision and disclosed field names. The returned
 manifest also names native source IDs. It retains no source title, slug, query,
 excerpt or original bytes. Withdrawal returns affected packet IDs; `manifest`
-reports affected source IDs after withdrawal, regrant, source edits or archive.
+reports affected source IDs after withdrawal, regrant, source edits, closure or archive.
 Old outputs remain affected after a regrant. Empty packets have a portable empty
 manifest but no retained source record, so `manifest` refuses them. Keep portable
 manifests for reconciliation if sources are later deleted; hard deletion also
@@ -92,9 +78,10 @@ from a consumer: consumers must discard affected outputs when consent changes.
 Once a source has consent metadata, ordinary `recall` (lexical or semantic) and
 `index` exclude it, even after withdrawal or malformed metadata. Native `get`
 and tracker reads remain administrative access to the retained source; consent
-withdrawal does not erase the source or its append-only history. Portable export
-refuses active consent-managed sources because harness formats cannot preserve
-the policy. Consolidation refuses merges involving them, preserving identities
+withdrawal retains the source and its append-only history. Portable export
+refuses consent-managed sources by default, including withdrawn ones.
+Use `--exclude-consent` to export the rest and list every skipped source in the
+receipt. Consolidation refuses merges involving them, preserving identities
 and preventing text from moving into an unscoped source. Existing input privacy
 checks still apply independently. This feature authorizes long-term-memory
 recall; pm-brief continues to own disclosure rendering.
@@ -115,17 +102,23 @@ Every command returns native host TOON by default and accepts `--json`. Expected
 | remember | `pm memory remember "Run the build before review" --kind project --slug build --why "Catch regressions" --how "Run npm test" --pin` | Create Knowledge or revise an exact slug |
 | recall | `pm memory recall "release workflow" --budget 800 --kind project` | Compact ranked rows, then excerpts; counts emitted memories |
 | recall-task | `pm memory recall-task pm-memory-higm --for resume` | Read-only task-ranked rows with complete guidance fields and omission counts |
-| observe | `pm memory observe build --recall <receipt> --task task-id --feedback helpful --outcome improved --attribution isolated --evidence "Same gate and fixture; fewer failures"` | Immutable explicit feedback linked to recalled content and a native task |
+| observe | `pm memory observe build --recall "$receipt" --task "$task_id" --feedback helpful --outcome improved --attribution isolated --evidence "Same gate and fixture; fewer failures"` | Immutable explicit feedback linked to recalled content and a native task |
 | utility | `pm memory utility build` | Compact lifetime/current-content counts, including excluded evidence |
 | get | `pm memory get build` | Full selected memory, including its complete body |
 | index | `pm memory index --budget 1500` | MEMORY.md-style markdown in `text`, ending with an omission receipt |
 | import | `pm memory import ./memory-copy --from claude-code` | Idempotent import; native links from `[[slug]]` |
-| export | `pm memory export ./memory-output --to claude-code` | Exact imported bytes or generated portable files |
+| export | `pm memory export ./memory-output --to claude-code --exclude-consent` | Portable files with consent-managed sources listed under `skipped` |
 | privacy-audit | `pm memory privacy-audit . --json` | Reviewed revision, ref tips, object and check counts, disposition |
 | verify | `pm memory verify --slug build --root .` | Evidence verdict, timestamp and failing claims |
 | consolidate | `pm memory consolidate` | Read-only duplicate, supersession and archive proposals |
 
 `remember` requires `--kind user|feedback|project|reference`. Omit `--slug` for a stable content-derived key. An exact slug updates the same item and appends native history. Use `--update build` to require that the key already exists. Near duplicates at or above 0.82 normalized title-plus-body token Jaccard similarity refuse with the existing key and two remedies: `--update <slug>` or `--force-new --slug <distinct-key>`. `--why`, `--how`, `--pin` and repeatable `--link` add retrieval context and relationships. SDK clients may also supply tags.
+
+Start with `remember`, then use `recall` and `get`. For `observe`, take `receipt`
+from the `recall` field of a packet that includes the memory and set `task_id`
+to an existing work item ID from `pm list --all`. For import, supply an existing
+directory or file from the selected harness. For export, choose an empty
+destination. Use `--exclude-consent` when you intend to leave consent-managed sources out.
 
 The privacy gate examines facts, rationale, application instructions, tags and imported source bytes before mutations. It refuses recognizable API/token prefixes, JWTs, private keys, password/key/secret assignments, authenticated URLs and credential-shaped token assignments. Complete values are checked by both the SDK scanner and the local compound-key policy. Credential names apply to nested object and array values, including numbers in single-quoted configuration text. Literal fragments adjacent to a reference count together. Local variable-reference exemptions never suppress an SDK credential finding; short plain `token:` accounting prose remains accepted. Whole-value resource limits refuse oversized or excessively costly input instead of inspecting a window (see [the credential contract](docs/sdk-adoption.md#credential-policy)). Emails require explicit `--allow-email`, also supported by import. Import reports every offending relative file, whole-document location and matched class before writing anything; edit the listed files or permit email explicitly. This heuristic is an input guard, not a proof that arbitrary prose contains no private information. Do not store credentials in memory.
 
@@ -135,7 +128,7 @@ Recall defaults to 800 estimated tokens; index defaults to 1500. The entire pack
 
 ### Recall by work item
 
-Pass the full native work item ID when you already know which item to resume.
+Find the full work item ID with `pm list --all` and pass it to `memory recall-task`.
 The `resume` intent defaults to `450` estimated tokens across JSON and TOON.
 It reads one certified tracker corpus and ranks eligible Knowledge linked in
 either direction. With no eligible links, it uses lexical matches against the
@@ -162,40 +155,7 @@ const packet = await recallTask('pm-memory-higm', {
 });
 ```
 
-#### Measured public example
-
-On pm core 2026.11.18, a scratch copy of the public pm-memory tracker at
-`962af3e` was seeded with two facts from its public CI lifecycle task and
-four unrelated synthetic memories. The commands and all writes ran in that
-copy. [Public tracker item](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/tasks/pm-memory-higm.toon)
-
-To reproduce the measurement, activate the extension in a scratch copy and
-seed the same rows.
-
-```sh
-pm memory remember 'Keep the required Node 22 and Node 26 test jobs alongside CodeQL.' --kind project --slug required-ci-jobs --link pm-memory-higm
-pm memory remember 'Keep exhaustive property seeds in the scheduled and main deep gates.' --kind project --slug deep-gate-seeds --link pm-memory-higm
-pm memory remember 'Release approval uses the repository release variable.' --kind project --slug release-approval
-pm memory remember 'The install gate exercises npm and Bun consumers.' --kind project --slug install-consumers
-pm memory remember 'The lexical model is the default for memory recall.' --kind project --slug lexical-default
-pm memory remember 'CI release jobs upload benchmark reports for later inspection.' --kind project --slug benchmark-archive
-```
-
-```sh
-pm get pm-memory-higm --fields title,description
-pm memory recall 'Fleet CI release test gates' --budget 450
-pm memory recall-task pm-memory-higm --for resume --token-budget 450
-```
-
-Both paths supplied the same two complete actionable facts. The projected
-item read cost 134 TOON tokens and free-form recall cost 276. Task recall
-cost 115, saving **295 estimated tokens (72%)**. Using only the title for the
-item read cost 307 tokens in total, so task recall still saved **192 (63%)**.
-In JSON, the projected item read and free-form recall took 615 tokens and
-task recall took 182, saving 433 (70%). These estimates use the pm SDK's
-`ceil(UTF-8 stdout bytes / 4)` rule for each response. Project orientation is
-outside those totals. The same unseeded tracker took 692 TOON tokens for
-`pm context --for orient` and 552 with `--token-budget 700`.
+See the [measured public task recall example](docs/sdk-adoption.md#measured-public-example).
 
 #### Check freshness and settle a conflict
 
@@ -276,39 +236,7 @@ budget. If the receipts alone exceed the ceiling, the command returns a budget
 error. The SDK equivalent is `recallTaskFederated(id, { sources, tokenBudget })`
 with `{ tracker, taskId?, allowSharing? }` entries.
 
-##### Two-tracker measurement
-
-Using pm core 2026.11.14, copy the public trackers at the linked commits into
-sibling directories called `memory` and `context`. Point `PM_PATH` at each
-copy to activate pm-memory and seed the linked CI guidance. Run the example
-from their parent directory. [pm-memory at 1423ca6](https://github.com/unbraind/pm-memory/blob/1423ca6647906ed0bc8a3737d31a5656bba576a2/.agents/pm/tasks/pm-memory-higm.toon) · [pm-context at 41f3acc](https://github.com/unbraind/pm-context/blob/41f3acce5fbec0bd1c34f9922cd46b2a5c56051b/.agents/pm/tasks/pm-context-ci-v2.toon)
-
-```sh
-PM_PATH=memory pm memory remember 'Keep the required Node 22 and Node 26 test jobs alongside CodeQL.' --kind project --slug required-ci-jobs --link pm-memory-higm
-PM_PATH=context pm memory remember 'Keep exhaustive npm and Bun validation on main and in the nightly deep gate.' --kind project --slug deep-consumer-gates --link pm-context-ci-v2
-
-PM_PATH=memory pm memory recall-task pm-memory-higm --for resume
-PM_PATH=context pm context --for orient --token-budget 700
-PM_PATH=context pm memory recall-task pm-context-ci-v2 --for resume
-
-PM_PATH=memory pm memory recall-task pm-memory-higm --for resume \
-  --tracker memory --share-tracker memory \
-  --tracker pm-context-ci-v2=context --share-tracker pm-context-ci-v2=context
-```
-
-Both paths returned the same two complete actionable rows. The baseline
-includes the two recalls and one additional orientation after switching from
-the first tracker to the second. Counts use the SDK estimator
-`ceil(UTF-8 stdout bytes / 4)` per command, with a 700-token orientation
-ceiling in TOON and 1200 in JSON.
-
-| Format | First recall | Second recall | Second orientation | Baseline | Federated | Saved |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| TOON | 93 | 97 | 552 | 742 | 161 | **581 (78.3%)** |
-| JSON | 147 | 151 | 951 | 1249 | 294 | **955 (76.5%)** |
-
-The single-tracker TOON and JSON outputs both matched the pre-federation
-implementation byte for byte on these two tasks.
+See the [two-tracker measurement and setup](docs/sdk-adoption.md#two-tracker-measurement).
 
 Import supports `--from claude-code|agents-md|cursor`, directories or individual regular UTF-8 files. Claude Code frontmatter recognizes `name`, `description`, `metadata.type` and legacy top-level `type`; optional `**Why:**` and `**How to apply:**` lines become fields. Unknown memory kinds and malformed YAML refuse. Plain unquoted `name`/`description` values containing a colon are accepted without altering their original bytes. A valid frontmatter `name` is the canonical kebab-case key. The original file stem remains a link alias; canonical names take precedence, and ambiguous aliases stay unresolved. Frontmatter descriptions populate the native description field and participate in ranking and compact recall. Claude Code MEMORY.md indexes are retained as export artifacts and excluded from retrieval. Import deliberately retains source duplicates for review instead of discarding source files. Re-importing unchanged bytes and links performs no durable writes. Source revisions preserve native lifecycle, utility and other native-only metadata, including archived status. Content changes clear prior verification evidence and reset the verdict to `unknown` in the same native mutation. Independently revised items refuse source replacement.
 
@@ -394,30 +322,34 @@ For a local Markdown artifact, extract the SDK packet's `text` field. CLI output
 A pin gives standing guidance ranking priority. An explicit validity window additionally records when the **current content** is supported. Existing memories without windows keep their previous behavior. This is truth validity, independent of task deadlines, content recency and the `verified`/`stale`/`unknown` claim verdict.
 
 ```sh
-pm memory remember "Run both release gates" --kind project --slug release-policy --pin
-pm memory renew release-policy --valid-from 2026-10-21T00:00:00.000Z --valid-until 2026-11-21T00:00:00.000Z --evidence "Public release checklist reviewed and approved"
+pm memory remember "Review the standing release checklist" --kind project --slug standing-policy --pin
+valid_from=$("$runtime" -p 'new Date().toISOString()')
+valid_until=$("$runtime" -p 'new Date(Date.now() + 30 * 86400000).toISOString()')
+pm memory renew standing-policy --valid-from "$valid_from" --valid-until "$valid_until" --evidence "Public release checklist reviewed and approved"
 pm memory recall "release workflow" --budget 800
 pm memory recall "release workflow" --validity label --budget 800 --json
 pm memory index --validity label
 ```
 
-Use canonical UTC timestamps with milliseconds. Start is inclusive; end is exclusive. Recall and index default to `--validity exclude`: scheduled, expired and content-changed guidance is excluded even when pinned. `--validity label` explicitly includes it for auditing, carrying `current`, `scheduled`, `expired` or `needs-renewal` plus both bounds. Labels and bounds are included in JSON/TOON token accounting. Label mode returns advice that may no longer apply; agents must honor its status. Semantic recall checks eligibility again after embedding before emitting rows. `get` returns the complete latest window and evidence; SDK callers can evaluate it with `guidanceState(memory, Date.now())`.
+Use an ISO timestamp with seconds and either `Z` or an explicit offset such as `+05:45`. Stored bounds and portable manifests use UTC with milliseconds. The start is inclusive and the end is exclusive. Recall and index default to `--validity exclude`. Use `--validity label` to audit scheduled, expired or changed guidance. Honor the reported `current`, `scheduled`, `expired` or `needs-renewal` status. Both formats count labels and bounds in the budget. Semantic recall checks eligibility again after embedding. `get` returns the latest window and evidence. SDK callers can evaluate it with `guidanceState(memory, Date.now())`.
 
 Renewals require an existing active pinned memory, explicit bounds and nonblank evidence; privacy checks reject credential-shaped evidence. Each successful renewal increments a revision under the shared process lock and writes the whole window in one native mutation. Earlier evidence remains in append-only native item history, including competing renewals. The last serialized renewal is current; it may deliberately shorten a window. A window describes the latest authored policy, not a historical reconstruction query. A failed native mutation retains its normal SDK refusal and retry contract.
+
+Closed memories remain available by exact slug through `memory get`. Reopen the native item before editing its guidance, renewing it or granting consent. Closing a source excludes it from recall and affects its prior consent packets. Withdrawal remains available.
 
 The evidence digest covers title, description, body, kind, rationale, application instructions and tags. Changed content or removal of the pin yields `needs-renewal` until reviewed again. Recall counters and claim verification never renew validity, reset its bounds or refresh content recency. Evidence records an author's assertion; the package does not automatically establish that it is true. Direct tracker writers do not participate in the package lock.
 
 ```ts
 import { renew, recall, get, guidanceState } from 'pm-memory';
 
-await renew('release-policy', {
+await renew('standing-policy', {
   workspace: '.agents/pm', author: 'release-agent',
   from: '2026-10-21T00:00:00.000Z', until: '2026-11-21T00:00:00.000Z',
   evidence: 'Public release checklist reviewed and approved',
 });
 const current = await recall('release workflow', { workspace: '.agents/pm', budget: 800 });
 const audit = await recall('release workflow', { workspace: '.agents/pm', validity: 'label' });
-const state = guidanceState(await get('release-policy', { workspace: '.agents/pm' }), Date.now());
+const state = guidanceState(await get('standing-policy', { workspace: '.agents/pm' }), Date.now());
 ```
 
 Invalid bounds or policy, nonstanding targets and exhausted revisions produce `MemoryError` with `code: 'validity'` and a remedy (CLI exit 2); invalid persisted windows refuse with `schema`. Portable harness exports retain the validity contract as described below. Consolidation previews remain available, but applying a merge involving bounded guidance refuses before writes: revise the intended policy and renew its evidence explicitly.
@@ -432,11 +364,15 @@ never duplicates bounded text as unbounded advice. A standalone exported body or
 refuses import without its manifest.
 
 ```sh
-pm memory export ./policy-copy --to agents-md
-# Edit text below the policy marker in memories/release-policy.md.
+export_receipt=$(pm memory export ./policy-copy --to agents-md --exclude-consent --json)
+printf '%s\n' "$export_receipt"
+printf '\nReview the release receipt before sharing.\n' >> policy-copy/memories/standing-policy.md
 pm memory import ./policy-copy --from agents-md --json
-pm memory get release-policy --json
+pm memory get standing-policy --json
 ```
+
+The export receipt lists `release-policy` under `skipped`. Its consent ledger
+stays in the tracker. The SDK equivalent is `exportDir(path, { ...options, to: 'agents-md', excludeConsent: true })`.
 
 The exported `PortablePolicyManifest` contains an explicit format/version/harness, a
 complete guidance inventory, semantic metadata, typed native relationships with portable
@@ -464,234 +400,7 @@ Adjacent files outside the inventory are skipped
 with reasons. These integrity checks are not signatures: import only trusted exports; a
 party that rewrites both the manifest and its markers can author a different policy.
 
-### Imports and recovery
-
-Portable import accepts up to 10,000 filesystem entries, including the source
-root, subdirectories, empty files, and companion manifests. The traversal checks
-this limit before it retains another entry. Ten thousand leaves room for thousands
-of guidance files while bounding metadata that the separate 16 MiB byte ceiling
-cannot measure. If a larger trusted inventory needs to stay together, set
-`PM_MEMORY_IMPORT_MAX_ENTRIES` to a higher positive safe integer before running
-`pm memory import`. This does not raise the byte ceiling.
-
-Import applies the complete desired state of each source-owned field. Removing a
-previously carried directive or wiki link removes that owned value through the SDK;
-native-only metadata and links absent from the portable ownership baseline survive.
-Content revisions update recency and invalidate previous verification in the same
-item write. Renewal evidence remains bound to its original content digest, so edited
-standing guidance requires explicit renewal.
-
-**Imports are forward-only; conflicts are reported, never rolled back.** Each
-item re-reads its current SDK document immediately before writing. Every field
-changed by the actual SDK mutation must still equal its saved base; otherwise the
-whole item and its dependent plan entries are skipped. The typed `import_conflict`
-receipt names the immutable item, fields, base/current fingerprints and remedy.
-Unrepresented fields, relationships, comments and dependencies remain native.
-
-Imports validate the complete manifest, bodies, privacy and policy ancestry before
-registering fields. Preview uses the same SDK mutation options as apply. A fresh
-UUID accompanies the input digest, so A/B/A replays cannot reuse committed attempts.
-An interrupted import keeps its successful writes. Reruns read current SDK values:
-already-applied items are unchanged, remaining items are planned again, and native
-conflicts are reported. Graph nodes are created before adding represented edges.
-No import recovery path deletes, cancels, restores or reactivates an item.
-
-Older owned intents, including plans without publication evidence, are discarded
-with an append-only SDK workspace audit reason. Their frozen mutations and inverse
-values are never executed. The import then re-plans from current state, preserving
-native dependencies absent from the portable inventory. Foreign intent records
-are retained with a skip reason. Only the exact package-owned intent is removed.
-
-Per-item publication evidence records the SDK-normalized proposal and immutable
-history position. It can finish recording a successful write after a crash; it
-never authorizes a restoration. Portable field receipts use the SDK normalizer
-and native history invalidates only values actually edited by a peer. Source
-round trips that change nothing perform no item writes.
-
-`commitWorkspaceTransaction` journals cooperating transactions; it does not
-exclude ordinary native SDK/CLI writers. Source updates now run inside the SDK's
-`withExpectedItemRevisions` with a public `readItemRevision` hash captured before
-publication. The native item lock refuses a changed canonical revision. The final
-SDK hook additionally rechecks saved field bases, complete birth evidence and
-immutable history prefixes, including edits that return a field to its prior value.
-Read-set dependencies still have domain ownership checks; this is not an atomic
-multi-item import. Readers may see completed items before the remaining steps finish.
-
-Public `readWorkspaceTransaction` and `readItemTransaction` inspect retained
-receipts and occupied operation identities. No SDK journal file layout is decoded.
-Recovery uses `abandonWorkspaceTransaction` only for an exact owned custom step,
-with a forward-retention compensation. Foreign coordinators and SDK item-batch
-plans are retained for their owner. Domain source writes deliberately keep the
-custom coordinator: generic item-batch recovery can adopt an existing create id
-and restore earlier values, whereas portable imports require positive birth
-ownership and never reverse completed source writes.
-
-Unknown frontmatter and Markdown sections belong to the imported document. Raw,
-companion and canonical imports compare the complete UTF-8 document, including
-key ordering, nested values, comments, BOM, CRLF and whitespace. An unknown-key-only
-edit updates one record and survives the next export. The typed `HarnessDocument`
-snapshot lives in native `memory_document`; `memory_policy_body` retains exact
-policy body bytes when SDK normalization would otherwise remove them. Semantic
-comparisons still use the SDK normalizer. Canonical guidance files include retained
-frontmatter visibly; only their generated policy marker is excluded from the source
-comparison. Native semantic overrides remain native until the corresponding source
-field changes. Snapshot fingerprints in the portable baseline and ownership receipt
-prevent overwriting a newer native document; the receipt identifies the conflicting
-field and a fresh export authorizes a later edit. Older records without these optional
-snapshots retain their existing source-history fallback. Malformed foreign snapshots
-are skipped with a reason. Legacy documents are parsed from their current payload:
-a file exported as plain Markdown can acquire frontmatter later, including `type`,
-`metadata.type`, `description` and unknown keys. Export baselines describe the actual
-current document, so unchanged files preserve native semantic overrides. If a native
-SDK body is literal YAML text, canonical export adds an empty outer source mapping
-before that body; importing it preserves the literal text and native metadata. Invalid
-new source frontmatter refuses before tracker writes. Native policy bodies whose
-metadata lives in the manifest retain their explicit Markdown body contract. Canonical exports explicitly report index artifacts and
-their document snapshots as lossy when those artifacts are outside the inventory.
-
-Creation admission compares the SDK proposal with an independently planned native
-birth document. Hooks are scoped to the exact tracker. The `write-guard` observer
-marks the domain admission check; native update revisions are also guarded under the SDK item lock.
-
-Relationship validation checks the kind, target and every optional provenance field
-(`created_at`, `author`, `source_kind`, `author_source`) in the first pure pass,
-before schema, origin or history writes. Invalid provenance returns typed
-`relationship` with a remedy; legacy edges without provenance remain supported.
-
-Every exported record binds its originating tracker namespace, item id and SDK
-creation-history hash in `origin` (also retained in `baseline.origin`). Slugs and titles are display hints,
-never target selectors. The namespace is published once as package-owned
-`memory-origin.json` in the tracker and travels with tracker copies. Native renames
-cannot redirect an import to an identical same-slug replacement. A known deleted
-origin refuses with typed `origin_missing`; `pm memory import DIRECTORY --from
-agents-md --create` (SDK `createMissingOrigins: true`) explicitly recreates it, provided
-its display alias is free. A never-seen remote origin can be first imported into a
-fresh tracker. Older unbound policy inventories require a new export or explicit
-creation; they never adopt a same-name native record. Recovery also guards immutable
-lineage and discards older frozen plans before replanning from current state.
-
-Export reuses original legacy bytes only when their decoded defaults and slug reproduce
-every portable field, including kind, description, rationale, application, pinning
-and tags. Those files ship with `pm-memory-origins.json`: a checksummed immutable
-snapshot carries origins and retained native relationships. Keep the companion with
-the whole exported inventory; edit the adjacent guidance files, not its payload.
-Removing a wiki link from text never removes a retained edge. Supported text edits
-are projected onto that snapshot and use the same validated policy/CAS transaction.
-Native semantic edits select canonical policy output when raw bytes would be stale.
-Older legacy records without ownership receipts use policy output whenever stored
-edges or source wiki references make graph fidelity unproven. Legacy bookkeeping is
-decoded only when attempting legacy output; policy output reads current SDK semantics.
-Export receipts explicitly report `lossy: [{slug, fields, reason}]` for relationships
-outside the inventory and SDK attribution provenance that fresh writes must reassert.
-Canonical fallback also reports each omitted native index artifact with every lost
-semantic field (`slug`, `title`, `description`, `body`, `kind`, `why`, `how`, `pinned`,
-`tags`, `relationships`, `artifact`). Byte-preserved companions retain that artifact
-record. Other expressible fields, including native slug renames and retained edges,
-round trip; nothing is silently treated as absent.
-
-Unrelated tracker readers can observe staged writes until
-commit or recovery completes. Schema registration is idempotent and
-precedes the item batch. The lease covers the state read, planning, preview and
-publication, and releases last. Observed newer native revisions supersede this import even when their author and
-transaction message match; native revision and domain history checks still apply. Relationship target ids are remapped to portable slugs and back, including
-kinds, source references and author/time provenance; SDK edge authorship is reasserted
-by its native mutation path. Import computes selective SDK additions/removals over the
-represented relationship identities. An edge can be removed only if the current or a
-previous portable document explicitly carried it; omitted targets remain unknown here.
-Native Task, canceled, missing, artifact, foreign and otherwise unrepresented links stay
-untouched. Native links added or removed after export also survive unchanged imports.
-Unrelated native edge edits do not revoke authority over other portable edges. Mixed batches preview creations before updates so the SDK resolves new targets; represented legacy targets outside the input join the guarded read set. Legacy identity and provenance come from immutable creation history. A skipped target closes
-transitively over every dependent row with the same reason before selecting mutations.
-Unchanged compares current SDK content with incoming values through the SDK canonical
-and mutation projections, including SDK-normalized dependency provenance. Saved input
-bytes never establish that current content is unchanged. A
-local target absent from an imported inventory refuses before writes. Exported links
-to canceled, artifact or missing/non-memory targets are omitted from the portable local
-graph and reported as `omitted_links: [{slug, target, kind, reason}]` in the typed export
-receipt. Neither export nor re-import treats these receipts as deletion instructions. Foreign
-records are excluded before decoding package metadata and reported as `skipped` entries.
-An occupied import ID grants no ownership by itself. Planning validates the
-full SDK birth; import recovery never reverses native writes. An independent private tracker applies the intended
-node request through the SDK; its complete read-back document and immutable creation message are frozen in the intent
-before native writes. The observed target never supplies expected metadata. Only
-SDK-generated creation/update timestamps are excluded from that comparison. Extra
-priority, custom metadata or dependencies remain foreign even with a copied creation
-marker. The birth fingerprint also travels in immutable SDK creation history, so
-tracker clones retain it without disposable transaction journals. A native birth
-version makes missing or altered evidence a refusal rather than a legacy fallback. Edited retries
-keep foreign births skipped; older unsealed markers use their publication receipts. Older intents are retired with an audit reason and replanned from current SDK state;
-their frozen requests are never replayed. SDK mutation hooks check changed creation proposals immediately before persistence. Later edits
-still own only represented fields. Legacy history fingerprints remain valid after
-namespace initialization; explicit tracker namespaces and birth identities stay strict.
-Native tag creates and updates use the SDK serializer, preserving comma-containing,
-quoted, whitespace and Unicode tags across both harnesses.
-Ownership and content use one certified SDK snapshot. Exports stage their complete directory and publish with
-a rename; matching peer publication succeeds, differing publication refuses without
-overwriting it.
-
-Installed extension code stays outside item validation. When the tracker contains
-packages, preview builds a private disposable projection from SDK-certified item
-paths, admitted history streams and guarded SDK schema/settings, then runs the same
-SDK mutation preview. Package dependency links and foreign files remain untouched.
-Every projection boundary has crash and competing-native-edit coverage. Preview uses the
-public host-bound `PmClient.previewItemMutations`; independent birth construction uses
-`PmClient.commitItemMutations` in its disposable tracker. Staging does not certify
-executable host hooks: source publication retains the attested host policy scope
-and applies the same domain checks for directory and injected-host imports.
-
-The existing CLI commands return compact host TOON or `--json` counts; policy imports
-also return `skipped` entries with a slug, reason and optional typed `import_conflict`
-containing the item, fields, base/current fingerprints and remedy. Bodies and renewal histories are kept in files
-rather than echoed in the receipt. Refusals preserve their typed `code` and safe
-`required` remedy in the SDK host's JSON error, including `origin_missing` and its
-explicit `--create` option. SDK clients use `importDir`, `exportDir`,
-`PortableImportOptions`, `PortableImportResult`, `ImportConflict`, `PortableExportResult`, `PortableGuidance`,
-`PortablePolicyManifest`, `PortableBaseline`, `PortableFields`, `PortableOrigin`,
-`LegacyOriginManifest`, `LegacyOriginRecord` and the pure `parsePolicy`/`parseLegacyOrigins` validators. See the [typed
-example](examples/portable-guidance.ts) and [public-tracker validation](docs/portable-guidance-validation.md). The state-machine property executes 500 independent seeded
-sequences (master seed `0x1363cafe`) with 22,933 SDK-read state checks over both
-harnesses, older-manifest replays, native body/field/relationship edits,
-whitespace/CRLF, link additions/removals, repeated delete/re-import generations,
-peer edits at observed forward-publication and recovery boundaries and mixed bounded/unbounded guidance. Every
-journal boundary is sampled across the model, including intent, each mutation and
-the node, data and provenance commits. One hundred fresh-tracker branches include
-foreign ownership arriving after a creation crash. Newer native edits after crashes, foreign ownership and restoring an
-older native body are checked against the independent reference and no-dangling
-invariant. Every
-failing sequence prints its master seed, sequence seed, operation and step. One hundred
-fresh Node workers run five sequences each, bounding Node 22 coverage bookkeeping
-without reducing state coverage. The parent verifies each worker and its complete
-SDK-read receipt; workers inherit coverage collection.
-A separate legacy fidelity law runs 500 sequences with master seed `0x13631d07`.
-It compares native SDK values after a fresh import, permitting only the exact fields
-reported as lossy, and then tests post-export renames with identical replacements.
-Inputs include retained edges after link removal, native field/slug edits, whitespace,
-typed relationship additions/removals, native Task and canceled targets, and byte-preserved inventories from both exporting harnesses.
-Three additional ownership laws each run 500 seeded sequences through both harnesses:
-identity (`import(export(T))` into T changes no SDK-returned field), locality (only
-explicit portable edits change), and foreign preservation (intervening native edits
-survive). Their masters are `325300385`, `342209445` and `359118505`, with sequence
-seed `(master + imul(index, 0x9e3779b9)) >>> 0`. The reference copies SDK state and
-applies only the explicitly selected changes directly through the SDK; it imports no
-production ownership/projection helpers. Every comparison includes unknown/native-only
-fields, all relationship target classes and all registered built-in kind spellings. Each law
-runs 250 bounded and 250 entirely unbounded inventories, with 250 native-origin and 250 genuinely imported-origin records.
-Only the SDK-managed modification clock is excluded for records deliberately edited by
-the reference. Identity compares every returned field, including that clock.
-
-The legacy Claude/AGENTS/Cursor importer uses the same selective ownership and SDK
-transaction machinery. Its unversioned wiki text proves additions, not removal
-ownership, so absent references never clear native links. Existing original source
-bytes and native bookkeeping remain untouched. Latest revised legacy source bytes are
-retained in SDK ownership receipts for byte-preserving re-export; later native semantic
-edits use the policy export path. The CLI and embedded SDK both delegate to these
-importers; there is no separate package sync writer.
-
-### Without git
-
-Policy import/export, renewal and retrieval work in initialized plain directories,
-with no Git executable or ancestor repository. GitHub synchronization and other
-repository features of the pm host still require their own Git prerequisites.
+See [import limits, conflict receipts and recovery](docs/sdk-adoption.md#imports-and-recovery).
 
 ## SDK
 
@@ -709,7 +418,7 @@ const context = await recall('build review', { ...options, budget: 800 });
 const full = await get('build', options);
 const listing = await index({ ...options, budget: 1500 });
 await importDir(sourceDirectory, { ...options, from: 'claude-code' });
-await exportDir(outputDirectory, { ...options, to: 'claude-code' });
+await exportDir(outputDirectory, { ...options, to: 'claude-code', excludeConsent: true });
 const evidence = await verify({ ...options, root: [sourceRoot, sharedSourceRoot] });
 const proposal = await consolidate(options);
 ```
@@ -786,45 +495,7 @@ Vectors live only in the selected tracker's `runtime/memory-embeddings/` cache. 
 
 ## Retrieval benchmark
 
-Run `npm run --silent bench` with an installed local model. Set `PM_MEMORY_MODEL` to select it, or use `npm run --silent bench -- --lexical-only` for a model-free run labelled `lexical-fallback`. The benchmark uses the production lexical and hybrid rankers. The old mix and signed cosine arms share the new mix's vectors. The workspace holds only invented data and is removed after the run. Semantic measurement requires a complete vector set and a single model revision across both fixtures.
-
-The [paraphrase fixture](bench/recall.json) has 64 invented memories and 64 single-answer queries. The gold slug serves as the query ID. Sorting IDs by ascending SHA-256 hex of the UTF-8 slug fixes the first 32 as the design half and the last 32 as the held-out half. The [identifier fixture](bench/recall-identifiers.json) adds 16 invented memories and lookups covering identifiers, error codes, filenames and rare words, with similar distractors. Recall@k counts the fraction of relevant memories in the first k positions, averaged over queries. MRR averages the reciprocal rank of the first relevant memory. The benchmark measures full rankings before packet truncation and uses equal content ages.
-
-The old mix displaced 32 of cosine's 47 first-place results. Across those 32 queries, the old winner's median weighted lexical advantage was 0.237326, while the gold memory's median weighted cosine advantage was 0.047780. Six old winners received the full lexical weight from a single matching term. For the confidential application passwords query, the distractor's match on `passwords` earned 0.30 despite raw lexical relevance of 4.006374. Its cosine of 0.739217 trailed the gold memory's 0.747106, yet the old mix scored the distractor 0.819452 and the gold memory 0.524974, dropping gold from first to tenth.
-
-The design half selected exact-match lexical evidence before the held-out comparison. The installed `embeddinggemma-2:latest` run matched cosine on the design and held-out halves and put every exact lookup first. The [committed result](bench/embeddinggemma-2.fusion.results.json) records the model digest, both fixture hashes, split membership, per-query ranks and score comparisons. The [archived shipped run](bench/embeddinggemma-2.current.results.json) agrees on every paraphrase gold rank for the three original arms. These are measurements on the two synthetic fixtures.
-
-| Queries | Ranker | recall@1 | recall@5 | MRR |
-| --- | --- | ---: | ---: | ---: |
-| Design | Lexical | 15.625% | 43.750% | 0.284653 |
-| Design | Old mix | 25.000% | 59.375% | 0.401138 |
-| Design | Cosine | 75.000% | 90.625% | 0.825497 |
-| Design | New mix | 75.000% | 90.625% | 0.825497 |
-| Held out | Lexical | 25.000% | 56.250% | 0.380364 |
-| Held out | Old mix | 31.250% | 75.000% | 0.484314 |
-| Held out | Cosine | 71.875% | 90.625% | 0.814896 |
-| Held out | New mix | 71.875% | 90.625% | 0.814896 |
-| Identifiers | Lexical | 93.750% | 100.000% | 0.968750 |
-| Identifiers | Old mix | 93.750% | 100.000% | 0.968750 |
-| Identifiers | Cosine | 87.500% | 100.000% | 0.937500 |
-| Identifiers | New mix | 100.000% | 100.000% | 1.000000 |
-
-The table is the committed run, from before the lexical ranker knew word forms and unique names. With them, the same fixtures give (2026-12-28, `npm run --silent bench -- --lexical-only`):
-
-| Queries | recall@1 | recall@5 | MRR |
-| --- | ---: | ---: | ---: |
-| Design | 25.000% | 50.000% | 0.363884 |
-| Held out | 25.000% | 68.750% | 0.433179 |
-| Identifiers | 100.000% | 100.000% | 1.000000 |
-
-A rank does not show what else recall returns. The [lookalike fixture](bench/recall-lookalikes.json) has pairs of invented memories: one has another form of the query word, the other a different word with the same beginning. The rule for word forms was written with the design pairs in view; the held-out pairs were written afterwards and measured once. Tokens are those of the returned rows, in the estimate of the host.
-
-| Pairs | Rule | Answers found | Other memories returned | Tokens of answers | Tokens of others |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Design | Common beginning (2026.12.28) | 12 of 12 | 8 | 291 | 193 |
-| Design | Endings that belong together | 12 of 12 | 0 | 291 | 0 |
-| Held out | Common beginning (2026.12.28) | 12 of 12 | 4 | 278 | 104 |
-| Held out | Endings that belong together | 12 of 12 | 1 | 278 | 25 |
+Use `npm run --silent bench -- --lexical-only` for a model-free comparison. For the local-model run, use `npm run --silent bench` with an installed model. See [fixtures, method and results](ARCHITECTURE.md#retrieval-benchmark).
 
 ## Without git
 
