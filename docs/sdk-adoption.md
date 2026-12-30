@@ -1,5 +1,28 @@
 # Public SDK adoption
 
+## Other install methods
+
+For Bun in a new project:
+
+```sh
+bun add "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
+bunx --bun --no-install pm init my-project --defaults --agent-guidance skip
+bunx --bun --no-install pm package install ./node_modules/pm-memory
+pm() { bunx --bun --no-install pm "$@"; }
+runtime=bun
+```
+
+In an initialized project, choose npx or bunx to activate with a temporary host:
+
+```sh
+npx --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
+bunx --bun --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
+```
+
+The package exports an SDK and runs its commands through the pm host.
+
+## Host compatibility
+
 The supported peer range is `>=2026.12.3 <2027`: the floor is the reviewed detector inventory and
 the pinned development host, and the bound stops before the next major so an unreviewed redesign
 cannot be claimed. Hosts inside the range upgrade without a package release; the runtime finding

@@ -65,7 +65,7 @@ export async function runCommand(command: string, ctx: CommandHandlerContext): P
     if (command === 'get') return await get(text(ctx.args[0]), base);
     if (command === 'index') return await index({ ...base, validity: guidancePolicy(options.validity), budget: options.budget === undefined ? undefined : Number(options.budget) });
     if (command === 'import') return await importDir(text(ctx.args[0]), { ...base, from: harness(options.from), allowEmail: options.allowEmail === true, createMissingOrigins: options.create === true });
-    if (command === 'export') return await exportDir(text(ctx.args[0]), { ...base, to: harness(options.to, true) as 'claude-code' | 'agents-md' });
+    if (command === 'export') return await exportDir(text(ctx.args[0]), { ...base, to: harness(options.to, true) as 'claude-code' | 'agents-md', excludeConsent: options.excludeConsent === true });
     if (command === 'privacy-audit') return auditPrivacyHistory(text(ctx.args[0]));
     if (command === 'verify') return await verify({ ...base, root: options.root === undefined ? undefined : (Array.isArray(options.root) ? options.root : [options.root]).map(text), slug: options.slug === undefined ? undefined : text(options.slug), network: options.network === true });
     if (command === 'consolidate') return await consolidate({ ...base, apply: options.apply === true, semantic: semanticMode(options.semantic), minAgeDays: options.minAgeDays === undefined ? undefined : Number(options.minAgeDays) });
@@ -115,6 +115,7 @@ const OPTIONS: Record<string, string> = {
   budget: 'Bound the entire rendered packet in estimated tokens (example: --budget 800)',
   from: 'Read claude-code, agents-md or cursor files (example: --from claude-code)',
   to: 'Write claude-code or agents-md files (example: --to claude-code)',
+  'exclude-consent': 'Leave consent-managed memories out and list them in the receipt (example: --exclude-consent)',
   root: 'Search a source tree including nested repositories; repeat for more roots (example: --root . --root ../shared)',
   network: 'Check exact package versions and HTTP URLs online (example: verify --network)',
   apply: 'Apply reviewed consolidation proposals (example: consolidate --apply)',
@@ -163,7 +164,7 @@ export function register(api: ExtensionApi): void {
     ['get', [], [], 'slug'],
     ['index', ['budget', 'validity'], [], ''],
     ['import', ['from'], ['allow-email', 'create'], 'source'],
-    ['export', ['to'], [], 'directory'],
+    ['export', ['to'], ['exclude-consent'], 'directory'],
     ['privacy-audit', [], [], 'repository'],
     ['verify', ['slug', 'root'], ['network'], ''],
     ['consolidate', ['min-age-days', 'semantic'], ['apply'], ''],

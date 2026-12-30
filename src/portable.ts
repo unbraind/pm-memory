@@ -165,8 +165,8 @@ export interface PortableExportResult {
   /** Original source files retained without rewriting their bytes. */
   byte_preserved: number;
   /** Native edges deliberately excluded from the portable local graph. */
-  omitted_links?: { slug: string; target: string; kind: Dependency['kind']; reason: 'canceled' | 'artifact' | 'missing' }[];
-  /** Unrecognized records excluded before package metadata is decoded. */
+  omitted_links?: { slug: string; target: string; kind: Dependency['kind']; reason: 'canceled' | 'artifact' | 'missing' | 'consent' }[];
+  /** Foreign records and consent-managed sources excluded from export. */
   skipped?: { slug: string; reason: string }[];
 }
 /** Original legacy provenance retained by the shared policy transaction path. */

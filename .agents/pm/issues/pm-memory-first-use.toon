@@ -6,13 +6,16 @@ status: open
 priority: 2
 tags: []
 created_at: "2026-12-30T02:30:08.363Z"
-updated_at: "2026-12-30T02:43:21.896Z"
+updated_at: "2026-12-30T03:29:08.224Z"
 author: codex-agent
-comments[3]{created_at,author,text}:
+comments[6]{created_at,author,text}:
   "2026-12-30T02:36:27.681Z",codex-agent,"Both fresh consumers activated on pm 2026.12.29. The consent signs and withdrawal work, but literal <packet> is shell syntax and using that same consent-managed source in the later export examples correctly refuses. Six tests reproduced terminal recall and consent delivery, UTC-only renewal, and incomplete task and import recovery. Bad kind and verify slug refused with exit 2. CLI-created memories accept SDK edits. Both concurrent writes reached the same native ID."
   "2026-12-30T02:43:16.707Z",codex-agent,"The six first-use regressions failed without their fixes and passed directly and through pm test. The focused run passed 11 tests including synthetic loopback embedding validation, credential refusals and legacy custom cancellation. An earlier larger run reached its time limit before completing; it is not gate evidence."
   "2026-12-30T02:43:18.529Z",codex-agent,"Published npm/Git and packed Bun/plain consumers completed standing guidance, portable export/import and the separate consent workflow. All three registry launchers activated. Federated commands worked across two synthetic trackers. Native custom types and active statuses worked on CLI and SDK. A packed tracker with 1,000 added tasks returned task recall. MCP wrote and read a memory with args, and a tiny task-recall budget gave the existing typed budget refusal. The model-free benchmark ran; local-model verification used an isolated loopback stub."
-files[12]{path,scope}:
+  "2026-12-30T03:20:51.268Z",codex-agent,"A single-project README replay reported that its consent example leaves a ledger that later blocks portable export. Add an explicit omission option with a complete receipt, preserve withdrawal and historical lineage, and verify the whole README in one tracker."
+  "2026-12-30T03:29:00.260Z",codex-agent,"A single-project replay of the four README blocks with the original exporter reached block four and exited 2 with the generic consent refusal. The packed fix passed the same workflow with explicit omission: release-policy is reported under skipped, standing-policy is the only exported memory, and the edited body imports with the pin intact. The walkthrough is retained as a scratch-only script."
+  "2026-12-30T03:29:03.614Z",codex-agent,"All three new consent tests failed in a disposable copy of the prior branch. The fixed linked run passed four tests including the existing export refusal contract. Protected links stay out of the manifest and survive re-import in the tracker, legacy index bytes are rebuilt, and the withdrawn packet remains affected. Targeted XML and JSON export privacy tests passed."
+files[16]{path,scope}:
   ARCHITECTURE.md,project
   docs/sdk-adoption.md,project
   README.md,project
@@ -21,12 +24,17 @@ files[12]{path,scope}:
   src/guidance.ts,project
   src/lifecycle.ts,project
   src/memory.ts,project
+  src/portable.ts,project
   src/store.ts,project
   src/task-recall.ts,project
+  src/transfer.ts,project
   src/types.ts,project
+  test/consent.test.ts,project
   test/first-use.test.ts,project
-tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  test/readme-walkthrough.sh,project
+tests[2]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --test --test-concurrency=2 test/first-use.test.ts,project,codex-agent,"2026-12-30T02:38:59.765Z",local_mutation,fix/first-use
+  "node --test --test-concurrency=2 --test-name-pattern=\"blocked export names|consent omission|portable exports and consolidation\" test/consent.test.ts",project,codex-agent,"2026-12-30T03:26:34.610Z",local_mutation,fix/first-use
 docs[3]{path,scope}:
   ARCHITECTURE.md,project
   docs/sdk-adoption.md,project

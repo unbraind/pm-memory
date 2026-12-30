@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { decodeToon } from '@unbrained/pm-cli/sdk/testing';
 import type { CommandHandlerContext } from '@unbrained/pm-cli/sdk/authoring';
-import { createView, grantConsent, inspectView, withdrawConsent, remember, recall, index, packetTokens, MemoryError, exportDir, consolidate, renew } from '../index.ts';
+import { createView, grantConsent, inspectView, withdrawConsent, remember, recall, index, packetTokens, MemoryError, importDir, exportDir, consolidate, renew } from '../index.ts';
+import type { PortableExportResult } from '../index.ts';
 import { readConsent, viewFields, viewPurpose } from '../src/consent.ts';
 import { consentScopedExample } from '../examples/consent-scoped-views.ts';
 import { validatePublicConsent } from '../examples/validate-consent.ts';
@@ -169,6 +172,69 @@ test('portable exports and consolidation cannot strip consent from a source', as
   await renew('source', { ...options, from: '2020-01-01T00:00:00.000Z', until: '2020-02-01T00:00:00.000Z', evidence: 'Historical review' });
   await grantConsent('source', { ...options, purpose: 'review', fields: ['body'] });
   assert.ok(!(await createView('advice', { ...options, purpose: 'review', fields: ['body'] })).rows.some(row => row.id === first.id), 'consent cannot override expired guidance');
+});
+
+test('a blocked export names a bounded set of consent-managed slugs and offers explicit omission', async t => {
+  const { root, options, workspace } = await tracker(t);
+  for (const slug of ['delta', 'charlie', 'bravo', 'alpha']) {
+    await remember('Private guidance for ' + slug, { ...options, kind: 'reference', slug });
+    await grantConsent(slug, { ...options, purpose: 'review', fields: ['body'] });
+  }
+  const destination = join(root, 'export');
+  await assert.rejects(runCommand('export', {
+    command: 'memory export', args: [destination], options: { to: 'agents-md' }, global: {}, pm_root: workspace,
+  }), error => {
+    assert.match(String(error), /Consent-managed memories: alpha, bravo, charlie \(1 more\)/);
+    assert.doesNotMatch(String(error), /delta|Private guidance/);
+    assert.match(String(error), /--exclude-consent/);
+    return true;
+  });
+  await assert.rejects(access(destination), { code: 'ENOENT' });
+});
+
+test('explicit consent omission preserves withdrawal and exports only eligible memories and edges', async t => {
+  const { root, options, workspace, store } = await tracker(t);
+  const restricted = await remember('Scoped checkout guidance', { ...options, kind: 'project', slug: 'checkout' });
+  await grantConsent(restricted.slug, { ...options, purpose: 'review', fields: ['body'] });
+  const packet = await createView('checkout', { ...options, purpose: 'review', fields: ['body'] });
+  await withdrawConsent(restricted.slug, { ...options, purpose: 'review' });
+  const visible = await remember('Keep public release notes', { ...options, kind: 'project', slug: 'release-notes', links: [restricted.id] });
+  const before = await snapshot(workspace);
+  const destination = join(root, 'export');
+  await assert.rejects(exportDir(destination, { ...options, to: 'agents-md' }), { code: 'consent', message: 'Consent-managed memories: checkout' });
+  const result = await runCommand('export', {
+    command: 'memory export', args: [destination], options: { to: 'agents-md', excludeConsent: true }, global: {}, pm_root: workspace,
+  }) as PortableExportResult;
+  assert.deepEqual(result.skipped, [{ slug: restricted.slug, reason: 'Consent-managed source' }]);
+  assert.deepEqual(result.omitted_links, [{ slug: visible.slug, target: restricted.id, kind: 'related', reason: 'consent' }]);
+  assert.deepEqual(await readdir(join(destination, 'memories')), ['release-notes.md']);
+  const manifest = JSON.parse(await readFile(join(destination, 'pm-memory-policy.json'), 'utf8'));
+  assert.deepEqual(manifest.guidance.map((row: { slug: string }) => row.slug), [visible.slug]);
+  assert.deepEqual(manifest.guidance[0].relationships, []);
+  assert.ok(!JSON.stringify(manifest).includes(restricted.id));
+  assert.doesNotMatch(await readFile(join(destination, 'AGENTS.md'), 'utf8'), /checkout/);
+  assert.deepEqual(await snapshot(workspace), before);
+  await importDir(destination, { ...options, from: 'agents-md' });
+  assert.deepEqual((await store.read()).find(row => row.id === visible.id)?.links, [restricted.id]);
+  assert.deepEqual((await inspectView(packet.manifest.packet, options)).affected, [restricted.id]);
+});
+
+test('consent omission rebuilds a legacy index that contains text from an excluded source', async t => {
+  const { root, options } = await tracker(t);
+  const source = join(root, 'legacy');
+  await mkdir(source);
+  await writeFile(join(source, 'MEMORY.md'), '- [checkout](checkout.md): Scoped checkout guidance.\n- [release](release.md)\n');
+  await writeFile(join(source, 'checkout.md'), 'Scoped checkout guidance.\n');
+  await writeFile(join(source, 'release.md'), 'Public release guidance.\n');
+  await importDir(source, { ...options, from: 'claude-code' });
+  await grantConsent('checkout', { ...options, purpose: 'review', fields: ['body'] });
+  const dest = join(root, 'export');
+  const result = await exportDir(dest, { ...options, to: 'claude-code', excludeConsent: true });
+  assert.deepEqual(result.skipped, [{ slug: 'checkout', reason: 'Consent-managed source' }]);
+  assert.deepEqual(await readdir(join(dest, 'memories')), ['release.md']);
+  const index = await readFile(join(dest, 'MEMORY.md'), 'utf8');
+  assert.match(index, /release/);
+  assert.doesNotMatch(index, /checkout/);
 });
 
 

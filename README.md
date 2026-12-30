@@ -6,16 +6,7 @@ pm-memory saves facts, feedback and standing guidance as shared Knowledge items.
 
 ## Install and activate
 
-Use pm-cli `>=2026.12.3 <2027` with Node.js `>=22.18.0` or Bun. If you already have `pm` on your PATH, initialize a new project and activate the extension. In an existing tracker, start at `pm package install`.
-
-```sh
-pm init my-project --defaults --agent-guidance skip
-pm package install npm:pm-memory
-pm memory --help
-runtime=node
-```
-
-For local npm dependencies in a new project:
+Use pm-cli `>=2026.12.3 <2027` with Node.js `>=22.18.0` or Bun. Run the walkthrough blocks from top to bottom in the same shell in an empty project.
 
 ```sh
 npm install "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
@@ -23,28 +14,12 @@ npx --no-install pm init my-project --defaults --agent-guidance skip
 npx --no-install pm package install ./node_modules/pm-memory
 pm() { npx --no-install pm "$@"; }
 runtime=node
+pm memory --help
 ```
 
-For Bun in a new project:
-
-```sh
-bun add "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
-bunx --bun --no-install pm init my-project --defaults --agent-guidance skip
-bunx --bun --no-install pm package install ./node_modules/pm-memory
-pm() { bunx --bun --no-install pm "$@"; }
-runtime=bun
-```
-
-In an initialized project, you can also activate with a temporary host:
-
-```sh
-npx --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
-bunx --bun --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
-```
-
-`pm-memory` exports an SDK and has no standalone executable. Run npx or bunx
-against the pm host. Installing the npm package alone does not activate it.
-The shell functions above let the examples use the locally installed host.
+Installing the npm package adds the SDK. The `pm package install` step activates
+the commands in the tracker. If `pm` is already available in an initialized
+project, use `pm package install npm:pm-memory`. See [Bun and temporary host setup](docs/sdk-adoption.md#other-install-methods).
 
 For a nested project, set `PM_PATH` explicitly to its own `.agents/pm` directory.
 SDK calls require an explicit initialized tracker directory and never discover an
@@ -58,8 +33,6 @@ source consent for a declared purpose. The caller must be authorized to grant
 consent for that source. Purpose identifiers are opaque lowercase identifiers,
 1–64 letters, digits or hyphens; avoid personal names or source text in them.
 Every source starts unauthorized for views, including existing memories.
-Run the consent example in its own initialized, activated project. Use a
-different project for the portable export examples.
 
 ```bash
 pm memory remember "Run both release gates" --kind project --slug release-policy
@@ -105,9 +78,10 @@ from a consumer: consumers must discard affected outputs when consent changes.
 Once a source has consent metadata, ordinary `recall` (lexical or semantic) and
 `index` exclude it, even after withdrawal or malformed metadata. Native `get`
 and tracker reads remain administrative access to the retained source; consent
-withdrawal does not erase the source or its append-only history. Portable export
-refuses active consent-managed sources because harness formats cannot preserve
-the policy. Consolidation refuses merges involving them, preserving identities
+withdrawal retains the source and its append-only history. Portable export
+refuses consent-managed sources by default, including withdrawn ones.
+Use `--exclude-consent` to export the rest and list every skipped source in the
+receipt. Consolidation refuses merges involving them, preserving identities
 and preventing text from moving into an unscoped source. Existing input privacy
 checks still apply independently. This feature authorizes long-term-memory
 recall; pm-brief continues to own disclosure rendering.
@@ -133,7 +107,7 @@ Every command returns native host TOON by default and accepts `--json`. Expected
 | get | `pm memory get build` | Full selected memory, including its complete body |
 | index | `pm memory index --budget 1500` | MEMORY.md-style markdown in `text`, ending with an omission receipt |
 | import | `pm memory import ./memory-copy --from claude-code` | Idempotent import; native links from `[[slug]]` |
-| export | `pm memory export ./memory-output --to claude-code` | Exact imported bytes or generated portable files |
+| export | `pm memory export ./memory-output --to claude-code --exclude-consent` | Portable files with consent-managed sources listed under `skipped` |
 | privacy-audit | `pm memory privacy-audit . --json` | Reviewed revision, ref tips, object and check counts, disposition |
 | verify | `pm memory verify --slug build --root .` | Evidence verdict, timestamp and failing claims |
 | consolidate | `pm memory consolidate` | Read-only duplicate, supersession and archive proposals |
@@ -144,7 +118,7 @@ Start with `remember`, then use `recall` and `get`. For `observe`, take `receipt
 from the `recall` field of a packet that includes the memory and set `task_id`
 to an existing work item ID from `pm list --all`. For import, supply an existing
 directory or file from the selected harness. For export, choose an empty
-destination and a tracker without consent-managed sources in the export.
+destination. Use `--exclude-consent` when you intend to leave consent-managed sources out.
 
 The privacy gate examines facts, rationale, application instructions, tags and imported source bytes before mutations. It refuses recognizable API/token prefixes, JWTs, private keys, password/key/secret assignments, authenticated URLs and credential-shaped token assignments. Complete values are checked by both the SDK scanner and the local compound-key policy. Credential names apply to nested object and array values, including numbers in single-quoted configuration text. Literal fragments adjacent to a reference count together. Local variable-reference exemptions never suppress an SDK credential finding; short plain `token:` accounting prose remains accepted. Whole-value resource limits refuse oversized or excessively costly input instead of inspecting a window (see [the credential contract](docs/sdk-adoption.md#credential-policy)). Emails require explicit `--allow-email`, also supported by import. Import reports every offending relative file, whole-document location and matched class before writing anything; edit the listed files or permit email explicitly. This heuristic is an input guard, not a proof that arbitrary prose contains no private information. Do not store credentials in memory.
 
@@ -390,11 +364,15 @@ never duplicates bounded text as unbounded advice. A standalone exported body or
 refuses import without its manifest.
 
 ```sh
-pm memory export ./policy-copy --to agents-md
-# Edit text below the policy marker in policy-copy/memories/standing-policy.md.
+export_receipt=$(pm memory export ./policy-copy --to agents-md --exclude-consent --json)
+printf '%s\n' "$export_receipt"
+printf '\nReview the release receipt before sharing.\n' >> policy-copy/memories/standing-policy.md
 pm memory import ./policy-copy --from agents-md --json
 pm memory get standing-policy --json
 ```
+
+The export receipt lists `release-policy` under `skipped`. Its consent ledger
+stays in the tracker. The SDK equivalent is `exportDir(path, { ...options, to: 'agents-md', excludeConsent: true })`.
 
 The exported `PortablePolicyManifest` contains an explicit format/version/harness, a
 complete guidance inventory, semantic metadata, typed native relationships with portable
@@ -440,7 +418,7 @@ const context = await recall('build review', { ...options, budget: 800 });
 const full = await get('build', options);
 const listing = await index({ ...options, budget: 1500 });
 await importDir(sourceDirectory, { ...options, from: 'claude-code' });
-await exportDir(outputDirectory, { ...options, to: 'claude-code' });
+await exportDir(outputDirectory, { ...options, to: 'claude-code', excludeConsent: true });
 const evidence = await verify({ ...options, root: [sourceRoot, sharedSourceRoot] });
 const proposal = await consolidate(options);
 ```
