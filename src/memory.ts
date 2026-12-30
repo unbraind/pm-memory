@@ -1,6 +1,6 @@
 import { sameWord } from './word-forms.ts';
 import { contentRevision } from './content.ts';
-import { isCanceled, statusRegistry } from './lifecycle.ts';
+import { isCanceled, isClosed, refuseClosedMemory, statusRegistry } from './lifecycle.ts';
 import { randomBytes } from 'node:crypto';
 import { parseMutationReceipt, itemDocumentToMutationOptions } from '@unbrained/pm-cli/sdk';
 import type { Memory, MemoryOptions, Packet, RememberOptions, RecallRow, GuidanceOptions, SemanticRecallEvidence } from './types.ts';
@@ -30,6 +30,7 @@ export async function remember(fact: string, options: RememberOptions): Promise<
     const previous = memories.find(item => item.slug === key);
     if (options.update !== undefined && previous === undefined) throw new MemoryError('missing', 'Update slug does not exist', 'Use remember --slug to create a new memory');
     if (previous?.artifact === true) throw new MemoryError('conflict', `Slug ${key} belongs to an imported index artifact`, 'Choose a different --slug; index artifacts are not editable memories');
+    if (previous !== undefined) refuseClosedMemory(previous);
     const title = fact.trim().split(/\r?\n/)[0].slice(0, 160).toWellFormed();
     const duplicate = active(memories).find(item => item.slug !== key && similarity(`${title}\n${fact}`, `${item.title}\n${item.body}`) >= DUPLICATE_THRESHOLD);
     if (previous === undefined && duplicate !== undefined && !options.forceNew) throw new MemoryError('duplicate', `Near duplicate of ${duplicate.slug}`, `Use --update ${duplicate.slug} or --force-new with a distinct --slug`);
@@ -59,8 +60,8 @@ export async function remember(fact: string, options: RememberOptions): Promise<
     return { id, slug: key, updated: previous !== undefined };
   });
 }
-/** Filter archived memories and lossless index artifacts out of active retrieval. */
-export function active(memories: readonly Memory[]): Memory[] { return memories.filter(item => !isCanceled(item) && !item.artifact); }
+/** Select active guidance, excluding terminal memories and index artifacts. */
+export function active(memories: readonly Memory[]): Memory[] { return memories.filter(item => !isCanceled(item) && !isClosed(item) && !item.artifact); }
 /** Favor pins and recently revised content independently of query relevance. */
 function recallPrior(item: Memory, now: number): number {
   const ageDays = Math.max(0, (now - Date.parse(item.updated)) / 86400000);
@@ -257,7 +258,7 @@ export function recallPacket(rows: RecallRow[], memories: readonly Memory[], que
 /** Read a complete active memory by its stable slug without incrementing recall counters. */
 export async function get(key: string, options: MemoryOptions): Promise<Memory> {
   slug(key);
-  const item = active(await new Store(options).read()).find(item => item.slug === key);
+  const item = (await new Store(options).read()).find(item => item.slug === key && !isCanceled(item) && !item.artifact);
   if (item === undefined) throw new MemoryError('missing', 'Memory slug does not exist', 'Use memory index to select an active slug');
   return item;
 }

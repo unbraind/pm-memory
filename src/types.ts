@@ -99,6 +99,8 @@ export interface Memory {
   status: string;
   /** SDK registry cancellation for a custom status; the native status id is retained. */
   canceled?: boolean;
+  /** SDK registry closure for a custom terminal status. */
+  closed?: boolean;
   /** Searchable tags. */
   tags: string[];
   /** Safe relative import name, retained only for export. */

@@ -1,0 +1,34 @@
+id: pm-memory-first-use
+title: Make the first pm-memory session work
+description: "Exercise fresh installs, retrieval and edits through the CLI, SDK and MCP."
+type: Issue
+status: open
+priority: 2
+tags: []
+created_at: "2026-12-30T02:30:08.363Z"
+updated_at: "2026-12-30T02:43:21.896Z"
+author: codex-agent
+comments[3]{created_at,author,text}:
+  "2026-12-30T02:36:27.681Z",codex-agent,"Both fresh consumers activated on pm 2026.12.29. The consent signs and withdrawal work, but literal <packet> is shell syntax and using that same consent-managed source in the later export examples correctly refuses. Six tests reproduced terminal recall and consent delivery, UTC-only renewal, and incomplete task and import recovery. Bad kind and verify slug refused with exit 2. CLI-created memories accept SDK edits. Both concurrent writes reached the same native ID."
+  "2026-12-30T02:43:16.707Z",codex-agent,"The six first-use regressions failed without their fixes and passed directly and through pm test. The focused run passed 11 tests including synthetic loopback embedding validation, credential refusals and legacy custom cancellation. An earlier larger run reached its time limit before completing; it is not gate evidence."
+  "2026-12-30T02:43:18.529Z",codex-agent,"Published npm/Git and packed Bun/plain consumers completed standing guidance, portable export/import and the separate consent workflow. All three registry launchers activated. Federated commands worked across two synthetic trackers. Native custom types and active statuses worked on CLI and SDK. A packed tracker with 1,000 added tasks returned task recall. MCP wrote and read a memory with args, and a tiny task-recall budget gave the existing typed budget refusal. The model-free benchmark ran; local-model verification used an isolated loopback stub."
+files[12]{path,scope}:
+  ARCHITECTURE.md,project
+  docs/sdk-adoption.md,project
+  README.md,project
+  src/commands.ts,project
+  src/consent.ts,project
+  src/guidance.ts,project
+  src/lifecycle.ts,project
+  src/memory.ts,project
+  src/store.ts,project
+  src/task-recall.ts,project
+  src/types.ts,project
+  test/first-use.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=2 test/first-use.test.ts,project,codex-agent,"2026-12-30T02:38:59.765Z",local_mutation,fix/first-use
+docs[3]{path,scope}:
+  ARCHITECTURE.md,project
+  docs/sdk-adoption.md,project
+  README.md,project
+body: ""

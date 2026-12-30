@@ -1,4 +1,4 @@
-import { isCanceled } from './lifecycle.ts';
+import { isCanceled, refuseClosedMemory } from './lifecycle.ts';
 import type { GuidanceOptions, GuidanceState, GuidanceWindow, Memory, RenewOptions } from './types.ts';
 import { digest, MemoryError, privacy, slug, text } from './core.ts';
 import { Store } from './store.ts';
@@ -7,6 +7,15 @@ import { Store } from './store.ts';
 export function instant(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value) throw new MemoryError('validity', 'Invalid guidance timestamp', 'Use a real UTC instant in YYYY-MM-DDTHH:mm:ss.sssZ format');
   return value;
+}
+/** Convert an explicitly zoned input to the canonical persisted UTC format. */
+function renewalInstant(value: string): string {
+  const match = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,3}))?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (match === null) throw new MemoryError('validity', 'Invalid guidance timestamp', 'Use an ISO timestamp with seconds and Z or a numeric offset such as +05:45');
+  const [, local, fraction = '', zone] = match;
+  const wallTime = `${local}.${fraction.padEnd(3, '0')}`;
+  instant(`${wallTime}Z`);
+  return instant(new Date(`${wallTime}${zone}`).toISOString());
 }
 /** Bind renewal evidence to semantic content without treating recall or verification as edits. */
 export function guidanceHash(item: Memory): string {
@@ -44,13 +53,14 @@ export function eligibleGuidance(items: readonly Memory[], policy: NonNullable<G
 }
 /** Append an evidence-backed renewal through one native mutation under the shared process lock. */
 export async function renew(key: string, options: RenewOptions): Promise<{ id: string; slug: string; validity: GuidanceWindow }> {
-  slug(key); const from = instant(options.from); const until = instant(options.until);
+  slug(key); const from = renewalInstant(options.from); const until = renewalInstant(options.until);
   if (from >= until) throw new MemoryError('validity', 'Guidance window must end after it starts', 'Supply --valid-from earlier than --valid-until');
   const evidence = text(options.evidence).trim(); privacy(evidence);
   const store = new Store(options);
   return store.write(async () => {
     const item = (await store.read()).find(item => item.slug === key && !isCanceled(item) && !item.artifact);
     if (item === undefined) throw new MemoryError('missing', 'Memory slug does not exist', 'Use memory index to select an active slug');
+    refuseClosedMemory(item);
     if (!item.pinned) throw new MemoryError('validity', 'Validity windows require pinned standing guidance', 'Use memory remember --update with --pin before renewing');
     const revision = (item.validity?.revision ?? 0) + 1;
     if (!Number.isSafeInteger(revision)) throw new MemoryError('validity', 'Guidance revision exhausted', 'Create a successor memory and retain this item history');

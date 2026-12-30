@@ -31,9 +31,10 @@ function sdkSecretRefusal(error: unknown): boolean {
   return false;
 }
 /** Keep typed domain refusals and give the SDK's read errors CLI-specific remedies. */
-function commandRefusal(error: unknown): MemoryError {
+function commandRefusal(error: unknown, command: string): MemoryError {
   if (sdkSecretRefusal(error)) return credentialRefusal('$', 'mutation_secret_guard_blocked');
   if (error instanceof MemoryError) return error;
+  if (command === 'import' && error instanceof Error && (error as NodeJS.ErrnoException).code === 'ENOENT') return new MemoryError('path', 'Import source does not exist', 'Check source permissions and supply an existing memory file or directory', { cause: error });
   if (error instanceof OutputEnvelopeFitError) return new MemoryError('budget', 'Task recall could not fit a verified packet', 'Use a budget that can hold the receipt, or inspect a known slug with pm memory get', { cause: error });
   if (isPmCliExpectedError(error) && error.code === 'unknown_context_intent') return new MemoryError('intent', 'Unknown task recall intent', 'Use --for resume, or --for resume-evidence for single-tracker recall', { cause: error });
   return new MemoryError('sdk', 'Memory operation could not complete', 'Check source permissions, tracker integrity and pm health before retrying', { cause: error });
@@ -70,7 +71,7 @@ export async function runCommand(command: string, ctx: CommandHandlerContext): P
     if (command === 'consolidate') return await consolidate({ ...base, apply: options.apply === true, semantic: semanticMode(options.semantic), minAgeDays: options.minAgeDays === undefined ? undefined : Number(options.minAgeDays) });
     throw new MemoryError('invalid', 'Unknown memory command', 'Run pm memory --help');
   } catch (error) {
-    const refusal = commandRefusal(error);
+    const refusal = commandRefusal(error, command);
     const redactOperands = refusal.code === 'privacy' || (command === 'import' && ['path', 'sdk'].includes(refusal.code));
     // These refusals must replace the host's default argv recovery bundle,
     // which otherwise echoes refused operands and flag values in every output format.
@@ -97,8 +98,8 @@ const OPTIONS: Record<string, string> = {
   outcome: 'Observed improved, unchanged, worsened or unknown performance (example: --outcome improved)',
   attribution: 'Declare isolated, confounded or unknown attribution (example: --attribution confounded)',
   evidence: 'Explain why guidance is valid or the outcome baseline and confounders in 1-1000 characters (example: --evidence "Same gate, fewer failures")',
-  'valid-from': 'Inclusive UTC start (example: --valid-from 2026-10-21T00:00:00.000Z)',
-  'valid-until': 'Exclusive UTC end (example: --valid-until 2026-11-21T00:00:00.000Z)',
+  'valid-from': 'Inclusive start with a time zone (example: --valid-from 2026-10-21T01:00:00+01:00)',
+  'valid-until': 'Exclusive end with a time zone (example: --valid-until 2026-11-21T00:00:00Z)',
   validity: 'Exclude noncurrent guidance by default or label it for audit (example: --validity label)',
   semantic: 'Use auto, on or off local embeddings; default off (example: --semantic auto)',
   kind: 'Classify as user, feedback, project or reference (example: --kind project)',
