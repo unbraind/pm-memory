@@ -5,7 +5,7 @@
 For Bun in a new project:
 
 ```sh
-bun add "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
+bun add "@unbrained/pm-cli@>=2026.12.3" pm-memory
 bunx --bun --no-install pm init my-project --defaults --agent-guidance skip
 bunx --bun --no-install pm package install ./node_modules/pm-memory
 pm() { bunx --bun --no-install pm "$@"; }
@@ -15,20 +15,19 @@ runtime=bun
 In an initialized project, choose npx or bunx to activate with a temporary host:
 
 ```sh
-npx --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
-bunx --bun --package "@unbrained/pm-cli@>=2026.12.3 <2027" pm package install npm:pm-memory
+npx --package "@unbrained/pm-cli@>=2026.12.3" pm package install npm:pm-memory
+bunx --bun --package "@unbrained/pm-cli@>=2026.12.3" pm package install npm:pm-memory
 ```
 
 The package exports an SDK and runs its commands through the pm host.
 
 ## Host compatibility
 
-The supported peer range is `>=2026.12.3 <2027`: the floor is the reviewed detector inventory and
-the pinned development host, and the bound stops before the next major so an unreviewed redesign
-cannot be claimed. Hosts inside the range upgrade without a package release; the runtime finding
-policy refuses unknown findings from any newer runtime conservatively, so lockstep releases
-are not required for safety. Raising the floor or the bound requires reviewing the public rule union
-and passing the real SDK compatibility fixtures. Real temporary trackers exercise
+The supported peer range is `>=2026.12.3`: the floor is the reviewed detector inventory. There is no
+upper bound, because the first number of a pm version is the year and says nothing about a redesign.
+Newer hosts work without a package release; the runtime finding policy refuses unknown findings from
+any newer runtime conservatively, so lockstep releases are not required for safety. Raising the floor
+requires reviewing the public rule union and passing the real SDK compatibility fixtures. Real temporary trackers exercise
 public transaction readers, supported abandonment, host-bound batch staging and
 birth construction, and locked expected revisions. Source publication retains its
 forward-only domain coordinator because generic batch compensation restores

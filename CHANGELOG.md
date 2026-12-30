@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- pm-memory cannot be installed with the pm versions of 2027 ([pm-memory-peer-range-2027](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-peer-range-2027.toon))
+
 ## 2026.12.30 - 2026-12-30
 
 ### Fixed

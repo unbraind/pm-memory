@@ -1,0 +1,23 @@
+id: pm-memory-peer-range-2027
+title: pm-memory cannot be installed with the pm versions of 2027
+description: "The peer range ends before 2027. pm versions start with the year, so from the first release of January npm refuses to install pm-memory together with the current pm (ERESOLVE), and the documented commands install an old pm. A test demanded the limit, so the update of the development version would have failed too."
+type: Issue
+status: closed
+priority: 1
+tags[2]: compatibility,install
+created_at: "2026-12-30T20:58:12.825Z"
+updated_at: "2026-12-30T20:58:26.684Z"
+closed_at: "2026-12-30T20:58:26.642Z"
+completed_at: "2026-12-30T20:58:26.642Z"
+author: claude-orchestrator
+acceptance_criteria: pm-memory installs with a pm version 2027.1.1; README and docs name no upper limit; the test accepts a development version of 2027.
+resolution: "Removed the upper limit from the peer range, the README, the docs and the test."
+expected_result: "pm-memory installs with every pm from 2026.12.3 on, also after the turn of the year."
+actual_result: "npm resolves pm-memory with a simulated pm 2027.1.1; before, it stopped with ERESOLVE."
+files[4]{path,scope}:
+  docs/sdk-adoption.md,project
+  package.json,project
+  README.md,project
+  test/sdk-review-r5.test.ts,project
+close_reason: The peer range is >=2026.12.3 without an upper limit; install checked with a simulated pm 2027.1.1.
+body: ""

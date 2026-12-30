@@ -6,10 +6,10 @@ pm-memory saves facts, feedback and standing guidance as shared Knowledge items.
 
 ## Install and activate
 
-Use pm-cli `>=2026.12.3 <2027` with Node.js `>=22.18.0` or Bun. Run the walkthrough blocks from top to bottom in the same shell in an empty project.
+Use pm-cli `>=2026.12.3` with Node.js `>=22.18.0` or Bun. Run the walkthrough blocks from top to bottom in the same shell in an empty project.
 
 ```sh
-npm install "@unbrained/pm-cli@>=2026.12.3 <2027" pm-memory
+npm install "@unbrained/pm-cli@>=2026.12.3" pm-memory
 npx --no-install pm init my-project --defaults --agent-guidance skip
 npx --no-install pm package install ./node_modules/pm-memory
 pm() { npx --no-install pm "$@"; }
