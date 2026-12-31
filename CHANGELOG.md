@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2026.12.31 - 2026-12-31
 
 ### Fixed
 
 - pm-memory cannot be installed with the pm versions of 2027 ([pm-memory-peer-range-2027](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/issues/pm-memory-peer-range-2027.toon))
+
+### Dependencies
+
+- Bump minimatch from 11.0.12 to 11.0.31 ([#228](https://github.com/unbraind/pm-memory/pull/228))
 
 ## 2026.12.30 - 2026-12-30
 
