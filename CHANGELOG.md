@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027.1.1 - 2027-01-01
+
+### Dependencies
+
+- Bump jscpd ([#230](https://github.com/unbraind/pm-memory/pull/230))
+
 ## 2026.12.31 - 2026-12-31
 
 ### Fixed
