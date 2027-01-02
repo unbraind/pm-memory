@@ -229,7 +229,7 @@ test('preparation crashes at every schema and preview boundary converge on rerun
   // still performs that write itself and publishes its own tracker origin.
   await importDir(source.path, { ...probe.options, from: 'agents-md', onStep: async step => {
     cases.push({ boundary: preparationBoundary(step), prefix: prefixes.at(-1)! });
-    if (step === 'schema-type' || step.startsWith('schema-field:')) prefixes.push(await clonedTracker(t, probe));
+    if (step === 'schema-type' || step === 'schema-fields') prefixes.push(await clonedTracker(t, probe));
   } });
   assert.ok(cases.length > 20);
   for (const { boundary, prefix: before } of cases) {

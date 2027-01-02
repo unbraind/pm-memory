@@ -35,8 +35,7 @@ test('standalone registration reads command context once and retains every schem
   try { await target.store.write(() => target.store.register(step => { steps.push(step); })); }
   finally { hook.mock.restore(); syncBuiltinESMExports(); }
   assert.equal(reads, 1, 'One logical registration must activate the standalone SDK context once');
-  assert.equal(steps.filter(step => step.startsWith('schema-field:')).length, 25);
-  assert.ok(steps.includes('schema-type')); assert.ok(steps.includes('origin-published'));
+  assert.deepEqual(steps.filter(step => step.startsWith('schema-')), ['schema-fields', 'schema-type'], 'one call registers all fields'); assert.ok(steps.includes('origin-published'));
   assert.equal((await target.client.schemaListFields()).fields.filter(field => field.key.startsWith('memory_')).length, 25);
 });
 

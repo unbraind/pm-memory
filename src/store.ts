@@ -112,16 +112,19 @@ export class Store {
     // Standalone registration shares one SDK activation across the native schema commands.
     // Host clients keep their existing policy context; every dispatch still uses its lease fence.
     const register = async (client: PmClient) => {
+      // Everything is looked at before anything is written, so a refusal leaves no part of the schema behind.
       const settings = await readSettings(this.workspace);
-      if (!settings.item_types.definitions.some(type => type.name === 'Knowledge')) await client.schemaAddType('Knowledge', { folder: 'knowledge', description: 'Durable agent knowledge', defaultStatus: (await statusRegistry(this.workspace)).open_status });
-      await onStep?.('schema-type');
       const fields = (await client.schemaListFields()).fields;
-      for (const field of MEMORY_FIELDS) {
+      const missing = MEMORY_FIELDS.filter(field => {
         const found = fields.find(entry => entry.key === field.name);
         if (found !== undefined && found.type !== field.type) throw new MemoryError('schema', 'Incompatible memory field definition', 'Restore the registered memory field type before retrying');
-        if (found === undefined) await client.schemaAddField(field.name, { type: field.type, description: 'Typed agent memory metadata' });
-        await onStep?.(`schema-field:${field.name}`);
-      }
+        return found === undefined;
+      });
+      // In one call pm looks at the stored items once, and registers all fields or none.
+      if (missing.length > 0) await client.schemaAddFields(missing.map(({ name, type }) => ({ key: name, type, description: 'Typed agent memory metadata' })));
+      await onStep?.('schema-fields');
+      if (!settings.item_types.definitions.some(type => type.name === 'Knowledge')) await client.schemaAddType('Knowledge', { folder: 'knowledge', description: 'Durable agent knowledge', defaultStatus: (await statusRegistry(this.workspace)).open_status });
+      await onStep?.('schema-type');
       await ensureTrackerOrigin(this, onStep);
     };
     if (this.hostClient === undefined) {

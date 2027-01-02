@@ -6,10 +6,10 @@ pm-memory saves facts, feedback and standing guidance as shared Knowledge items.
 
 ## Install and activate
 
-Use pm-cli `>=2026.12.3` with Node.js `>=22.18.0` or Bun. Run the walkthrough blocks from top to bottom in the same shell in an empty project.
+Use pm-cli `>=2027.1.2` with Node.js `>=22.18.0` or Bun. Run the walkthrough blocks from top to bottom in the same shell in an empty project.
 
 ```sh
-npm install "@unbrained/pm-cli@>=2026.12.3" pm-memory
+npm install "@unbrained/pm-cli@>=2027.1.2" pm-memory
 npx --no-install pm init my-project --defaults --agent-guidance skip
 npx --no-install pm package install ./node_modules/pm-memory
 pm() { npx --no-install pm "$@"; }
@@ -501,7 +501,7 @@ Use `npm run --silent bench -- --lexical-only` for a model-free comparison. For 
 
 Remember, renew, recall (including local semantic recall), get, index, import, export, verify, consolidation, observe and utility work in an initialized plain-directory tracker. They do not require a Git executable. Verification searches source trees independently of repository metadata; optional network checks still require explicit `--network`. Git-based release/changelog tooling needs repository history. Regression tests exercise semantic recall in a real non-git tracker with ancestor Git discovery blocked and a PATH containing no Git executable.
 
-Writer ownership and recovery use the SDK lease protocol; this package's reviewed host minimum is 2026.12.3.
+Writer ownership and recovery use the SDK lease protocol; this package's reviewed host minimum is 2027.1.2.
 Native mutations and file export fence publication against successor takeover;
 a stale writer refuses with `lock_lost`. Live or unverifiable owners remain
 protected, and contention waits are capped at 30 seconds. These paths also work

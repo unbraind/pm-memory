@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Require pm 2027.1.2 and register all fields in one call, so the first remembered fact in a large tracker takes seconds ([pm-memory-add-fields-once](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/features/pm-memory-add-fields-once.toon))
+
 ## 2027.1.2 - 2027-01-02
 
 ### Security

@@ -5,7 +5,7 @@
 For Bun in a new project:
 
 ```sh
-bun add "@unbrained/pm-cli@>=2026.12.3" pm-memory
+bun add "@unbrained/pm-cli@>=2027.1.2" pm-memory
 bunx --bun --no-install pm init my-project --defaults --agent-guidance skip
 bunx --bun --no-install pm package install ./node_modules/pm-memory
 pm() { bunx --bun --no-install pm "$@"; }
@@ -15,15 +15,16 @@ runtime=bun
 In an initialized project, choose npx or bunx to activate with a temporary host:
 
 ```sh
-npx --package "@unbrained/pm-cli@>=2026.12.3" pm package install npm:pm-memory
-bunx --bun --package "@unbrained/pm-cli@>=2026.12.3" pm package install npm:pm-memory
+npx --package "@unbrained/pm-cli@>=2027.1.2" pm package install npm:pm-memory
+bunx --bun --package "@unbrained/pm-cli@>=2027.1.2" pm package install npm:pm-memory
 ```
 
 The package exports an SDK and runs its commands through the pm host.
 
 ## Host compatibility
 
-The supported peer range is `>=2026.12.3`: the floor is the reviewed detector inventory. There is no
+The supported peer range is `>=2027.1.2`: the first version with `schemaAddFields`, and a reviewed detector inventory
+(its rules have the same names as in 2026.12.3). There is no
 upper bound, because the first number of a pm version is the year and says nothing about a redesign.
 Newer hosts work without a package release; the runtime finding policy refuses unknown findings from
 any newer runtime conservatively, so lockstep releases are not required for safety. Raising the floor

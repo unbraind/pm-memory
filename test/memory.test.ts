@@ -135,6 +135,7 @@ test('store refuses incompatible schema, duplicate keys, corrupt counters and mi
   const { options, store, client } = await tracker(t);
   await client.schemaAddField('memory_slug', { type: 'number' });
   await assert.rejects(store.register(), refused);
+  assert.deepEqual((await client.schemaListFields()).fields.map(field => field.key).filter(key => key.startsWith('memory_')), ['memory_slug'], 'a refusal writes nothing');
   await client.schemaRemoveField('memory_slug'); await store.register();
   const first = await remember('One fact', { ...options, kind: 'project', slug: 'one' });
   const second = await remember('Other distinct record', { ...options, kind: 'user', slug: 'two' });

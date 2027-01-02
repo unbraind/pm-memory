@@ -87,7 +87,7 @@ Export resolves every wiki reference against emitted facts and their actual re-i
 
 ## Writer lock recovery evidence
 
-The reviewed SDK floor is `@unbrained/pm-cli` 2026.12.3, with support bounded below the next major version. Raising the floor or the bound requires a detector-inventory compatibility review. The package delegates
+The reviewed SDK floor is `@unbrained/pm-cli` 2027.1.2, with support bounded below the next major version. Raising the floor or the bound requires a detector-inventory compatibility review. The package delegates
 acquisition, bounded waiting, host/process-start identity, recovery receipts,
 cleanup gates and release to `acquireLockLease`. It never creates cleanup gates
 or unlinks native locks. The diagnostic adapter reports PID and age when it
