@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2027.1.2 - 2027-01-02
 
 ### Security
 
 - Use a patched glob in the coverage tool ([pm-memory-glob-15](https://github.com/unbraind/pm-memory/blob/main/.agents/pm/chores/pm-memory-glob-15.toon))
+
+### Dependencies
+
+- Bump tar and @unbrained/pm-cli ([#235](https://github.com/unbraind/pm-memory/pull/235))
 
 ## 2027.1.1 - 2027-01-01
 
