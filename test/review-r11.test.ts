@@ -28,7 +28,7 @@ async function holder(t: TestContext, workspace: string) {
   return child;
 }
 /** Require actionable contention and ensure the callback cannot enter. */
-async function blocked(store: Store, sdkCode?: string): Promise<void> {
+async function blocked(store: Store, ...sdkCodes: string[]): Promise<void> {
   await assert.rejects(store.write(async () => { assert.fail('critical section entered'); }), error => {
     assert.ok(error instanceof MemoryError, String(error));
     assert.equal(error.code, 'conflict');
@@ -36,7 +36,7 @@ async function blocked(store: Store, sdkCode?: string): Promise<void> {
     assert.match(error.message, /age (?:\d+s|unknown)/);
     assert.match(error.remedy, /Retry.*Dead owners.*stop all writers.*owner process is dead.*locks\/memory-writer\.lock.*PID reuse/);
     assert.ok(error.cause instanceof PmCliError);
-    if (sdkCode !== undefined) assert.equal(error.cause.code, sdkCode);
+    if (sdkCodes.length > 0) assert.ok(sdkCodes.includes(String(error.cause.code)), String(error.cause.code));
     return true;
   });
 }
@@ -150,7 +150,9 @@ test('unverifiable payloads refuse safely and diagnostics handle unknown ages', 
     assert.equal(await readFile(path, 'utf8'), value);
   }
   await promises.unlink(path); await mkdir(path);
-  await blocked(store, 'stale_lock_requires_override');
+  // Since pm 2026.12.31 a folder in place of the lock is a conflict; before, it was a stale lock.
+  await blocked(store, 'lock_conflict', 'stale_lock_requires_override');
+  assert.ok((await promises.lstat(path)).isDirectory());
 });
 
 test('unsafe lock paths preserve the SDK refusal and the target', async t => {
